@@ -26,7 +26,7 @@ namespace Util
 namespace Config
 {
     void Load();
-    void SavePage(const json& page);   // merges {layout, filters, style} from the page and writes the file
+    void SavePage(const json& page);   // merges the page's own section (layout, tabs, styles, filters, fmr) and writes the file
     json PageSettings();               // what the page gets at init
 
     int   OpenKey();
@@ -123,6 +123,17 @@ namespace GameCapture
     void InstallHooks();                             // kDataLoaded
     void StartPolling();
     void SetWorldReady(bool ready);
+}
+
+namespace FMR
+{
+    // Fertility Mode Reloaded's tracking report for the page's FMR tab (window.cbFmr). Read through the Papyrus VM.
+    void Init();                                     // kDataLoaded, after Config::Load
+    bool Detected();                                 // Fertility Mode.esm is loaded
+    void ApplySettings();                            // reads page.fmr.enabled; game thread
+    void StartPolling();                             // every 2 s while the world is up and tracking is on
+    void SetWorldReady(bool ready);
+    std::string Snapshot();                          // the last report, for a page that just loaded
 }
 
 namespace Input

@@ -21,6 +21,14 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 
+### New in 1.1.0: Fertility Mode Reloaded
+
+- With FMR installed, the header has **General**, **FMR** and **Split** tabs
+- The FMR tab reads FMR's tracking data every 2 seconds and lists the women it tracks, ranked pregnant > ovulating > ovulating soon > nearby > the rest, with a colour and symbol per rank and the father or inseminator under each name
+- Entries stack in columns that multiply as the box gets wider, and the list scrolls
+- Split shows the chat and the report side by side; drag the glowing divider to resize them
+- Text settings per tab and per Split half, backdrop per tab, and an FMR tracking toggle (on when FMR is detected)
+
 SkyrimNet's own chat commands (`^`, `&`, `/think` and so on) are not available here, because SkyrimNet has no public call for submitting a line through its own chat. Its own chat hotkey still works for those.
 
 Settings are in `SKSE/Plugins/SNChatbox.json`, and the log is in `Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`. See `SNChatbox-README.md` in the download for every setting.

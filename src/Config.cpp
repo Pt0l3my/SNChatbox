@@ -38,7 +38,12 @@ namespace
                   { "style",
                       { { "fontSize", 11 }, { "font", "serif" }, { "textOpacity", 1.0 }, { "textOutline", 0.7 },
                         { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
-                        { "fadeAfter", 0 }, { "showTimestamps", false } } } } }
+                        { "fadeAfter", 0 }, { "showTimestamps", false } } },
+                  // Tabs (General, FMR, Split) and the Split tab's divider. Per-tab "styles" and "backdrops" are not
+                  // defaulted here: the page seeds them from "style" the first time, so older settings carry over.
+                  { "tab", "general" },
+                  { "split", 0.5 },
+                  { "fmr", { { "enabled", true }, { "nearDays", 3 }, { "nearbyMeters", 50 } } } } }
         };
     }
 
@@ -109,8 +114,15 @@ namespace Config
     {
         std::lock_guard lk(g_mutex);
         json allowed = json::object();
-        for (const char* key : { "layout", "filters", "style" }) {
+        for (const char* key : { "layout", "filters", "style", "styles", "backdrops", "fmr" }) {
             if (page.contains(key) && page[key].is_object()) allowed[key] = page[key];
+        }
+        if (page.contains("tab") && page["tab"].is_string()) {
+            const auto tab = page["tab"].get<std::string>();
+            if (tab == "general" || tab == "fmr" || tab == "split") allowed["tab"] = tab;
+        }
+        if (page.contains("split") && page["split"].is_number()) {
+            allowed["split"] = std::clamp(page["split"].get<double>(), 0.15, 0.85);
         }
         MergeInto(g_cfg["page"], allowed);
         WriteLocked();

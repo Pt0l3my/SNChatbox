@@ -49,17 +49,22 @@ namespace
             Input::Register();
             GameCapture::InstallHooks();
             SkyNet::Init();
+            FMR::Init();
+            FMR::ApplySettings();
             PickHost();
             GameCapture::StartPolling();
+            FMR::StartPolling();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             GameCapture::SetWorldReady(false);
+            FMR::SetWorldReady(false);
             UIState::OnPreLoad();
             Chat::Clear();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:
             GameCapture::SetWorldReady(true);
+            FMR::SetWorldReady(true);
             SkyNet::Prefill();
             break;
         default:

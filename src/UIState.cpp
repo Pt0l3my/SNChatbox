@@ -39,7 +39,7 @@ namespace
     json InitPayload(Host* host, const std::string& role)
     {
         return { { "settings", Config::PageSettings() }, { "messages", Chat::Backlog() }, { "player", Util::PlayerName() },
-            { "host", host->Name() }, { "sn", SkyNet::Available() }, { "role", role },
+            { "host", host->Name() }, { "sn", SkyNet::Available() }, { "role", role }, { "fmr", FMR::Detected() },
             { "open", role != "feed" && g_open.load() } };
     }
 }
@@ -108,6 +108,7 @@ namespace UIState
             logger::info("Page loaded ({}, {} view), {} line(s) in the log", host->Name(), role, Chat::Backlog().size());
             if (role != "feed") g_pageReady = true;   // the view that takes input decides whether Enter can open
             host->CallRole(role, "cbInit", Util::Dump(InitPayload(host, role)));
+            if (FMR::Detected()) host->CallRole(role, "cbFmr", FMR::Snapshot());
             host->SetVisible(!g_menuHidden.load());
             return;
         }
@@ -128,6 +129,7 @@ namespace UIState
             try {
                 Config::SavePage(json::parse(arg));
                 host->Call("cbSettings", Util::Dump(Config::PageSettings()));   // the feed follows the input view
+                FMR::ApplySettings();
                 logger::debug("Layout/filters/style saved");
             } catch (const std::exception& e) {
                 logger::warn("Page settings were not JSON: {}", e.what());

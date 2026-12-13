@@ -31,7 +31,9 @@ PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here 
 | Esc, or a click outside the box | Closes it |
 | Drag the title bar | Moves the box |
 | Drag the bottom-right corner | Resizes the box |
-| Gear icon | Opens the settings page inside the box: filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log. Click it again (X) to go back |
+| Gear icon | Opens the settings page inside the box: filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log, and the Fertility Mode Reloaded options. With FMR, "Settings for" picks which tab or Split half the text and backdrop settings apply to. Click the gear again (X) to go back |
+| Header tabs (with FMR) | **General** (the chat), **FMR** (the tracking report) and **Split** (both side by side) |
+| Drag the line in Split | Resizes the two halves (it glows while you hover or drag it) |
 | Up / Down | Recall lines you sent earlier |
 | `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
 | `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
@@ -59,7 +61,27 @@ SkyrimNet has no public call for submitting a line through its own chat overlay.
 | `captureNotifications` | true | Log corner notifications |
 | `host` | auto | `auto`, `magelight` or `prismaui` |
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
-| `page` | | Layout, filters and style. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
+| `page` | | Layout, tabs, filters and styles. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
+
+## Fertility Mode Reloaded
+
+When `Fertility Mode.esm` is loaded, the header gets three tabs: **General**, **FMR** and **Split**. The FMR tab lists every woman FMR tracks, read from FMR's own tracking data every 2 seconds (the same data its MCM Tracking page shows). Nothing in FMR is changed.
+
+Each entry shows the name and day, then the state and, where FMR has one, the father (pregnant) or who inseminated her. The list is sorted by rank, and each rank has its own colour and symbol:
+
+| Symbol | Rank | Order inside the rank |
+|---|---|---|
+| ◉ rose | Pregnant (day = days pregnant) | furthest along first |
+| ● green | Ovulating (an egg FMR still counts as alive) | nearest first |
+| ◆ amber | Ovulating soon (ovulation day within the chosen number of days) | soonest first |
+| ◇ blue | Nearby (loaded and within the chosen distance) | nearest first |
+| ○ | Everyone else (cycle, menstruating, recovering, with baby) | nearest first, then by name |
+
+A ⊘ after the name means a contraception effect, ✚ a fertility effect. Names in blue are the player.
+
+Entries stack down a column. A new column appears each time the box is wide enough for one, and the list scrolls when it is longer than the box. In Split, drag the line between the halves to resize them.
+
+The settings page has the FMR options: **Tracking** (on by default when FMR is detected; off hides the FMR tabs and stops reading FMR), **Ovulating soon within** (1 to 7 days) and **Nearby within** (10 to 200 m). "Settings for" sets text size, opacity, outline and font separately for General, FMR, the chat half of Split and the FMR half of Split, and the backdrop separately for each tab.
 
 ## Known issue: one blink after another Magelight menu closes
 
