@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a release with this version tag (e.g. v1.0.0). Leave empty to only build."
+        required: false
+        default: ""
 
 permissions:
   contents: write   # the release step publishes a GitHub Release on v* tags
@@ -106,17 +111,21 @@ jobs:
           Copy-Item -Force README.md "$stage\SNChatbox-README.md"
           Get-ChildItem -Recurse -File $stage | ForEach-Object { $_.FullName.Substring((Resolve-Path $stage).Path.Length + 1) }
 
-      # On a v* tag: zip the mod folder's contents (SKSE/ and PrismaUI/ at the root) and publish a release.
+      # Release: either "Run workflow" with a version (creates the tag on this commit) or a pushed v* tag.
+      # Zips the mod folder's contents (SKSE/ and PrismaUI/ at the root) and publishes it as the release asset.
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: (github.event_name == 'workflow_dispatch' && inputs.release != '') || startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_INPUT: ${{ inputs.release }}
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          $tag = if ($env:RELEASE_INPUT) { $env:RELEASE_INPUT.Trim() } else { $env:GITHUB_REF_NAME }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+([-.][0-9A-Za-z.]+)?$') { throw "Version must look like v1.0.0 (got '$tag')" }
           $zip = "SNChatbox-$tag.zip"
           Compress-Archive -Path "stage\SNChatbox\*" -DestinationPath $zip -Force
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --title "SN Chatbox $tag" --notes-file release-notes.md
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA `
+            --title "SN Chatbox $tag" --notes-file release-notes.md
           if ($LASTEXITCODE -ne 0) { throw "release failed" }
 
       # Upload the mod folder's contents so SKSE/ and PrismaUI/ sit at the zip's root, where MO2 expects them.
