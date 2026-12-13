@@ -7,7 +7,7 @@
 /* Colours and fonts follow SkyrimNet's own chat overlay (its --chat-* tokens). */
 :root {
   --s: 1;                         /* window height / 1080, set by script */
-  --fs: 19;                       /* font size at 1080p */
+  --fs: 22;                       /* font size at 1080p; SN's --chat-font-size */
   --bg: 0.30;                     /* backdrop strength */
   --accent: #c9a84c;
   --npc: #c9a84c;
@@ -19,7 +19,7 @@
   --muted: rgba(175, 162, 138, 0.75);
   --font-serif: Georgia, 'Times New Roman', serif;
   --font-sans: 'Bahnschrift', 'Segoe UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif;
-  --font-ui: 'Segoe UI', system-ui, sans-serif;
+  --font-ui: system-ui, 'Segoe UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif;
   --font: var(--font-serif);
 }
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
@@ -34,7 +34,7 @@ body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: ant
   background: linear-gradient(to bottom, rgba(10, 8, 5, calc(var(--bg) * 0.45)), rgba(10, 8, 5, var(--bg)));
   border: 1px solid transparent;
   font-size: calc(var(--fs) * var(--s) * 1px);
-  line-height: 1.38;
+  line-height: 1.625;
   pointer-events: none;
   transition: background 120ms linear, border-color 120ms linear;
 }
@@ -66,29 +66,32 @@ body.open #head { display: flex; }
   flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
   padding: calc(6px * var(--s)) calc(10px * var(--s));
   display: flex; flex-direction: column; gap: 0.18em;
-  text-shadow: 0 0 calc(2px * var(--s)) rgba(0, 0, 0, 0.95), 0 0 calc(5px * var(--s)) rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 #log::-webkit-scrollbar { width: calc(6px * var(--s)); }
 #log::-webkit-scrollbar-thumb { background: rgba(180, 155, 110, 0.18); border-radius: 3px; }
 body:not(.open) #log { overflow-y: hidden; }
 
-.msg { word-wrap: break-word; overflow-wrap: anywhere; transition: opacity 600ms ease; }
+/* Rows follow SkyrimNet's chat: body font for the text, UI font (semibold) for the speaker, colour by type.
+   Rows without a speaker take the type colour in italics; "dim" types sit at 0.65 opacity. */
+.msg { word-wrap: break-word; overflow-wrap: anywhere; transition: opacity 600ms ease; --c: var(--system); }
+.msg.turn { margin-top: calc(8px * var(--s)); }
+.msg.dim { opacity: 0.65; }
 .msg.old { opacity: 0.62; }
+.msg.dim.old { opacity: 0.45; }
 .msg.faded { opacity: 0; }
-.msg .time { font-family: var(--font-ui); font-size: 0.66em; color: var(--muted); margin-right: 0.45em; }
-.msg .who { font-weight: 600; }
+.msg .time { font-family: var(--font-ui); font-size: 0.72em; color: var(--muted); margin-right: 0.6em; font-variant-numeric: tabular-nums; }
+.msg .who { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.03em; color: var(--c); }
 .msg .to { font-family: var(--font-ui); font-size: 0.7em; color: var(--muted); margin-left: 0.3em; }
-.cat-sn_npc .who { color: var(--npc); }
-.cat-sn_player .who { color: var(--player); }
-.cat-game_dialogue .who { color: var(--npc); }
-.cat-game_floating { opacity: 0.82; }
-.cat-game_floating .who { color: #b8a678; }
-.cat-sn_narration { color: var(--narration); font-style: italic; }
-.cat-sn_thought { color: var(--thought); font-style: italic; }
-.cat-sn_thought .who { color: var(--thought); }
-.cat-notification { color: var(--muted); font-family: var(--font-ui); font-size: 0.8em; }
-.cat-notification::before { content: '\25C6'; color: var(--accent); margin-right: 0.45em; font-size: 0.8em; }
-.cat-system { color: var(--system); font-style: italic; font-family: var(--font-ui); font-size: 0.8em; }
+.msg .sep { margin: 0 0.25em 0 0.05em; }
+.msg .txt { color: var(--text); }
+.msg.italic .txt { font-style: italic; }
+.msg.bare .txt { color: var(--c); font-style: italic; opacity: 0.85; }
+.cat-sn_npc, .cat-game_dialogue, .cat-game_floating { --c: var(--npc); }
+.cat-sn_player { --c: var(--player); }
+.cat-sn_narration { --c: var(--narration); }
+.cat-sn_thought { --c: var(--thought); }
+.cat-notification, .cat-system { --c: var(--system); }
 
 #inputRow {
   display: none; align-items: center; gap: calc(6px * var(--s));
@@ -188,7 +191,7 @@ body.open #grip { display: block; }
     settings: {
       layout: { x: 0.015, y: 0.50, w: 0.30, h: 0.32 },
       filters: {},
-      style: { fontSize: 19, font: 'serif', bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false }
+      style: { fontSize: 22, font: 'serif', bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false }
     },
     history: [],
     historyPos: -1,
@@ -207,6 +210,28 @@ body.open #grip { display: block; }
       return true;
     }
     return false;
+  }
+
+  // Errors go to SNChatbox.log. Magelight already forwards uncaught page errors itself; PrismaUI does not.
+  var hostName = '', pendingReports = [];
+  function report(msg) {
+    msg = String(msg).slice(0, 600);
+    if (!hostName) { if (pendingReports.length < 20) pendingReports.push(msg); return; }
+    send('log', msg);
+  }
+  window.addEventListener('error', function (e) {
+    if (hostName === 'Magelight UI') return;
+    report('error: ' + e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')');
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    if (hostName === 'Magelight UI') return;
+    report('unhandled rejection: ' + ((e.reason && e.reason.message) || e.reason));
+  });
+  // Calls from the plugin: an exception is reported, never left to break the next call.
+  function guarded(name, fn) {
+    return function (arg) {
+      try { return fn(arg); } catch (e) { report(name + ' failed: ' + ((e && e.message) || e)); }
+    };
   }
 
   var readyTries = 0;
@@ -300,10 +325,74 @@ body.open #grip { display: block; }
     return m.speaker;
   }
 
+  // SkyrimNet chat's per-type look (its message-row style table): dimmed rows and italic text.
+  var DIM = { game_floating: 1, notification: 1, system: 1 };
+  var ITALIC = { sn_narration: 1, sn_thought: 1 };
+  // Text from the game (notifications, vanilla subtitles) can carry Scaleform HTML such as
+  // <font color='#00FFFFFF'>; render that small subset. SkyrimNet text is always shown as typed.
+  var RICH = { notification: 1, game_dialogue: 1, game_floating: 1 };
+
+  var ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
+  function decodeEntities(t) {
+    return t.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, function (all, e) {
+      if (e.charAt(0) === '#') {
+        var code = e.charAt(1).toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
+      }
+      var v = ENTITIES[e.toLowerCase()];
+      return v === undefined ? all : v;
+    });
+  }
+
+  // Scaleform reads the colour as a number and keeps its low 24 bits, so '#00FFFFFF' shows as #FFFFFF in game.
+  function flashColor(v) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(String(v).trim());
+    if (!m) return null;
+    var h = m[1];
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    if (h.length === 8) h = h.slice(2);
+    return '#' + h;
+  }
+
+  // Builds DOM nodes (never innerHTML): <font color>, <b>, <i>, <u>, <br> are kept, any other tag is dropped
+  // with its text kept, and a stray '<' stays literal text.
+  function appendRich(parent, text) {
+    var stack = [parent], re = /<\s*(\/?)\s*([a-z]+)([^<>]*)>|([^<]+)|(<)/gi, m;
+    while ((m = re.exec(text)) !== null) {
+      var top = stack[stack.length - 1];
+      if (m[4] !== undefined || m[5] !== undefined) {
+        top.appendChild(document.createTextNode(decodeEntities(m[4] !== undefined ? m[4] : m[5])));
+        continue;
+      }
+      var tag = m[2].toLowerCase();
+      if (tag === 'br') { if (!m[1]) top.appendChild(document.createElement('br')); continue; }
+      if (tag !== 'font' && tag !== 'b' && tag !== 'i' && tag !== 'u') continue;
+      if (m[1]) {
+        for (var i = stack.length - 1; i > 0; i--) {
+          if (stack[i].getAttribute('data-tag') === tag) { stack.length = i; break; }
+        }
+        continue;
+      }
+      var el = document.createElement(tag === 'font' ? 'span' : tag);
+      el.setAttribute('data-tag', tag);
+      if (tag === 'font') {
+        var c = /color\s*=\s*["']?\s*([^"'\s>]+)/i.exec(m[3] || '');
+        var col = c ? flashColor(c[1]) : null;
+        if (col) el.style.color = col;
+      }
+      top.appendChild(el);
+      stack.push(el);
+    }
+  }
+
   function lineEl(m) {
     var el = document.createElement('div');
-    el.className = 'msg cat-' + m.cat + (m.old ? ' old' : '');
+    var who = displaySpeaker(m);
+    var showWho = !!who && m.cat !== 'sn_narration' && m.cat !== 'notification' && m.cat !== 'system';
+    el.className = 'msg cat-' + m.cat + (DIM[m.cat] ? ' dim' : '') + (ITALIC[m.cat] ? ' italic' : '') +
+      (showWho ? '' : ' bare') + (m.old ? ' old' : '');
     el.dataset.cat = m.cat;
+    el.dataset.who = showWho ? who : '';
     el.dataset.time = String(m.time || Date.now());
 
     var t = document.createElement('span');
@@ -312,8 +401,6 @@ body.open #grip { display: block; }
     if (!state.settings.style.showTimestamps) t.style.display = 'none';
     el.appendChild(t);
 
-    var who = displaySpeaker(m);
-    var showWho = who && m.cat !== 'sn_narration' && m.cat !== 'notification' && m.cat !== 'system';
     if (showWho) {
       var w = document.createElement('span');
       w.className = 'who';
@@ -322,14 +409,18 @@ body.open #grip { display: block; }
       if (m.cat === 'sn_player' && m.target) {
         var to = document.createElement('span');
         to.className = 'to';
-        to.textContent = '→ ' + m.target;
+        to.textContent = '\u2192 ' + m.target;
         el.appendChild(to);
       }
-      el.appendChild(document.createTextNode(m.cat === 'sn_thought' ? ' (thinks): ' : ': '));
+      var sep = document.createElement('span');
+      sep.className = 'sep';
+      sep.textContent = ' ';
+      el.appendChild(sep);
     }
     var txt = document.createElement('span');
     txt.className = 'txt';
-    txt.textContent = m.text;
+    if (RICH[m.cat]) appendRich(txt, String(m.text));
+    else txt.textContent = m.text;
     el.appendChild(txt);
     if (!filterOn(m.cat)) el.style.display = 'none';
     return el;
@@ -348,7 +439,9 @@ body.open #grip { display: block; }
       if (seenOrder.length > 2000) delete seen[seenOrder.shift()];
     }
     var stick = !state.open || nearBottom();
-    log.appendChild(lineEl(m));
+    var el = lineEl(m), prev = log.lastElementChild;
+    if (el.dataset.who && prev && prev.dataset.who !== el.dataset.who) el.classList.add('turn');
+    log.appendChild(el);
     while (log.children.length > MAX_LINES) log.removeChild(log.firstChild);
     state.stick = stick;
     scrollToEnd(false);
@@ -536,9 +629,13 @@ body.open #grip { display: block; }
     try { return JSON.parse(arg); } catch (e) { return {}; }
   }
 
-  window.cbInit = function (arg) {
+  window.cbInit = guarded('cbInit', function (arg) {
     var d = parse(arg);
     state.ready = true;
+    if (d.host) {
+      hostName = d.host;
+      while (pendingReports.length) send('log', pendingReports.shift());
+    }
     merge(state.settings, d.settings || {});
     if (d.player) state.player = d.player;
     window.cbClear();
@@ -549,15 +646,15 @@ body.open #grip { display: block; }
     document.body.classList.remove('hidden');
     if (d.open) window.cbFocus('{}');
     scrollToEnd(true);
-  };
+  });
 
   window.cbPing = function () { sendReady(); };
 
-  window.cbAdd = function (arg) { addLine(parse(arg)); };
+  window.cbAdd = guarded('cbAdd', function (arg) { addLine(parse(arg)); });
 
-  window.cbClear = function () { log.innerHTML = ''; seen = {}; seenOrder = []; };
+  window.cbClear = guarded('cbClear', function () { log.innerHTML = ''; seen = {}; seenOrder = []; });
 
-  window.cbFocus = function (arg) {
+  window.cbFocus = guarded('cbFocus', function (arg) {
     var d = parse(arg);
     if (d.names) state.names = d.names;
     if (d.player) state.player = d.player;
@@ -569,9 +666,9 @@ body.open #grip { display: block; }
     input.value = '';
     setTimeout(function () { input.focus(); }, 0);
     scrollToEnd(true);
-  };
+  });
 
-  window.cbBlur = function () {
+  window.cbBlur = guarded('cbBlur', function () {
     state.open = false;
     document.body.classList.remove('open');
     $('settings').classList.remove('show');
@@ -579,7 +676,7 @@ body.open #grip { display: block; }
     input.blur();
     scrollToEnd(true);
     fadeTick();
-  };
+  });
 
   window.addEventListener('resize', function () { applyScale(); applyLayout(); scrollToEnd(true); });
 

@@ -15,6 +15,7 @@ namespace
     std::atomic<bool> g_available{ false };
     std::atomic<std::uint32_t> g_lastNpcSpeaker{ 0 };
     std::atomic<std::int64_t> g_lastNpcAt{ 0 };
+    std::atomic<bool> g_firstEventLogged{ false };
 
     constexpr std::uint32_t kPlayerFormId = 0x14;
     constexpr auto kLastSpeakerWindow = 180s;
@@ -116,6 +117,11 @@ namespace
         if (target.empty()) target = NameByUuid(targetUuid);
 
         const char* cat = CategoryOf(type, fromPlayer);
+        if (!old && !g_firstEventLogged.exchange(true)) {
+            logger::info("SkyrimNet events are arriving (first: '{}')", type);
+        }
+        logger::debug("SN {}{}: [{}] {} -> {}: {} chars", old ? "history " : "", type, cat, speaker.empty() ? "-" : speaker,
+            target.empty() ? "-" : target, text.size());
         if (std::string_view(cat) == Chat::kSnNpc && origin && !old) {
             g_lastNpcSpeaker = origin;
             g_lastNpcAt = SteadyMs();
@@ -133,18 +139,54 @@ namespace
         return csv;
     }
 
+    // Receives a SkyrimNetApi function's int result (0 = success, 1 = failure) when the Papyrus call finishes.
+    class ResultLogger final : public RE::BSScript::IStackCallbackFunctor
+    {
+    public:
+        explicit ResultLogger(std::string fn) : _fn(std::move(fn)) {}
+
+        void operator()(RE::BSScript::Variable a_result) override
+        {
+            if (a_result.IsInt() && a_result.GetSInt() == 0) {
+                logger::debug("SkyrimNetApi.{} -> accepted", _fn);
+                return;
+            }
+            const int code = a_result.IsInt() ? a_result.GetSInt() : -1;
+            logger::warn("SkyrimNetApi.{} -> refused (returned {})", _fn, code);
+            Chat::System("SkyrimNet did not accept that (" + _fn + ").");
+        }
+
+        void SetObject(const RE::BSTSmartPointer<RE::BSScript::Object>&) override {}
+
+    private:
+        std::string _fn;
+    };
+
     // Calls a global native on SkyrimNetApi. Arguments must be prvalues (Actor* / BSFixedString). The VM copies them
     // into the call while queueing it; the small argument object is left to the VM, as CommonLib code usually does.
     template <class... Args>
     void CallApi(const char* fn, Args&&... args)
     {
         auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-        if (!vm) return;
-        RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback;
+        if (!vm) {
+            logger::warn("SkyrimNetApi.{}: Papyrus VM not available", fn);
+            return;
+        }
+        RE::BSTSmartPointer<RE::BSScript::IStackCallbackFunctor> callback(new ResultLogger(fn));
         auto* fnArgs = RE::MakeFunctionArguments(std::forward<Args>(args)...);
         if (!vm->DispatchStaticCall("SkyrimNetApi", fn, fnArgs, callback)) {
-            logger::warn("SkyrimNetApi.{} could not be called", fn);
+            logger::warn("SkyrimNetApi.{} could not be dispatched (is SkyrimNetApi.pex installed?)", fn);
+            Chat::System(std::string("Could not reach SkyrimNet (") + fn + ").");
+        } else {
+            logger::debug("SkyrimNetApi.{} dispatched", fn);
         }
+    }
+
+    std::string Describe(RE::Actor* actor)
+    {
+        if (!actor) return "nobody";
+        const char* n = actor->GetDisplayFullName();
+        return fmt::format("{} ({:08X})", n ? n : "?", actor->GetFormID());
     }
 
     bool Usable(RE::Actor* actor, float maxDist)
@@ -284,30 +326,42 @@ namespace SkyNet
         const auto lower = Util::Lower(text);
 
         if (lower.starts_with("/transform ")) {
+            logger::debug("Send: /transform, {} chars", After(text, 11).size());
             CallApi("TransformDialogue", RE::BSFixedString(After(text, 11)));
             return;
         }
         if (lower.starts_with("/narrate ") || text.starts_with('!')) {
             const auto line = text.starts_with('!') ? After(text, 1) : After(text, 9);
             if (line.empty()) return;
+            logger::debug("Send: narration, {} chars", line.size());
             CallApi("DirectNarration", RE::BSFixedString(line), static_cast<RE::Actor*>(nullptr), static_cast<RE::Actor*>(nullptr));
             return;
         }
 
         std::string line = text;
         RE::Actor* target = nullptr;
+        const char* how = "none: SkyrimNet picks";
         if (text.starts_with('@')) {
             auto [actor, rest] = ResolveAt(text.substr(1));
             if (!actor) {
+                logger::debug("Send: '@' name not found nearby");
                 Chat::System("No one by that name is close enough to hear you.");
                 return;
             }
             target = actor;
+            how = "@name";
             line = rest;
             if (line.empty()) return;
         }
-        if (!target) target = CrosshairActor();
-        if (!target) target = LastSpeaker();
+        if (!target) {
+            target = CrosshairActor();
+            if (target) how = "crosshair";
+        }
+        if (!target) {
+            target = LastSpeaker();
+            if (target) how = "last speaker";
+        }
+        logger::debug("Send: say, {} chars, target {} [{}], playerTTS {}", line.size(), Describe(target), how, Config::PlayerTTS());
 
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player) return;

@@ -12,6 +12,8 @@ namespace
 {
     std::atomic<bool> g_worldReady{ false };
     std::atomic<bool> g_pollStarted{ false };
+    std::atomic<bool> g_firstSubtitle{ false };
+    std::atomic<bool> g_firstNotification{ false };
 
     struct Seen
     {
@@ -54,6 +56,8 @@ namespace
             current.push_back(key);
             if (wasThere) continue;
             const char* name = ref->GetDisplayFullName();
+            if (!g_firstSubtitle.exchange(true)) logger::info("Game subtitles are being captured");
+            logger::debug("Subtitle [{}] {}: {} chars", dialogue ? "dialogue" : "ambient", name ? name : "?", text.size());
             Chat::Add(dialogue ? Chat::kGameDialogue : Chat::kGameFloating, name ? name : "", text);
         }
         g_previous = std::move(current);
@@ -65,7 +69,11 @@ namespace
         {
             if (a_message.data && Config::CaptureNotifications()) {
                 if (auto* hud = skyrim_cast<RE::HUDData*>(a_message.data); hud && hud->type == RE::HUD_MESSAGE_TYPE::kNotification) {
-                    if (const char* t = hud->text.c_str(); t && *t) Chat::Add(Chat::kNotification, "", t);
+                    if (const char* t = hud->text.c_str(); t && *t) {
+                        if (!g_firstNotification.exchange(true)) logger::info("Notifications are being captured");
+                        logger::debug("Notification: {}", t);
+                        Chat::Add(Chat::kNotification, "", t);
+                    }
                 }
             }
             return func(a_this, a_message);

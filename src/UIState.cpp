@@ -21,18 +21,19 @@ namespace
     constexpr auto kReopenCooldown = 350ms;
     constexpr auto kPendingTimeout = 2s;
 
-    bool EngineBlocksOpen()
+    // Why the game state does not allow opening right now, or nullptr when it does.
+    const char* EngineBlocksOpen()
     {
         auto* player = RE::PlayerCharacter::GetSingleton();
-        if (!player || !player->Is3DLoaded()) return true;
+        if (!player || !player->Is3DLoaded()) return "no player loaded";
         auto* ui = RE::UI::GetSingleton();
-        if (!ui) return true;
-        if (ui->GameIsPaused()) return true;
-        if (ui->IsMenuOpen(RE::Console::MENU_NAME)) return true;
-        if (ui->IsMenuOpen(RE::MainMenu::MENU_NAME) || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME)) return true;
-        if (!Config::OpenInDialogue() && ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) return true;
-        if (auto* cm = RE::ControlMap::GetSingleton(); cm && cm->GetRuntimeData().textEntryCount > 0) return true;
-        return false;
+        if (!ui) return "UI not ready";
+        if (ui->GameIsPaused()) return "game paused (a menu is open)";
+        if (ui->IsMenuOpen(RE::Console::MENU_NAME)) return "console open";
+        if (ui->IsMenuOpen(RE::MainMenu::MENU_NAME) || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME)) return "main or loading menu";
+        if (!Config::OpenInDialogue() && ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME)) return "dialogue menu (openInDialogue is off)";
+        if (auto* cm = RE::ControlMap::GetSingleton(); cm && cm->GetRuntimeData().textEntryCount > 0) return "another text field has input";
+        return nullptr;
     }
 
     json InitPayload(Host* host)
@@ -47,18 +48,22 @@ namespace UIState
     void TryOpen()
     {
         auto* host = Hosts::Get();
-        if (!host || !g_pageReady.load()) return;
+        const auto refuse = [](const char* why) { logger::debug("Open key: not opening ({})", why); };
+        if (!host) return refuse("no UI host");
+        if (!g_pageReady.load()) return refuse("page not loaded yet");
         const auto now = clock::now();
         if (g_pending.load()) {
-            if (now - g_pendingSince < kPendingTimeout) return;
-            g_pending = false;   // the host never answered; let the key try again
+            if (now - g_pendingSince < kPendingTimeout) return refuse("already opening");
+            logger::warn("{} never answered the last open request; trying again", host->Name());
+            g_pending = false;
         }
-        if (g_open.load()) return;
-        if (now - g_lastClose < kReopenCooldown) return;
-        if (g_menuHidden.load()) return;
-        if (EngineBlocksOpen()) return;
-        if (host->OtherUIActive()) return;   // SN's own chat, a dashboard, another mod's page
+        if (g_open.load()) return refuse("already open");
+        if (now - g_lastClose < kReopenCooldown) return refuse("just closed");
+        if (g_menuHidden.load()) return refuse("hidden by a menu");
+        if (const char* why = EngineBlocksOpen()) return refuse(why);
+        if (host->OtherUIActive()) return refuse("another page has input (SN chat, a dashboard, another mod)");
 
+        logger::debug("Open key: opening");
         g_pending = true;
         g_pendingSince = now;
         host->Focus(Config::PauseGame());
@@ -75,6 +80,7 @@ namespace UIState
 
     void OnFocused()
     {
+        logger::debug("Box has input");
         g_pending = false;
         g_open = true;
         if (auto* host = Hosts::Get()) {
@@ -86,6 +92,7 @@ namespace UIState
 
     void OnUnfocused()
     {
+        if (g_open.load() || g_pending.load()) logger::debug("Box closed");
         g_pending = false;
         g_open = false;
         g_lastClose = clock::now();
@@ -97,11 +104,15 @@ namespace UIState
         auto* host = Hosts::Get();
         if (!host) return;
         if (command == "ready") {
+            logger::info("Page loaded ({}), {} line(s) in the log", host->Name(), Chat::Backlog().size());
             g_pageReady = true;
             host->Call("cbInit", Util::Dump(InitPayload(host)));
             host->SetVisible(!g_menuHidden.load());
         } else if (command == "send") {
-            if (!g_open.load()) return;   // a stale send after Escape
+            if (!g_open.load()) {
+                logger::debug("Ignored a send that arrived after the box closed");
+                return;
+            }
             SkyNet::HandleInput(arg);
             if (Config::CloseAfterSend()) Close();
         } else if (command == "close") {
@@ -109,11 +120,17 @@ namespace UIState
         } else if (command == "settings") {
             try {
                 Config::SavePage(json::parse(arg));
+                logger::debug("Layout/filters/style saved");
             } catch (const std::exception& e) {
                 logger::warn("Page settings were not JSON: {}", e.what());
             }
         } else if (command == "clear") {
+            logger::debug("Log cleared from the page");
             Chat::Clear();
+        } else if (command == "log") {
+            logger::warn("page: {}", arg);
+        } else {
+            logger::warn("page sent an unknown command '{}'", command);
         }
     }
 

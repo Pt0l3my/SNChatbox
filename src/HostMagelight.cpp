@@ -64,7 +64,13 @@ namespace
 
         void Call(const char* fn, const std::string& arg) override
         {
-            if (_view) _api->InteropCall(_view, fn, arg.c_str());
+            if (!_view) return;
+            const auto r = _api->InteropCall(_view, fn, arg.c_str());
+            if (r != Result::Ok) {
+                // Rate-limited: a dead view would otherwise log every line.
+                const auto n = ++_callFailures;
+                if (n <= 5 || n % 100 == 0) logger::warn("Magelight: {}() not delivered ({}), failure #{}", fn, static_cast<int>(r), n);
+            }
         }
 
         void Focus(bool pauseGame) override
@@ -108,7 +114,10 @@ namespace
                 UIState::OnFocused();
                 break;
             case Event::UIModeExited:
+                UIState::OnUnfocused();
+                break;
             case Event::UIModeRefused:
+                logger::info("Magelight refused UI mode: {}", ev->detail ? ev->detail : "another page holds it");
                 UIState::OnUnfocused();
                 break;
             case Event::ViewDomReady:
@@ -119,7 +128,13 @@ namespace
                 logger::error("Magelight: page failed to load: {}", ev->detail ? ev->detail : "");
                 break;
             case Event::ConsoleMessage:
-                if (ev->x >= 1) logger::warn("page console: {}", ev->detail ? ev->detail : "");
+                if (ev->x >= 2) {
+                    logger::error("page console: {}", ev->detail ? ev->detail : "");
+                } else if (ev->x == 1) {
+                    logger::warn("page console: {}", ev->detail ? ev->detail : "");
+                } else {
+                    logger::debug("page console: {}", ev->detail ? ev->detail : "");
+                }
                 break;
             case Event::RenderDead:
                 logger::error("Magelight: renderer disabled for this session");
@@ -146,6 +161,7 @@ namespace
         const MagelightApi4* _api;
         ModId _mod = 0;
         ViewId _view = 0;
+        std::atomic<std::uint32_t> _callFailures{ 0 };
     };
 }
 

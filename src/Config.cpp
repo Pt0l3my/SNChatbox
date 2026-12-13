@@ -28,6 +28,7 @@ namespace
             { "captureGameSubtitles", true },
             { "captureNotifications", true },
             { "host", "auto" },
+            { "logLevel", "info" },          // "debug" also traces keys, sends, SN answers and captured lines
             { "page",
                 { { "layout", { { "x", 0.015 }, { "y", 0.50 }, { "w", 0.30 }, { "h", 0.32 } } },
                   { "filters",
@@ -35,7 +36,7 @@ namespace
                         { "game_dialogue", true }, { "game_floating", true }, { "notification", true },
                         { "system", true } } },
                   { "style",
-                      { { "fontSize", 19 }, { "font", "serif" }, { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
+                      { { "fontSize", 22 }, { "font", "serif" }, { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
                         { "fadeAfter", 0 }, { "showTimestamps", false } } } } }
         };
     }
@@ -92,7 +93,15 @@ namespace Config
             logger::warn("Config: {} is not valid JSON ({}); using defaults", kPath.string(), e.what());
         }
         if (!existed) WriteLocked();
-        logger::info("Config loaded (openKey {}, host '{}')", g_cfg.value("openKey", 28), g_cfg.value("host", "auto"));
+
+        const auto level = Util::Lower(g_cfg.value("logLevel", std::string("info")));
+        const auto spdLevel = level == "debug" || level == "trace" ? spdlog::level::debug : spdlog::level::info;
+        if (auto log = spdlog::default_logger()) {
+            log->set_level(spdLevel);
+            log->flush_on(spdLevel);   // every line reaches the file, even if the game crashes right after
+        }
+        logger::info("Config loaded (openKey {}, host '{}', logLevel '{}')", g_cfg.value("openKey", 28),
+            g_cfg.value("host", std::string("auto")), spdLevel == spdlog::level::debug ? "debug" : "info");
     }
 
     void SavePage(const json& page)

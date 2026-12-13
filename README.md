@@ -56,11 +56,15 @@ SkyrimNet has no public call for submitting a line through its own chat overlay.
 | `captureGameSubtitles` | true | Log vanilla subtitles (read from the game's subtitle list, not the HUD) |
 | `captureNotifications` | true | Log corner notifications |
 | `host` | auto | `auto`, `magelight` or `prismaui` |
+| `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
 | `page` | | Layout, filters and style. The box writes these itself |
 
 ## Logs
 
-`Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`. It records which UI host was picked, the SkyrimNet API version, and any page errors.
+`Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`.
+
+- **Always:** which UI host was picked, the SkyrimNet API version, page loads, a one-time line when SkyrimNet events, game subtitles and notifications first arrive, and every warning and error (including page errors, and SkyrimNet refusing a line).
+- **With `"logLevel": "debug"`:** every open-key press and why it did not open, each line sent and to whom (crosshair, last speaker or `@name`), SkyrimNet's answer to each call, every captured line, and page console output.
 
 ## Building
 
