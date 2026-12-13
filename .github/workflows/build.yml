@@ -32,8 +32,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "checkout failed" }
           git log -1 --format="%H %s"
 
-      - name: Cache vcpkg packages
-        uses: actions/cache@v4
+      - name: Restore vcpkg packages
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
         with:
           path: |
             C:\b\vi
@@ -66,6 +67,7 @@ jobs:
           Write-Host "Ninja: $ninjaDir"
 
       - name: Configure
+        id: configure
         shell: pwsh
         run: |
           $vcpkg = $env:VCPKG_INSTALLATION_ROOT
@@ -77,6 +79,16 @@ jobs:
             "-DCMAKE_C_COMPILER=cl.exe" "-DCMAKE_CXX_COMPILER=cl.exe"
           if ($LASTEXITCODE -ne 0) { throw "configure failed" }
 
+      # Saved as soon as the libraries are built, so a later failure does not throw away ~25 minutes of vcpkg work.
+      - name: Save vcpkg packages
+        if: always() && steps.configure.outcome == 'success' && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            C:\b\vi
+            ~\AppData\Local\vcpkg\archives
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+
       - name: Build
         shell: pwsh
         run: |
@@ -87,10 +99,12 @@ jobs:
         shell: pwsh
         run: |
           $stage = "stage\SNChatbox"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -Recurse -Force "dist\*" $stage
           New-Item -ItemType Directory -Force -Path "$stage\SKSE\Plugins" | Out-Null
-          Copy-Item -Recurse dist\* $stage
-          Copy-Item "$env:BUILD_DIR\SNChatbox.dll" "$stage\SKSE\Plugins\"
-          Copy-Item README.md "$stage\SNChatbox-README.md"
+          Copy-Item -Force "$env:BUILD_DIR\SNChatbox.dll" "$stage\SKSE\Plugins\"
+          Copy-Item -Force README.md "$stage\SNChatbox-README.md"
+          Get-ChildItem -Recurse -File $stage | ForEach-Object { $_.FullName.Substring((Resolve-Path $stage).Path.Length + 1) }
 
       # Upload the mod folder's contents so SKSE/ and PrismaUI/ sit at the zip's root, where MO2 expects them.
       - uses: actions/upload-artifact@v4
