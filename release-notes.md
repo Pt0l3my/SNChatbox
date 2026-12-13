@@ -28,6 +28,7 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - Entries stack in columns that multiply as the box gets wider, and the list scrolls
 - Split shows the chat and the report side by side; drag the glowing divider to resize them, and click ⇄ on it to swap sides
 - Text settings per tab and per Split half, backdrop per tab, and an FMR tracking toggle (on when FMR is detected)
+- 1.1.2: "Ovulates today" on the ovulation day (FMR releases the egg at its next hourly check), the egg's remaining life while ovulating, and "Egg expired" / "No ovulation this cycle" afterwards; a just-released egg is no longer shown as none
 
 SkyrimNet's own chat commands (`^`, `&`, `/think` and so on) are not available here, because SkyrimNet has no public call for submitting a line through its own chat. Its own chat hotkey still works for those.
 

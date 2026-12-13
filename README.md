@@ -73,12 +73,14 @@ Each entry shows the name and day, then the state and, where FMR has one, the fa
 | Symbol | Rank | Order inside the rank |
 |---|---|---|
 | ◉ rose | Pregnant (day = days pregnant) | furthest along first |
-| ● green | Ovulating (an egg FMR still counts as alive) | nearest first |
-| ◆ amber | Ovulating soon (ovulation day within the chosen number of days) | soonest first |
+| ● green | Ovulating (an egg FMR still counts as alive), with the egg's remaining life | nearest first |
+| ◆ amber | Ovulates today, or within the chosen number of days | soonest first |
 | ◇ blue | Nearby (loaded and within the chosen distance) | nearest first |
 | ○ | Everyone else (cycle, menstruating, recovering, with baby) | nearest first, then by name |
 
 A ⊘ after the name means a contraception effect, ✚ a fertility effect. Names in blue are the player.
+
+How FMR's ovulation works (and so what the report shows): the ovulation day is the middle of FMR's OvulationBegin–OvulationEnd setting (day 10 with FMR's defaults of 7–13). FMR checks every tracked woman once per game hour and releases one egg at its first check on that day ("X is ovulating"), so "Ovulates today" turns into "Ovulating" within about an hour. The egg lives EggLife days (FMR's default 2) and conception is only possible while it does. After that she shows "Egg expired" until her next menstruation clears it. If FMR's checks skip the ovulation day (sleeping or waiting across it), no egg is released that cycle and she shows "No ovulation this cycle".
 
 Entries stack down a column. A new column appears each time the box is wide enough for one, and the list scrolls when it is longer than the box. In Split, drag the line between the halves to resize them, and click ⇄ on it to swap sides.
 

@@ -283,7 +283,8 @@ namespace
                 { "dist", loaded ? json(Round(dist, 50.0)) : json(nullptr) },
                 { "loc", StringAt(location, i) },
                 { "cycleDay", cycleDay },
-                { "egg", Round(FloatAt(ovulation, i), 0.01) },            // egg age in days, 0 = none
+                // Egg age in days, 0 = none. FMR stores a new egg as 0.001, so keep three decimals.
+                { "egg", Round(FloatAt(ovulation, i), 0.001) },
                 { "conceived", sinceOrNone(FloatAt(conception, i)) },     // days pregnant
                 { "insem", sinceOrNone(FloatAt(insemination, i)) },       // days since insemination
                 { "birth", sinceOrNone(FloatAt(birth, i)) },

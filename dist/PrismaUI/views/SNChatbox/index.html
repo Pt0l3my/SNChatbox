@@ -567,14 +567,17 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   }
 
   // ---- FMR report ---------------------------------------------------------------------------------------------
-  // The plugin sends FMR's raw tracking facts; the states follow FMR's own MCM rules:
-  //   pregnant: LastConception set; ovulating: egg age (LastOvulation) above 0 and within EggLife;
+  // The plugin sends FMR's raw tracking facts; the states follow FMR's own rules:
+  //   pregnant: LastConception set.
   //   ovulation day: OvulationBegin + (OvulationEnd - OvulationBegin) / 2 (integer); the cycle has CycleDuration + 1 days.
-  // Ranks, top to bottom: pregnant > ovulating > ovulating soon > nearby > the rest.
+  //   FMR releases one egg (LastOvulation = 0.001) at its first hourly check on that day, ages it by the time between
+  //   checks, and counts it as alive (conception possible) while its age is at most EggLife. Menstruation days clear it.
+  //   No egg after the ovulation day means FMR's checks skipped that day (a sleep or wait across it): none this cycle.
+  // Ranks, top to bottom: pregnant > ovulating > ovulating today / soon > nearby > the rest.
   var GROUPS = [
     { sym: '◉', label: 'pregnant' },
     { sym: '●', label: 'ovulating' },
-    { sym: '\u25C6', label: 'ovulating soon' },
+    { sym: '\u25C6', label: 'ovulating soon' },   // includes 'ovulates today'
     { sym: '◇', label: 'nearby' },
     { sym: '○', label: 'others' }
   ];
@@ -593,12 +596,18 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       var pregnant = has(a.conceived);
       var baby = !pregnant && has(a.baby) && a.baby < num(P.babyDur, 0);
       var recovery = !pregnant && !baby && has(a.birth) && a.birth < num(P.recoveryDur, 0);
-      var ovulating = !pregnant && Number(a.egg) > 0 && Number(a.egg) <= num(P.eggLife, 1);
-      var until = (((ovDay - (a.cycleDay | 0)) % len) + len) % len;
-      var soon = !pregnant && !ovulating && !baby && !recovery && until >= 1 && until <= nearDays;
-      var mens = (a.cycleDay | 0) >= (P.mensBegin | 0) && (a.cycleDay | 0) <= (P.mensEnd | 0);
+      var eggLife = num(P.eggLife, 2), egg = Number(a.egg) || 0, cd = a.cycleDay | 0;
+      var resting = pregnant || baby || recovery;
+      var ovulating = !pregnant && egg > 0 && egg <= eggLife;
+      var expired = !resting && egg > eggLife;
+      var until = (((ovDay - cd) % len) + len) % len;
+      var mens = cd >= (P.mensBegin | 0) && cd <= (P.mensEnd | 0);
+      var today = !resting && egg <= 0 && until === 0;                       // FMR releases it at its next hourly check
+      var soon = !resting && egg <= 0 && until >= 1 && until <= nearDays;
+      var missed = !resting && egg <= 0 && cd > ovDay && !mens;
       e.nearby = e.loaded && e.dist !== null && e.dist <= nearbyUnits;
-      e.group = pregnant ? 0 : ovulating ? 1 : soon ? 2 : e.nearby ? 3 : 4;
+      e.group = pregnant ? 0 : ovulating ? 1 : (today || soon) ? 2 : e.nearby ? 3 : 4;
+      e.extra = '';
       e.until = until;
       e.day = a.cycleDay | 0;
       e.father = ''; e.fatherPlayer = false; e.byWord = '';
@@ -609,7 +618,12 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         e.state = baby ? 'With baby' : 'Recovering'; e.day = Math.floor(baby ? a.baby : a.birth);
         e.father = a.lastFather || ''; e.fatherPlayer = !!a.lastFatherPlayer; e.byWord = 'by';
       } else {
-        e.state = ovulating ? 'Ovulating' : soon ? 'Ovulates in ' + until + ' d' : mens ? 'Menstruating' : 'Cycle';
+        e.state = ovulating ? 'Ovulating' : today ? 'Ovulates today' : soon ? 'Ovulates in ' + until + ' d'
+          : mens ? 'Menstruating' : expired ? 'Egg expired' : missed ? 'No ovulation this cycle' : 'Cycle';
+        if (ovulating) {
+          var left = Math.max(0, eggLife - egg);
+          e.extra = 'egg ' + (left >= 1 ? (Math.round(left * 10) / 10) + ' d' : Math.max(1, Math.round(left * 24)) + ' h') + ' left';
+        }
         if (has(a.insem) && a.father) { e.father = a.father; e.fatherPlayer = !!a.fatherPlayer; e.byWord = 'inseminated by'; }
       }
       e.contra = !!a.contra; e.fertility = !!a.fertility;
@@ -653,6 +667,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       l2.appendChild(span('by', e.byWord));
       l2.appendChild(span('fa' + (e.fatherPlayer ? ' pc' : ''), e.father));
     }
+    if (e.extra) l2.appendChild(span('dist', e.extra));
     if (e.loaded && e.dist !== null) l2.appendChild(span('dist', Math.max(1, Math.round(e.dist / UNITS_PER_METER)) + ' m'));
     el.appendChild(l2);
     return el;
