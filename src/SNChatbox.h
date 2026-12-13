@@ -72,7 +72,9 @@ public:
     virtual ~Host() = default;
     virtual const char* Name() const = 0;
     virtual bool Create() = 0;
-    virtual void Call(const char* fn, const std::string& arg) = 0;   // window.<fn>(arg); any thread
+    virtual void Call(const char* fn, const std::string& arg) = 0;   // window.<fn>(arg) on every view; any thread
+    // window.<fn>(arg) on one view: "feed" / "input" (Magelight's two views) or "single" (PrismaUI's one view).
+    virtual void CallRole(const std::string& role, const char* fn, const std::string& arg) = 0;
     virtual void Focus(bool pauseGame) = 0;                          // game thread
     virtual void Unfocus() = 0;                                       // game thread
     virtual void SetVisible(bool visible) = 0;                        // game thread
@@ -96,14 +98,15 @@ namespace UIState
     bool IsOpen();
     void OnFocused();                                // host says the page has input
     void OnUnfocused();                              // host says it lost it (Escape, load, release)
-    void OnPage(const std::string& command, const std::string& arg);   // game thread
+    // role: which page sent it ("feed", "input" or "single"). Game thread.
+    void OnPage(const std::string& command, const std::string& arg, const std::string& role);
     void SetMenuHidden(bool hidden);                 // game thread
     void OnPreLoad();
     // The page's one listener channel. Both hosts install window.sncb for it; the page calls
     // window.sncb("<command>\x1f<payload>") with command = ready | send | close | settings | clear.
     inline constexpr auto kChannel = "sncb";
     // Splits a tagged page message and runs it. Game thread.
-    void OnPageRaw(const std::string& raw);
+    void OnPageRaw(const std::string& raw, const std::string& role);
 }
 
 namespace SkyNet

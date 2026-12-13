@@ -2,6 +2,8 @@
 
 A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. Press Enter to type, drag the title bar to move it, and drag the bottom-right corner to resize it. It draws through Magelight UI when that is installed and falls back to PrismaUI otherwise.
 
+With Magelight, the box you see while playing is a click-through HUD view that holds no menu open, so other UI mods (QuickLoot and the like), Escape and the Journal behave exactly as without it. The interactive view is shown only between Enter and sending or Escape.
+
 ## Requirements
 
 - SKSE and Address Library

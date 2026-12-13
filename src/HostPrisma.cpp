@@ -33,6 +33,8 @@ namespace
             Util::RunOnGameThread([this, name, arg]() { _api->InteropCall(_view, name.c_str(), arg.c_str()); });
         }
 
+        void CallRole(const std::string&, const char* fn, const std::string& arg) override { Call(fn, arg); }
+
         void Focus(bool pauseGame) override
         {
             if (_api->Focus(_view, pauseGame, false)) {
@@ -84,7 +86,7 @@ namespace
         {
             std::string text(argument ? argument : "");
             if (auto* tasks = SKSE::GetTaskInterface()) {
-                tasks->AddTask([text = std::move(text)]() { UIState::OnPageRaw(text); });
+                tasks->AddTask([text = std::move(text)]() { UIState::OnPageRaw(text, "single"); });
             }
         }
 

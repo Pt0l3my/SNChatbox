@@ -2,16 +2,27 @@
 
 #include "MagelightUI_API.h"
 
-// One fullscreen Panel view, shown all the time. Content hit testing lets the pointer through everywhere except the
-// box itself, so while the box holds UI mode the rest of the screen stays clickable for other pages. Outside UI mode
-// a Panel view only draws: the game keeps all input. UI mode is asked for on Enter and given back on send/Escape;
-// ReleaseUIMode never hides the view, so the chat stays on screen.
+// Two views on the same page:
+//   feed  - Layer::Hud, click-through, always shown. Displays the log and never takes input.
+//   input - Layer::Panel, interactive, shown only while typing (Enter until send/Escape).
+// Magelight keeps an invisible carrier menu ("MagelightOverlay") open whenever an interactive view is visible. Left
+// open over gameplay it reads to the engine and to other mods as an open menu: QuickLoot refuses to show, Escape stops
+// opening the Journal. So only the click-through feed stays up; the interactive view exists on screen just while the
+// player types, which is when a menu-like state is correct anyway.
 
 namespace
 {
     using namespace MAGELIGHT_API;
 
     constexpr std::uint32_t kMinHost = PackVersion(0, 30, 1);   // PostGameTask
+
+    class MagelightHost;
+
+    struct ListenerCtx
+    {
+        MagelightHost* host;
+        const char* role;
+    };
 
     class MagelightHost final : public Host
     {
@@ -37,60 +48,73 @@ namespace
             }
 
             const auto page = Hosts::PagePathAbsolute();
-            ViewDesc vd{};
-            vd.size = sizeof(vd);
-            vd.name = "chat";
-            vd.htmlPath = page.c_str();
-            vd.anchor = Anchor::TopLeft;
-            vd.fullscreen = true;
-            vd.clickThrough = false;   // a click-through view is refused UI mode
-            vd.startVisible = true;
-            vd.layer = Layer::Panel;
-            vd.uiScale = 0.0f;
-            if (const auto r = _api->CreateViewEx(_mod, &vd, &_view); r != Result::Ok || !_view) {
-                logger::error("Magelight: CreateViewEx({}) failed: {}", page, _api->GetLastErrorMessage(_mod));
-                return false;
-            }
+            _feed = MakeView(page, "feed", Layer::Hud, true, true);
+            _input = MakeView(page, "input", Layer::Panel, false, false);
+            if (!_feed || !_input) return false;
+
             if (_api->hostVersionNumber >= PackVersion(1, 9, 2) && _api->QueryCapability("hitTest") == 1) {
-                _api->SetViewHitTest(_view, kHitTestContent);
+                _api->SetViewHitTest(_input, kHitTestContent);   // clicks outside the box reach nothing else
             }
-            if (_api->RegisterJSListenerEx(_view, UIState::kChannel, &MagelightHost::OnListener, this) != Result::Ok) {
-                logger::error("Magelight: listener refused: {}", _api->GetLastErrorMessage(_mod));
-                return false;
+            // Painted while hidden, so the first frame after Enter is never blank.
+            if (_api->hostVersionNumber >= PackVersion(0, 31, 11) && _api->QueryCapability("prepaint") == 1) {
+                _api->SetViewPrepaint(_input, true);
             }
-            logger::info("Magelight {}: view {} on {}", _api->hostVersion ? _api->hostVersion : "?", _view, page);
+            if (!Listen(_feed, &_feedCtx) || !Listen(_input, &_inputCtx)) return false;
+
+            logger::info("Magelight {}: feed view {} (HUD, click-through), input view {} (panel, shown while typing) on {}",
+                _api->hostVersion ? _api->hostVersion : "?", _feed, _input, page);
             return true;
         }
 
-        // InteropCall returns nothing; an exception the page throws in the call comes back as a ConsoleMessage error.
         void Call(const char* fn, const std::string& arg) override
         {
-            if (_view) _api->InteropCall(_view, fn, arg.c_str());
+            if (_feed) _api->InteropCall(_feed, fn, arg.c_str());
+            if (_input) _api->InteropCall(_input, fn, arg.c_str());
+        }
+
+        void CallRole(const std::string& role, const char* fn, const std::string& arg) override
+        {
+            const ViewId v = role == "feed" ? _feed : role == "input" ? _input : 0;
+            if (v) _api->InteropCall(v, fn, arg.c_str());
         }
 
         void Focus(bool pauseGame) override
         {
-            const auto r = _api->RequestUIMode(_view, pauseGame ? kUIModeFlagPause : kUIModeFlagNone);
+            // The input view must be visible before UI mode is asked for it. The feed stays up until the entry lands,
+            // so the box never blinks out.
+            _api->ShowView(_input, true);
+            const auto r = _api->RequestUIMode(_input, pauseGame ? kUIModeFlagPause : kUIModeFlagNone);
             if (r != Result::Ok) {
                 logger::info("Magelight: UI mode not granted ({})", static_cast<int>(r));
+                _api->ShowView(_input, false);
                 UIState::OnUnfocused();
             }
         }
 
         void Unfocus() override
         {
-            // An entry still queued is withdrawn; otherwise release it. UIModeExited then calls OnUnfocused.
+            // An entry still queued is withdrawn; otherwise release it. UIModeExited then swaps the views back.
             if (_api->hostVersionNumber >= PackVersion(1, 1, 0) && _api->QueryCapability("uiModeCancel") == 1 &&
                 _api->CancelUIModeRequest(_mod) == Result::Ok) {
+                ShowIdle();
                 UIState::OnUnfocused();
                 return;
             }
-            if (_api->ReleaseUIMode(_mod) != Result::Ok) UIState::OnUnfocused();
+            if (_api->ReleaseUIMode(_mod) != Result::Ok) {
+                ShowIdle();
+                UIState::OnUnfocused();
+            }
         }
 
         void SetVisible(bool visible) override
         {
-            if (_view) _api->ShowView(_view, visible);
+            _hidden = !visible;
+            if (!visible) {
+                _api->ShowView(_feed, false);
+                _api->ShowView(_input, false);
+            } else if (!_typing) {
+                _api->ShowView(_feed, true);
+            }
         }
 
         bool OtherUIActive() override
@@ -99,36 +123,80 @@ namespace
         }
 
     private:
+        ViewId MakeView(const std::string& page, const char* name, Layer layer, bool clickThrough, bool visible)
+        {
+            ViewDesc vd{};
+            vd.size = sizeof(vd);
+            vd.name = name;
+            vd.htmlPath = page.c_str();
+            vd.anchor = Anchor::TopLeft;
+            vd.fullscreen = true;
+            vd.clickThrough = clickThrough;
+            vd.startVisible = visible;
+            vd.layer = layer;
+            vd.uiScale = 0.0f;
+            ViewId id = 0;
+            if (const auto r = _api->CreateViewEx(_mod, &vd, &id); r != Result::Ok || !id) {
+                logger::error("Magelight: CreateViewEx({}, {}) failed: {}", name, page, _api->GetLastErrorMessage(_mod));
+                return 0;
+            }
+            return id;
+        }
+
+        bool Listen(ViewId view, ListenerCtx* ctx)
+        {
+            if (_api->RegisterJSListenerEx(view, UIState::kChannel, &MagelightHost::OnListener, ctx) != Result::Ok) {
+                logger::error("Magelight: listener refused on view {}: {}", view, _api->GetLastErrorMessage(_mod));
+                return false;
+            }
+            return true;
+        }
+
+        void ShowIdle()
+        {
+            _typing = false;
+            if (!_hidden) _api->ShowView(_feed, true);
+            _api->ShowView(_input, false);
+        }
+
+        const char* RoleOf(ViewId v) const { return v == _feed ? "feed" : v == _input ? "input" : "?"; }
+
         // Game thread (CallbackThread::GameThread).
         static void OnEvent(const EventData* ev, void* user)
         {
             auto* self = static_cast<MagelightHost*>(user);
-            if (!ev || !self || (ev->view && ev->view != self->_view)) return;
+            if (!ev || !self) return;
+            if (ev->view && ev->view != self->_feed && ev->view != self->_input) return;
             switch (ev->type) {
             case Event::UIModeEntered:
+                if (ev->view != self->_input) break;
+                self->_typing = true;
+                self->_api->ShowView(self->_feed, false);
                 UIState::OnFocused();
                 break;
             case Event::UIModeExited:
+                self->ShowIdle();
                 UIState::OnUnfocused();
                 break;
             case Event::UIModeRefused:
                 logger::info("Magelight refused UI mode: {}", ev->detail ? ev->detail : "another page holds it");
+                self->ShowIdle();
                 UIState::OnUnfocused();
                 break;
             case Event::ViewDomReady:
             case Event::ViewReloaded:
-                self->Call("cbPing", "");   // the page answers with "ready" if it has not yet
+                self->_api->InteropCall(ev->view, "cbPing", "");   // the page answers with "ready" if it has not yet
                 break;
             case Event::ViewLoadFailed:
-                logger::error("Magelight: page failed to load: {}", ev->detail ? ev->detail : "");
+                logger::error("Magelight: {} page failed to load: {}", self->RoleOf(ev->view), ev->detail ? ev->detail : "");
                 break;
             case Event::ConsoleMessage:
                 if (ev->x >= 2) {
-                    logger::error("page console: {}", ev->detail ? ev->detail : "");
+                    logger::error("page console ({}): {}", self->RoleOf(ev->view), ev->detail ? ev->detail : "");
                 } else if (ev->x == 1) {
-                    logger::warn("page console: {}", ev->detail ? ev->detail : "");
+                    logger::warn("page console ({}): {}", self->RoleOf(ev->view), ev->detail ? ev->detail : "");
                 } else {
-                    logger::debug("page console: {}", ev->detail ? ev->detail : "");
+                    logger::debug("page console ({}): {}", self->RoleOf(ev->view), ev->detail ? ev->detail : "");
                 }
                 break;
             case Event::RenderDead:
@@ -143,19 +211,29 @@ namespace
         // Magelight's poster, never SKSE's AddTask (that can hang from inside a frame).
         static void OnListener(ViewId, const char* argument, void* user)
         {
-            auto* self = static_cast<MagelightHost*>(user);
-            if (!self) return;
-            auto* boxed = new std::string(argument ? argument : "");
-            auto run = [](void* p) {
-                std::unique_ptr<std::string> text(static_cast<std::string*>(p));
-                UIState::OnPageRaw(*text);
+            auto* ctx = static_cast<ListenerCtx*>(user);
+            if (!ctx || !ctx->host) return;
+            struct Job
+            {
+                std::string text;
+                const char* role;
             };
-            if (self->_api->PostGameTask(run, boxed) != Result::Ok) delete boxed;
+            auto* job = new Job{ argument ? argument : "", ctx->role };
+            auto run = [](void* p) {
+                std::unique_ptr<Job> j(static_cast<Job*>(p));
+                UIState::OnPageRaw(j->text, j->role);
+            };
+            if (ctx->host->_api->PostGameTask(run, job) != Result::Ok) delete job;
         }
 
         const MagelightApi4* _api;
         ModId _mod = 0;
-        ViewId _view = 0;
+        ViewId _feed = 0;
+        ViewId _input = 0;
+        bool _typing = false;   // game thread
+        bool _hidden = false;   // game thread
+        ListenerCtx _feedCtx{ this, "feed" };
+        ListenerCtx _inputCtx{ this, "input" };
     };
 }
 

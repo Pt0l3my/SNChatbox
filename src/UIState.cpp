@@ -36,10 +36,11 @@ namespace
         return nullptr;
     }
 
-    json InitPayload(Host* host)
+    json InitPayload(Host* host, const std::string& role)
     {
         return { { "settings", Config::PageSettings() }, { "messages", Chat::Backlog() }, { "player", Util::PlayerName() },
-            { "host", host->Name() }, { "sn", SkyNet::Available() }, { "open", g_open.load() } };
+            { "host", host->Name() }, { "sn", SkyNet::Available() }, { "role", role },
+            { "open", role != "feed" && g_open.load() } };
     }
 }
 
@@ -99,16 +100,22 @@ namespace UIState
         if (auto* host = Hosts::Get()) host->Call("cbBlur", "");
     }
 
-    void OnPage(const std::string& command, const std::string& arg)
+    void OnPage(const std::string& command, const std::string& arg, const std::string& role)
     {
         auto* host = Hosts::Get();
         if (!host) return;
         if (command == "ready") {
-            logger::info("Page loaded ({}), {} line(s) in the log", host->Name(), Chat::Backlog().size());
-            g_pageReady = true;
-            host->Call("cbInit", Util::Dump(InitPayload(host)));
+            logger::info("Page loaded ({}, {} view), {} line(s) in the log", host->Name(), role, Chat::Backlog().size());
+            if (role != "feed") g_pageReady = true;   // the view that takes input decides whether Enter can open
+            host->CallRole(role, "cbInit", Util::Dump(InitPayload(host, role)));
             host->SetVisible(!g_menuHidden.load());
-        } else if (command == "send") {
+            return;
+        }
+        if (role == "feed") {
+            if (command == "log") logger::warn("page (feed): {}", arg);
+            return;   // the feed takes no input; nothing else from it is expected
+        }
+        if (command == "send") {
             if (!g_open.load()) {
                 logger::debug("Ignored a send that arrived after the box closed");
                 return;
@@ -120,6 +127,7 @@ namespace UIState
         } else if (command == "settings") {
             try {
                 Config::SavePage(json::parse(arg));
+                host->Call("cbSettings", Util::Dump(Config::PageSettings()));   // the feed follows the input view
                 logger::debug("Layout/filters/style saved");
             } catch (const std::exception& e) {
                 logger::warn("Page settings were not JSON: {}", e.what());
@@ -134,11 +142,11 @@ namespace UIState
         }
     }
 
-    void OnPageRaw(const std::string& raw)
+    void OnPageRaw(const std::string& raw, const std::string& role)
     {
         const auto sep = raw.find('\x1f');
         if (sep == std::string::npos) return;
-        OnPage(raw.substr(0, sep), raw.substr(sep + 1));
+        OnPage(raw.substr(0, sep), raw.substr(sep + 1), role);
     }
 
     void SetMenuHidden(bool hidden)

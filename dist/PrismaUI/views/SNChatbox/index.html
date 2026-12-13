@@ -40,6 +40,7 @@ body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: ant
 }
 body.open #box { pointer-events: auto; border-color: rgba(201, 168, 76, 0.28); --bg: var(--bg-focus, 0.8); }
 body.hidden #box { display: none; }
+body.feed #box { pointer-events: none !important; }
 
 #head {
   display: none; align-items: center; gap: calc(6px * var(--s));
@@ -185,6 +186,7 @@ body.open #grip { display: block; }
 
   var state = {
     ready: false,
+    role: 'single',   // 'feed' (Magelight's click-through display view), 'input' (its typing view), 'single' (PrismaUI)
     open: false,
     player: 'You',
     names: [],
@@ -632,6 +634,8 @@ body.open #grip { display: block; }
   window.cbInit = guarded('cbInit', function (arg) {
     var d = parse(arg);
     state.ready = true;
+    if (d.role) state.role = d.role;
+    document.body.classList.toggle('feed', state.role === 'feed');
     if (d.host) {
       hostName = d.host;
       while (pendingReports.length) send('log', pendingReports.shift());
@@ -650,11 +654,21 @@ body.open #grip { display: block; }
 
   window.cbPing = function () { sendReady(); };
 
+  // Layout, filters or style changed in the typing view: the feed view follows.
+  window.cbSettings = guarded('cbSettings', function (arg) {
+    merge(state.settings, parse(arg));
+    renderChips();
+    applyStyle();
+    applyLayout();
+    applyFilters();
+  });
+
   window.cbAdd = guarded('cbAdd', function (arg) { addLine(parse(arg)); });
 
   window.cbClear = guarded('cbClear', function () { log.innerHTML = ''; seen = {}; seenOrder = []; });
 
   window.cbFocus = guarded('cbFocus', function (arg) {
+    if (state.role === 'feed') return;   // the feed view never takes input
     var d = parse(arg);
     if (d.names) state.names = d.names;
     if (d.player) state.player = d.player;
