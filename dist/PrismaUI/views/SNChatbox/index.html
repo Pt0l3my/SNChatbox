@@ -98,7 +98,9 @@ body:not(.open) #log { overflow-y: hidden; }
 .msg.faded { opacity: 0; }
 .msg .time { font-family: var(--font-ui); font-size: 0.72em; color: var(--muted); margin-right: 0.6em; font-variant-numeric: tabular-nums; }
 .msg .who { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.03em; color: var(--c); }
-.msg .to { font-family: var(--font-ui); font-size: 0.7em; color: var(--muted); margin-left: 0.3em; }
+/* The listener reads like any other name: same size, font and weight, in the NPC colour; only the arrow is muted. */
+.msg .to { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.03em; color: var(--npc); margin-left: 0.35em; }
+.msg .to .arrow { color: var(--muted); font-weight: 400; margin-right: 0.3em; }
 .msg .sep { margin: 0 0.25em 0 0.05em; }
 .msg .txt { color: var(--text); }
 .msg.italic .txt { font-style: italic; }
@@ -506,7 +508,11 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
       if (m.cat === 'sn_player' && m.target) {
         var to = document.createElement('span');
         to.className = 'to';
-        to.textContent = '\u2192 ' + m.target;
+        var arrow = document.createElement('span');
+        arrow.className = 'arrow';
+        arrow.textContent = '\u2192';
+        to.appendChild(arrow);
+        to.appendChild(document.createTextNode(m.target));
         el.appendChild(to);
       }
       var sep = document.createElement('span');
