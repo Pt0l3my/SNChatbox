@@ -82,7 +82,21 @@ body.hasfmr #title { display: none; }
 #panes { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: row; }
 .pane { display: none; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 0px; }
 body.tab-general #paneGeneral, body.tab-fmr #paneFmr, body.tab-split #paneGeneral, body.tab-split #paneFmr { display: flex; }
-#splitter { display: none; flex: 0 0 calc(9px * var(--s)); position: relative; cursor: col-resize; }
+#splitter { display: none; flex: 0 0 calc(9px * var(--s)); position: relative; cursor: col-resize; order: 1; }
+#paneGeneral { order: 0; }
+#paneFmr { order: 2; }
+body.swap #paneGeneral { order: 2; }
+body.swap #paneFmr { order: 0; }
+/* Swap button at the top of the divider (open box, Split tab only), clear of where the line is usually dragged. */
+#swapBtn {
+  display: none; position: absolute; left: 50%; top: calc(4px * var(--s)); transform: translateX(-50%); z-index: 3;
+  width: calc(20px * var(--s)); height: calc(20px * var(--s)); padding: 0; box-sizing: border-box;
+  border-radius: 50%; border: 1px solid rgba(201, 168, 76, 0.55); background: rgba(20, 16, 10, 0.92);
+  color: var(--accent); font-family: var(--font-ui); font-size: calc(12px * var(--s)); line-height: 1;
+  cursor: pointer; transition: box-shadow 120ms linear, border-color 120ms linear, color 120ms linear;
+}
+body.open.tab-split #swapBtn { display: block; }
+#swapBtn:hover { color: #f0d078; border-color: rgba(240, 208, 120, 0.95); box-shadow: 0 0 calc(6px * var(--s)) rgba(240, 208, 120, 0.7); }
 body.tab-split #splitter { display: block; }
 #splitter::before {
   content: ''; position: absolute; top: 4%; bottom: 4%; left: 50%; width: 1px; margin-left: -0.5px;
@@ -291,7 +305,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     </div>
     <div id="panes">
       <div class="pane" id="paneGeneral"><div id="log" class="lines textpane"></div></div>
-      <div id="splitter" title="Drag to resize"></div>
+      <div id="splitter" title="Drag to resize"><button id="swapBtn" title="Swap sides">&#8644;</button></div>
       <div class="pane" id="paneFmr"><div id="fmrScroll" class="textpane"><div id="fmrSum"></div><div id="fmrMsg"></div><div id="fmrList"></div></div></div>
     </div>
     <div id="inputRow">
@@ -327,6 +341,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       style: { fontSize: 11, font: 'serif', textOpacity: 1, textOutline: 0.7, bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false },
       tab: 'general',            // 'general' | 'fmr' | 'split'
       split: 0.5,                // the chat half's share of the Split tab
+      splitSwap: false,          // Split: FMR on the left, chat on the right
       styles: null,              // text per scope: general, fmr, splitGeneral, splitFmr
       backdrops: null,           // backdrop per tab: general, fmr, split
       fmr: { enabled: true, nearDays: 3, nearbyMeters: 50 }
@@ -441,6 +456,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     st.fmr.nearDays = clamp(Math.round(num(st.fmr.nearDays, 3)), 1, 7);
     st.fmr.nearbyMeters = clamp(num(st.fmr.nearbyMeters, 50), 10, 200);
     st.split = clamp(num(st.split, 0.5), 0.15, 0.85);
+    st.splitSwap = st.splitSwap === true;
     if (TABS.indexOf(st.tab) < 0) st.tab = 'general';
   }
   function fmrAvailable() { return state.fmrDetected && state.settings.fmr && state.settings.fmr.enabled !== false; }
@@ -474,6 +490,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     ensureStyles();
     var st = state.settings, tab = currentTab(), body = document.body;
     body.classList.toggle('hasfmr', fmrAvailable());
+    body.classList.toggle('swap', st.splitSwap === true);
     TABS.forEach(function (t) { body.classList.toggle('tab-' + t, t === tab); });
     var tabEls = document.querySelectorAll('.tab');
     for (var t = 0; t < tabEls.length; t++) tabEls[t].classList.toggle('on', tabEls[t].getAttribute('data-tab') === tab);
@@ -996,6 +1013,16 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     }
   })();
 
+  $('swapBtn').addEventListener('mousedown', function (e) { e.stopPropagation(); e.preventDefault(); });
+  $('swapBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    state.settings.splitSwap = !state.settings.splitSwap;
+    applyStyle();
+    scrollToEnd(true);
+    saveSoon();
+    input.focus();
+  });
+
   $('splitter').addEventListener('mousedown', function (e) {
     if (e.button !== 0 || !state.open) return;
     e.preventDefault();
@@ -1004,7 +1031,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     sp.classList.add('drag');
     function move(ev) {
       var r = panes.getBoundingClientRect();
-      if (r.width > 0) { state.settings.split = clamp((ev.clientX - r.left) / r.width, 0.15, 0.85); applySplit(); }
+      if (r.width <= 0) return;
+      var left = (ev.clientX - r.left) / r.width;   // the left half's share; split is the chat half's
+      state.settings.split = clamp(state.settings.splitSwap ? 1 - left : left, 0.15, 0.85);
+      applySplit();
     }
     function up() {
       document.removeEventListener('mousemove', move);

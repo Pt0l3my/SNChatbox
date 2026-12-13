@@ -34,6 +34,7 @@ PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here 
 | Gear icon | Opens the settings page inside the box: filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log, and the Fertility Mode Reloaded options. With FMR, "Settings for" picks which tab or Split half the text and backdrop settings apply to. Click the gear again (X) to go back |
 | Header tabs (with FMR) | **General** (the chat), **FMR** (the tracking report) and **Split** (both side by side) |
 | Drag the line in Split | Resizes the two halves (it glows while you hover or drag it) |
+| ⇄ on the Split line | Swaps the chat and FMR halves; each half keeps its size and settings |
 | Up / Down | Recall lines you sent earlier |
 | `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
 | `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
@@ -79,7 +80,7 @@ Each entry shows the name and day, then the state and, where FMR has one, the fa
 
 A ⊘ after the name means a contraception effect, ✚ a fertility effect. Names in blue are the player.
 
-Entries stack down a column. A new column appears each time the box is wide enough for one, and the list scrolls when it is longer than the box. In Split, drag the line between the halves to resize them.
+Entries stack down a column. A new column appears each time the box is wide enough for one, and the list scrolls when it is longer than the box. In Split, drag the line between the halves to resize them, and click ⇄ on it to swap sides.
 
 The settings page has the FMR options: **Tracking** (on by default when FMR is detected; off hides the FMR tabs and stops reading FMR), **Ovulating soon within** (1 to 7 days) and **Nearby within** (10 to 200 m). "Settings for" sets text size, opacity, outline and font separately for General, FMR, the chat half of Split and the FMR half of Split, and the backdrop separately for each tab.
 

@@ -26,7 +26,7 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - With FMR installed, the header has **General**, **FMR** and **Split** tabs
 - The FMR tab reads FMR's tracking data every 2 seconds and lists the women it tracks, ranked pregnant > ovulating > ovulating soon > nearby > the rest, with a colour and symbol per rank and the father or inseminator under each name
 - Entries stack in columns that multiply as the box gets wider, and the list scrolls
-- Split shows the chat and the report side by side; drag the glowing divider to resize them
+- Split shows the chat and the report side by side; drag the glowing divider to resize them, and click ⇄ on it to swap sides
 - Text settings per tab and per Split half, backdrop per tab, and an FMR tracking toggle (on when FMR is detected)
 
 SkyrimNet's own chat commands (`^`, `&`, `/think` and so on) are not available here, because SkyrimNet has no public call for submitting a line through its own chat. Its own chat hotkey still works for those.

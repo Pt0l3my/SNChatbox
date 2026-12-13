@@ -43,6 +43,7 @@ namespace
                   // defaulted here: the page seeds them from "style" the first time, so older settings carry over.
                   { "tab", "general" },
                   { "split", 0.5 },
+                  { "splitSwap", false },
                   { "fmr", { { "enabled", true }, { "nearDays", 3 }, { "nearbyMeters", 50 } } } } }
         };
     }
@@ -121,6 +122,7 @@ namespace Config
             const auto tab = page["tab"].get<std::string>();
             if (tab == "general" || tab == "fmr" || tab == "split") allowed["tab"] = tab;
         }
+        if (page.contains("splitSwap") && page["splitSwap"].is_boolean()) allowed["splitSwap"] = page["splitSwap"];
         if (page.contains("split") && page["split"].is_number()) {
             allowed["split"] = std::clamp(page["split"].get<double>(), 0.15, 0.85);
         }
