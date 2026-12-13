@@ -1,0 +1,128 @@
+#pragma once
+// Module interfaces for SN Chatbox. One header keeps the moving parts visible:
+//
+//   GameCapture --+
+//   SkyNet -------+--> Chat (history, dedupe) --> Host (Magelight or PrismaUI view) --> page
+//   Input (Enter) ----> UIState (open/close) ---> Host focus
+//   page messages ----> UIState::OnPage (game thread) --> SkyNet::HandleInput / Config::SavePage
+
+namespace Util
+{
+    // Game strings are not always UTF-8 (localized installs): replace bad bytes instead of throwing.
+    inline std::string Dump(const json& j, int indent = -1)
+    {
+        return j.dump(indent, ' ', false, json::error_handler_t::replace);
+    }
+    bool OnMainThread();
+    // Runs fn on the game thread: inline when already there, else as an SKSE task. Never call from inside a
+    // Magelight render-thread callback (use the host's own poster there).
+    void RunOnGameThread(std::function<void()> fn);
+    std::string Trim(std::string_view s);
+    std::string Lower(std::string_view s);
+    std::string PlayerName();
+    float DistanceToPlayer(RE::TESObjectREFR* ref);
+}
+
+namespace Config
+{
+    void Load();
+    void SavePage(const json& page);   // merges {layout, filters, style} from the page and writes the file
+    json PageSettings();               // what the page gets at init
+
+    int   OpenKey();
+    bool  PauseGame();
+    bool  OpenInDialogue();
+    bool  CloseAfterSend();
+    bool  PlayerTTS();
+    float TargetMaxDistance();
+    float FloatingMaxDistance();
+    bool  HideInMenus();
+    bool  PrefillHistory();
+    int   PrefillCount();
+    int   MaxMessages();
+    bool  CaptureGameSubtitles();
+    bool  CaptureNotifications();
+    std::string HostPreference();      // "auto" | "magelight" | "prismaui"
+}
+
+namespace Chat
+{
+    // Categories the page filters on.
+    inline constexpr auto kSnNpc = "sn_npc";
+    inline constexpr auto kSnPlayer = "sn_player";
+    inline constexpr auto kSnNarration = "sn_narration";
+    inline constexpr auto kSnThought = "sn_thought";
+    inline constexpr auto kGameDialogue = "game_dialogue";
+    inline constexpr auto kGameFloating = "game_floating";
+    inline constexpr auto kNotification = "notification";
+    inline constexpr auto kSystem = "system";
+
+    // Thread-safe. Drops a line the same speaker said within the last few seconds (SN and the game can both
+    // report one line; the player's own line is echoed locally and comes back as an SN event).
+    void Add(std::string_view category, std::string_view speaker, std::string_view text,
+             std::string_view target = {}, bool old = false);
+    void System(std::string_view text);
+    void Clear();
+    json Backlog();
+}
+
+class Host
+{
+public:
+    virtual ~Host() = default;
+    virtual const char* Name() const = 0;
+    virtual bool Create() = 0;
+    virtual void Call(const char* fn, const std::string& arg) = 0;   // window.<fn>(arg); any thread
+    virtual void Focus(bool pauseGame) = 0;                          // game thread
+    virtual void Unfocus() = 0;                                       // game thread
+    virtual void SetVisible(bool visible) = 0;                        // game thread
+    virtual bool OtherUIActive() = 0;                                 // another page holds input
+};
+
+namespace Hosts
+{
+    Host* CreateMagelight();   // nullptr when Magelight UI is absent or too old
+    Host* CreatePrisma();      // nullptr when PrismaUI is absent
+    Host* Get();
+    void Set(Host* host);
+    std::string PagePathAbsolute();             // UTF-8, for Magelight
+    inline constexpr auto kPageRelative = "SNChatbox/index.html";   // PrismaUI resolves under Data/PrismaUI/views
+}
+
+namespace UIState
+{
+    void TryOpen();                                  // game thread (input sink)
+    void Close();                                    // game thread
+    bool IsOpen();
+    void OnFocused();                                // host says the page has input
+    void OnUnfocused();                              // host says it lost it (Escape, load, release)
+    void OnPage(const std::string& command, const std::string& arg);   // game thread
+    void SetMenuHidden(bool hidden);                 // game thread
+    void OnPreLoad();
+    // The page's one listener channel. Both hosts install window.sncb for it; the page calls
+    // window.sncb("<command>\x1f<payload>") with command = ready | send | close | settings | clear.
+    inline constexpr auto kChannel = "sncb";
+    // Splits a tagged page message and runs it. Game thread.
+    void OnPageRaw(const std::string& raw);
+}
+
+namespace SkyNet
+{
+    void Init();                                     // kDataLoaded
+    bool Available();
+    void Prefill();                                  // after a load; runs on a worker thread
+    void HandleInput(const std::string& text);       // game thread
+    std::vector<std::string> NearbyNames();          // game thread, for @ autocomplete
+}
+
+namespace GameCapture
+{
+    void InstallHooks();                             // kDataLoaded
+    void StartPolling();
+    void SetWorldReady(bool ready);
+}
+
+namespace Input
+{
+    void Register();                                 // kInputLoaded / kDataLoaded
+}

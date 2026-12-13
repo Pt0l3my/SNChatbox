@@ -1,0 +1,129 @@
+#include "SNChatbox.h"
+
+// Data/SKSE/Plugins/SNChatbox.json. Missing keys take the defaults below, so an old or hand-trimmed file keeps
+// working; the page's own section ("page": layout, filters, style) is written back whenever the player moves,
+// resizes or re-filters the box.
+
+namespace
+{
+    std::mutex g_mutex;
+    json g_cfg;
+
+    const std::filesystem::path kPath = "Data/SKSE/Plugins/SNChatbox.json";
+
+    json Defaults()
+    {
+        return {
+            { "openKey", 28 },               // DirectInput scancode, 28 = Enter
+            { "pauseGame", false },
+            { "openInDialogue", false },     // Enter picks topics in the dialogue menu
+            { "closeAfterSend", true },
+            { "playerTTS", true },           // speak your line with SkyrimNet's player voice
+            { "targetMaxDistance", 2000.0 }, // crosshair / last speaker / @name must be this close
+            { "floatingMaxDistance", 2500.0 },
+            { "hideInMenus", true },
+            { "prefillHistory", true },
+            { "prefillCount", 30 },
+            { "maxMessages", 300 },
+            { "captureGameSubtitles", true },
+            { "captureNotifications", true },
+            { "host", "auto" },
+            { "page",
+                { { "layout", { { "x", 0.015 }, { "y", 0.50 }, { "w", 0.30 }, { "h", 0.32 } } },
+                  { "filters",
+                      { { "sn_npc", true }, { "sn_player", true }, { "sn_narration", true }, { "sn_thought", true },
+                        { "game_dialogue", true }, { "game_floating", true }, { "notification", true },
+                        { "system", true } } },
+                  { "style",
+                      { { "fontSize", 19 }, { "font", "serif" }, { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
+                        { "fadeAfter", 0 }, { "showTimestamps", false } } } } }
+        };
+    }
+
+    // Defaults first, file on top: objects merge key by key, anything else replaces.
+    void MergeInto(json& base, const json& over)
+    {
+        if (!over.is_object()) return;
+        for (auto it = over.begin(); it != over.end(); ++it) {
+            if (base.contains(it.key()) && base[it.key()].is_object() && it.value().is_object()) {
+                MergeInto(base[it.key()], it.value());
+            } else {
+                base[it.key()] = it.value();
+            }
+        }
+    }
+
+    void WriteLocked()
+    {
+        try {
+            std::ofstream out(kPath, std::ios::binary | std::ios::trunc);
+            out << Util::Dump(g_cfg, 2);
+        } catch (const std::exception& e) {
+            logger::warn("Config: could not write {}: {}", kPath.string(), e.what());
+        }
+    }
+
+    template <class T>
+    T Value(const char* key)
+    {
+        std::lock_guard lk(g_mutex);
+        try {
+            return g_cfg.at(key).get<T>();
+        } catch (...) {
+            return Defaults().at(key).get<T>();
+        }
+    }
+}
+
+namespace Config
+{
+    void Load()
+    {
+        std::lock_guard lk(g_mutex);
+        g_cfg = Defaults();
+        bool existed = false;
+        try {
+            std::ifstream in(kPath, std::ios::binary);
+            if (in) {
+                existed = true;
+                MergeInto(g_cfg, json::parse(in, nullptr, true, true));   // comments allowed
+            }
+        } catch (const std::exception& e) {
+            logger::warn("Config: {} is not valid JSON ({}); using defaults", kPath.string(), e.what());
+        }
+        if (!existed) WriteLocked();
+        logger::info("Config loaded (openKey {}, host '{}')", g_cfg.value("openKey", 28), g_cfg.value("host", "auto"));
+    }
+
+    void SavePage(const json& page)
+    {
+        std::lock_guard lk(g_mutex);
+        json allowed = json::object();
+        for (const char* key : { "layout", "filters", "style" }) {
+            if (page.contains(key) && page[key].is_object()) allowed[key] = page[key];
+        }
+        MergeInto(g_cfg["page"], allowed);
+        WriteLocked();
+    }
+
+    json PageSettings()
+    {
+        std::lock_guard lk(g_mutex);
+        return g_cfg.value("page", json::object());
+    }
+
+    int   OpenKey() { return Value<int>("openKey"); }
+    bool  PauseGame() { return Value<bool>("pauseGame"); }
+    bool  OpenInDialogue() { return Value<bool>("openInDialogue"); }
+    bool  CloseAfterSend() { return Value<bool>("closeAfterSend"); }
+    bool  PlayerTTS() { return Value<bool>("playerTTS"); }
+    float TargetMaxDistance() { return Value<float>("targetMaxDistance"); }
+    float FloatingMaxDistance() { return Value<float>("floatingMaxDistance"); }
+    bool  HideInMenus() { return Value<bool>("hideInMenus"); }
+    bool  PrefillHistory() { return Value<bool>("prefillHistory"); }
+    int   PrefillCount() { return Value<int>("prefillCount"); }
+    int   MaxMessages() { return std::clamp(Value<int>("maxMessages"), 20, 2000); }
+    bool  CaptureGameSubtitles() { return Value<bool>("captureGameSubtitles"); }
+    bool  CaptureNotifications() { return Value<bool>("captureNotifications"); }
+    std::string HostPreference() { return Util::Lower(Value<std::string>("host")); }
+}

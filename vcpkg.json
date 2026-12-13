@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "snchatbox",
+  "version-string": "1.0.0",
+  "description": "SN Chatbox - persistent, movable SkyrimNet chat window (SKSE)",
+  "dependencies": [
+    "commonlibsse-ng",
+    "directxmath",
+    "directxtk",
+    "fmt",
+    "nlohmann-json",
+    "rapidcsv",
+    "spdlog"
+  ]
+}

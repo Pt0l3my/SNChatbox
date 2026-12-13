@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      # Short paths: CommonLib's sources overflow MAX_PATH under the default workspace.
+      VCPKG_INSTALLED: C:\b\vi
+      BUILD_DIR: C:\b\o
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\b\vi
+            ~\AppData\Local\vcpkg\archives
+          key: vcpkg-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'ports/**') }}
+          restore-keys: |
+            vcpkg-
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Ninja, and point vcpkg at Visual Studio
+        shell: pwsh
+        run: |
+          python -m pip install --quiet ninja
+          # vcpkg does not always detect the newest Visual Studio on its own (Magelight's build notes the same).
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          "VCPKG_VISUAL_STUDIO_PATH=$vs" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "Visual Studio: $vs"
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $vcpkg = $env:VCPKG_INSTALLATION_ROOT
+          cmake -G Ninja -S . -B $env:BUILD_DIR `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_TOOLCHAIN_FILE="$vcpkg\scripts\buildsystems\vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows-static `
+            -DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED `
+            -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build $env:BUILD_DIR --config Release
+
+      - name: Stage MO2 mod
+        shell: pwsh
+        run: |
+          $stage = "stage\SNChatbox"
+          New-Item -ItemType Directory -Force -Path "$stage\SKSE\Plugins" | Out-Null
+          Copy-Item -Recurse dist\* $stage
+          Copy-Item "$env:BUILD_DIR\SNChatbox.dll" "$stage\SKSE\Plugins\"
+          Copy-Item README.md "$stage\SNChatbox-README.md"
+
+      # Upload the mod folder's contents so SKSE/ and PrismaUI/ sit at the zip's root, where MO2 expects them.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SNChatbox-mod
+          path: stage/SNChatbox/

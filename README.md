@@ -1,0 +1,78 @@
+# SN Chatbox
+
+A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. Press Enter to type, drag the title bar to move it, and drag the bottom-right corner to resize it. It draws through Magelight UI when that is installed and falls back to PrismaUI otherwise.
+
+## Requirements
+
+- SKSE and Address Library
+- SkyrimNet (built against 1.4.2's plugin API, v19; its lines need API v5 or later)
+- Magelight UI 0.30.1 or later (recommended), or PrismaUI
+
+Disable the old **ChatBox** mod. It also opens on Enter, and both would try to take the key.
+
+## Install
+
+Install the zip with MO2 like any other mod. It contains:
+
+```
+SKSE/Plugins/SNChatbox.dll
+SKSE/Plugins/SNChatbox.json            settings (the box also writes its layout here)
+PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here too)
+```
+
+## Use
+
+| Key or action | What it does |
+|---|---|
+| Enter | Opens the box for typing (not in menus, the console or the dialogue menu) |
+| Enter again | Sends the line. On an empty line it closes the box |
+| Esc, or a click outside the box | Closes it |
+| Drag the title bar | Moves the box |
+| Drag the bottom-right corner | Resizes the box |
+| Gear icon | Filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log |
+| Up / Down | Recall lines you sent earlier |
+| `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
+| `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
+| `/transform text` | Let SkyrimNet rewrite it as your character's speech (TransformDialogue) |
+
+A plain line goes to the NPC under your crosshair. With nobody there, it goes to the last NPC who spoke to you within the last 3 minutes, if they are still close. Otherwise SkyrimNet picks who answers.
+
+SkyrimNet has no public call for submitting a line through its own chat overlay. This box uses the same route the old ChatBox did: `SkyrimNetApi.RegisterDialogueToListener` plus `TriggerPlayerTTS` for your voice. SkyrimNet's own chat commands (`^` whisper, `&` group, `/think`, `/compose` and so on) are therefore not available here. SkyrimNet's own chat hotkey still opens its overlay when you need them.
+
+## Settings (SNChatbox.json)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `openKey` | 28 | DirectInput scancode of the open key (28 = Enter) |
+| `pauseGame` | false | Pause the game while typing |
+| `openInDialogue` | false | Allow opening in the dialogue menu (Enter also picks topics there) |
+| `closeAfterSend` | true | Close the box after sending a line |
+| `playerTTS` | true | Speak your line with SkyrimNet's player voice |
+| `targetMaxDistance` | 2000 | How close the crosshair target, the last speaker or an `@Name` must be |
+| `floatingMaxDistance` | 2500 | Ambient subtitles from farther away are not logged |
+| `hideInMenus` | true | Hide the box in inventory, map, console and similar menus |
+| `prefillHistory` | true | After loading a save, show SkyrimNet's last `prefillCount` lines |
+| `maxMessages` | 300 | Lines kept in the log |
+| `captureGameSubtitles` | true | Log vanilla subtitles (read from the game's subtitle list, not the HUD) |
+| `captureNotifications` | true | Log corner notifications |
+| `host` | auto | `auto`, `magelight` or `prismaui` |
+| `page` | | Layout, filters and style. The box writes these itself |
+
+## Logs
+
+`Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`. It records which UI host was picked, the SkyrimNet API version, and any page errors.
+
+## Building
+
+Push the repository to GitHub. The `Build` workflow compiles the DLL on Windows and uploads a ready-to-install MO2 folder as the `SNChatbox-mod` artifact. Locally you need Visual Studio 2022 or later with C++, CMake, Ninja and vcpkg:
+
+```
+cmake -G Ninja -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=%VCPKG_ROOT%/scripts/buildsystems/vcpkg.cmake
+cmake --build build
+```
+
+`ports/commonlibsse-ng` is Magelight UI's pinned CommonLibSSE-NG port (MinLL/CommonLibVR, MIT). It supports the 1.7.x address library.
+
+## Licences
+
+MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy).

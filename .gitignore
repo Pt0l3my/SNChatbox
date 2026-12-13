@@ -1,0 +1,6 @@
+build/
+out/
+stage/
+vcpkg_installed/
+*.user
+.vs/
