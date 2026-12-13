@@ -31,7 +31,7 @@ PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here 
 | Esc, or a click outside the box | Closes it |
 | Drag the title bar | Moves the box |
 | Drag the bottom-right corner | Resizes the box |
-| Gear icon | Filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log |
+| Gear icon | Opens the settings page inside the box: filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log. Click it again (X) to go back |
 | Up / Down | Recall lines you sent earlier |
 | `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
 | `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
@@ -59,7 +59,11 @@ SkyrimNet has no public call for submitting a line through its own chat overlay.
 | `captureNotifications` | true | Log corner notifications |
 | `host` | auto | `auto`, `magelight` or `prismaui` |
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
-| `page` | | Layout, filters and style. The box writes these itself |
+| `page` | | Layout, filters and style. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines |
+
+## Known issue: one blink after another Magelight menu closes
+
+With Magelight UI as the host, the box can blink once a second or two after another Magelight page that takes the mouse (SkyrimNet's chat, for example) closes. Magelight draws click-through pages in its menu pass while such a page is open and at the end of the frame otherwise, and for up to two frames after the switch neither path draws. Every click-through Magelight page blinks there, not only this one. Setting `"composite": "engine"` in `Documents\My Games\Skyrim Special Edition\SKSE\Magelight.json` keeps Magelight on one path and removes the blink; Magelight's own notes say that mode has not been tried with frame generation.
 
 ## Logs
 

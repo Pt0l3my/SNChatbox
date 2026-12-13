@@ -30,13 +30,13 @@ namespace
             { "host", "auto" },
             { "logLevel", "info" },          // "debug" also traces keys, sends, SN answers and captured lines
             { "page",
-                { { "layout", { { "x", 0.015 }, { "y", 0.50 }, { "w", 0.30 }, { "h", 0.32 } } },
+                { { "layout", { { "x", 0.015 }, { "y", 0.55 }, { "w", 0.21 }, { "h", 0.23 } } },
                   { "filters",
                       { { "sn_npc", true }, { "sn_player", true }, { "sn_narration", true }, { "sn_thought", true },
                         { "game_dialogue", true }, { "game_floating", true }, { "notification", true },
                         { "system", true } } },
                   { "style",
-                      { { "fontSize", 22 }, { "font", "serif" }, { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
+                      { { "fontSize", 11 }, { "font", "serif" }, { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
                         { "fadeAfter", 0 }, { "showTimestamps", false } } } } }
         };
     }

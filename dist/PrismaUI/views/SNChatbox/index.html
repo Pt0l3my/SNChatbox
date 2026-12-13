@@ -7,7 +7,7 @@
 /* Colours and fonts follow SkyrimNet's own chat overlay (its --chat-* tokens). */
 :root {
   --s: 1;                         /* window height / 1080, set by script */
-  --fs: 22;                       /* font size at 1080p; SN's --chat-font-size */
+  --fs: 11;                       /* chat text size at 1080p */
   --bg: 0.30;                     /* backdrop strength */
   --accent: #c9a84c;
   --npc: #c9a84c;
@@ -29,12 +29,15 @@ body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: ant
 
 #box {
   position: absolute; display: flex; flex-direction: column; box-sizing: border-box;
-  min-width: 200px; min-height: 90px;
+  min-width: calc(180px * var(--s)); min-height: calc(80px * var(--s));
   border-radius: calc(6px * var(--s));
   background: linear-gradient(to bottom, rgba(10, 8, 5, calc(var(--bg) * 0.45)), rgba(10, 8, 5, var(--bg)));
   border: 1px solid transparent;
-  font-size: calc(var(--fs) * var(--s) * 1px);
-  line-height: 1.625;
+  /* Chrome (header, input, settings) is sized in UI units, which follow only the screen height (--s).
+     Only the chat lines follow the text-size setting (#log). */
+  font-family: var(--font-ui);
+  font-size: calc(13px * var(--s));
+  line-height: 1.4;
   pointer-events: none;
   transition: background 120ms linear, border-color 120ms linear;
 }
@@ -43,40 +46,38 @@ body.hidden #box { display: none; }
 body.feed #box { pointer-events: none !important; }
 
 #head {
-  display: none; align-items: center; gap: calc(6px * var(--s));
-  padding: calc(5px * var(--s)) calc(8px * var(--s));
-  font-family: var(--font-ui); font-size: 0.74em; color: var(--muted);
+  display: none; align-items: center; gap: calc(8px * var(--s)); flex: none;
+  padding: calc(5px * var(--s)) calc(10px * var(--s));
+  font-size: calc(11px * var(--s)); color: var(--muted);
   border-bottom: 1px solid rgba(201, 168, 76, 0.18);
   cursor: move; user-select: none;
 }
 body.open #head { display: flex; }
-#title { color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; }
-#dragHint { margin-right: auto; opacity: 0.55; font-size: 0.9em; }
-#chips { display: flex; flex-wrap: wrap; gap: 0.35em; margin: 0.2em 0 0.6em; max-width: 19em; }
-#settings .label { color: var(--muted); margin-bottom: 0.1em; }
-.chip {
-  border: 1px solid rgba(201, 168, 76, 0.30); border-radius: 999px; padding: 0.05em 0.6em;
-  cursor: pointer; color: var(--text); background: rgba(201, 168, 76, 0.10); white-space: nowrap;
-  user-select: none;
+#title { color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+#dragHint { margin-right: auto; opacity: 0.55; }
+.icon {
+  cursor: pointer; color: var(--muted); font-size: calc(15px * var(--s)); line-height: 1;
+  padding: 0 calc(2px * var(--s));
 }
-.chip.off { opacity: 0.38; background: transparent; text-decoration: line-through; }
-.icon { cursor: pointer; padding: 0 0.3em; color: var(--muted); font-size: 1.45em; line-height: 1; }
-.icon:hover, .chip:hover { color: var(--accent); }
+.icon:hover { color: var(--accent); }
 
 #log {
-  flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
   padding: calc(6px * var(--s)) calc(10px * var(--s));
   display: flex; flex-direction: column; gap: 0.18em;
+  font-family: var(--font);
+  font-size: calc(var(--fs) * var(--s) * 1px);
+  line-height: 1.625;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
-#log::-webkit-scrollbar { width: calc(6px * var(--s)); }
-#log::-webkit-scrollbar-thumb { background: rgba(180, 155, 110, 0.18); border-radius: 3px; }
+#log::-webkit-scrollbar, #settingsPage::-webkit-scrollbar { width: calc(6px * var(--s)); }
+#log::-webkit-scrollbar-thumb, #settingsPage::-webkit-scrollbar-thumb { background: rgba(180, 155, 110, 0.18); border-radius: 3px; }
 body:not(.open) #log { overflow-y: hidden; }
 
 /* Rows follow SkyrimNet's chat: body font for the text, UI font (semibold) for the speaker, colour by type.
    Rows without a speaker take the type colour in italics; "dim" types sit at 0.65 opacity. */
 .msg { word-wrap: break-word; overflow-wrap: anywhere; transition: opacity 600ms ease; --c: var(--system); }
-.msg.turn { margin-top: calc(8px * var(--s)); }
+.msg.turn { margin-top: 0.4em; }
 .msg.dim { opacity: 0.65; }
 .msg.old { opacity: 0.62; }
 .msg.dim.old { opacity: 0.45; }
@@ -95,52 +96,82 @@ body:not(.open) #log { overflow-y: hidden; }
 .cat-notification, .cat-system { --c: var(--system); }
 
 #inputRow {
-  display: none; align-items: center; gap: calc(6px * var(--s));
-  padding: calc(6px * var(--s)) calc(8px * var(--s));
+  display: none; align-items: center; gap: calc(8px * var(--s)); flex: none;
+  padding: calc(6px * var(--s)) calc(10px * var(--s));
   border-top: 1px solid rgba(201, 168, 76, 0.18);
 }
 body.open #inputRow { display: flex; }
 #mode {
-  font-family: var(--font-ui); font-size: 0.66em; letter-spacing: 0.04em; white-space: nowrap;
-  color: var(--accent); border: 1px solid rgba(201, 168, 76, 0.35); border-radius: 3px; padding: 0.1em 0.45em;
+  font-size: calc(11px * var(--s)); letter-spacing: 0.04em; white-space: nowrap; color: var(--accent);
 }
-#mode.narrate { color: var(--narration); border-color: rgba(176, 138, 94, 0.5); }
-#mode.transform { color: #c9964c; border-color: rgba(201, 150, 76, 0.5); }
+#mode.narrate { color: var(--narration); }
+#mode.transform { color: #c9964c; }
 #input {
-  flex: 1 1 auto; min-width: 0; background: rgba(0, 0, 0, 0.35); color: var(--text);
-  border: 1px solid rgba(201, 168, 76, 0.25); border-radius: 3px; outline: none;
-  font: inherit; padding: 0.2em 0.45em;
+  flex: 1 1 auto; min-width: 0; background: transparent; color: var(--text);
+  border: none; border-bottom: 1px solid rgba(201, 168, 76, 0.25); outline: none;
+  font-family: var(--font-ui); font-size: calc(14px * var(--s)); padding: calc(2px * var(--s)) 0;
+  caret-color: var(--accent);
 }
-#input:focus { border-color: rgba(201, 168, 76, 0.6); }
-#hint { font-family: var(--font-ui); font-size: 0.6em; color: var(--muted); white-space: nowrap; }
+#input::placeholder { color: var(--muted); font-style: italic; }
+#input:focus { border-bottom-color: rgba(201, 168, 76, 0.6); }
+#hint { font-size: calc(10px * var(--s)); color: var(--muted); white-space: nowrap; opacity: 0.7; }
 
 #grip {
-  display: none; position: absolute; right: 0; bottom: 0; width: calc(16px * var(--s)); height: calc(16px * var(--s));
+  display: none; position: absolute; right: 0; bottom: 0; width: calc(14px * var(--s)); height: calc(14px * var(--s));
   cursor: nwse-resize;
   background: linear-gradient(135deg, transparent 50%, rgba(201, 168, 76, 0.55) 50%, rgba(201, 168, 76, 0.55) 60%, transparent 60%, transparent 70%, rgba(201, 168, 76, 0.55) 70%, rgba(201, 168, 76, 0.55) 80%, transparent 80%);
   border-bottom-right-radius: calc(6px * var(--s));
 }
 body.open #grip { display: block; }
 
-#settings {
-  display: none; position: absolute; right: calc(6px * var(--s)); top: calc(30px * var(--s)); z-index: 5;
-  background: rgba(16, 13, 9, 0.97); border: 1px solid rgba(201, 168, 76, 0.35); border-radius: 4px;
-  padding: calc(8px * var(--s)); font-family: var(--font-ui); font-size: 0.7em; color: var(--text);
-  min-width: 13em;
+/* Settings: a page inside the box that replaces the log and the input while open. */
+#settingsPage {
+  display: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  padding: calc(4px * var(--s)) calc(10px * var(--s)) calc(8px * var(--s));
+  font-size: calc(12px * var(--s)); color: var(--text);
 }
-#settings.show { display: block; }
-#settings .row { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; margin: 0.35em 0; }
-#settings button {
-  font: inherit; color: var(--text); background: rgba(201, 168, 76, 0.12); border: 1px solid rgba(201, 168, 76, 0.35);
-  border-radius: 3px; padding: 0.05em 0.6em; cursor: pointer;
+body.settings #settingsPage { display: block; }
+body.settings #log, body.settings #inputRow, body.settings #suggest { display: none !important; }
+.section {
+  font-size: calc(10px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+  margin: calc(8px * var(--s)) 0 calc(2px * var(--s));
 }
-#settings input[type=range] { width: 7em; accent-color: var(--accent); }
+.row {
+  display: flex; align-items: center; justify-content: space-between; gap: calc(10px * var(--s));
+  min-height: calc(24px * var(--s)); border-bottom: 1px solid rgba(180, 155, 110, 0.08);
+}
+.row .ctl { display: flex; align-items: center; gap: calc(6px * var(--s)); flex: none; }
+.row .val { min-width: calc(24px * var(--s)); text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row input[type=range] { width: calc(90px * var(--s)); accent-color: var(--accent); margin: 0; }
+.toggle {
+  position: relative; width: calc(26px * var(--s)); height: calc(14px * var(--s)); flex: none;
+  border-radius: 999px; background: rgba(180, 168, 140, 0.25); cursor: pointer;
+  transition: background 120ms linear;
+}
+.toggle::after {
+  content: ''; position: absolute; top: calc(2px * var(--s)); left: calc(2px * var(--s));
+  width: calc(10px * var(--s)); height: calc(10px * var(--s)); border-radius: 50%; background: #d8d0c0;
+  transition: left 120ms ease;
+}
+.toggle.on { background: var(--accent); }
+.toggle.on::after { left: calc(14px * var(--s)); background: #1a140c; }
+.seg { display: flex; flex: none; }
+.seg button, .btn {
+  font-family: var(--font-ui); font-size: calc(11px * var(--s)); color: var(--muted);
+  background: transparent; border: 1px solid rgba(180, 155, 110, 0.25); cursor: pointer;
+  padding: calc(1px * var(--s)) calc(7px * var(--s));
+}
+.seg button + button { border-left: none; }
+.seg button.on { color: var(--accent); border-color: rgba(201, 168, 76, 0.6); background: rgba(201, 168, 76, 0.12); }
+.btn { border-radius: 3px; color: var(--text); }
+.btn:hover, .seg button:hover { color: var(--accent); }
+
 #suggest {
-  display: none; position: absolute; left: calc(8px * var(--s)); bottom: calc(40px * var(--s)); z-index: 6;
+  display: none; position: absolute; left: calc(10px * var(--s)); bottom: calc(36px * var(--s)); z-index: 6;
   background: rgba(16, 13, 9, 0.97); border: 1px solid rgba(201, 168, 76, 0.35); border-radius: 3px;
-  font-family: var(--font-ui); font-size: 0.72em; max-height: 9em; overflow-y: auto;
+  font-size: calc(12px * var(--s)); max-height: calc(130px * var(--s)); overflow-y: auto;
 }
-#suggest div { padding: 0.15em 0.7em; cursor: pointer; }
+#suggest div { padding: calc(2px * var(--s)) calc(10px * var(--s)); cursor: pointer; }
 #suggest div.sel, #suggest div:hover { background: rgba(201, 168, 76, 0.2); color: var(--accent); }
 </style>
 </head>
@@ -150,18 +181,20 @@ body.open #grip { display: block; }
     <div id="head">
       <span id="title">Chat</span>
       <span id="dragHint">drag to move</span>
-      <span class="icon" id="gear" title="Filters and settings">&#9881;</span>
+      <span class="icon" id="gear" title="Settings">&#9881;</span>
     </div>
-    <div id="settings">
-      <div class="label">Show</div>
-      <div id="chips"></div>
-      <div class="row"><span>Text size</span><span><button data-act="font-">&minus;</button> <span id="fsVal"></span> <button data-act="font+">+</button></span></div>
-      <div class="row"><span>Font</span><button data-act="fontface" id="faceBtn"></button></div>
-      <div class="row"><span>Backdrop (idle)</span><input type="range" min="0" max="100" id="bgIdle"></div>
-      <div class="row"><span>Backdrop (typing)</span><input type="range" min="0" max="100" id="bgFocus"></div>
-      <div class="row"><span>Timestamps</span><button data-act="times" id="timesBtn"></button></div>
-      <div class="row"><span>Fade lines after</span><button data-act="fade" id="fadeBtn"></button></div>
-      <div class="row"><span></span><button data-act="clear">Clear log</button></div>
+    <div id="settingsPage">
+      <div class="section">Show</div>
+      <div id="filterRows"></div>
+      <div class="section">Text</div>
+      <div class="row"><span>Text size</span><span class="ctl"><input type="range" min="8" max="32" step="1" id="fontSize"><span class="val" id="fsVal"></span></span></div>
+      <div class="row"><span>Font</span><span class="seg" id="faceSeg"><button data-face="serif">Serif</button><button data-face="sans">Sans</button></span></div>
+      <div class="row"><span>Timestamps</span><span class="toggle" id="timesToggle"></span></div>
+      <div class="row"><span>Fade lines after</span><span class="seg" id="fadeSeg"></span></div>
+      <div class="section">Window</div>
+      <div class="row"><span>Backdrop (idle)</span><span class="ctl"><input type="range" min="0" max="100" id="bgIdle"><span class="val" id="bgIdleVal"></span></span></div>
+      <div class="row"><span>Backdrop (typing)</span><span class="ctl"><input type="range" min="0" max="100" id="bgFocus"><span class="val" id="bgFocusVal"></span></span></div>
+      <div class="row"><span>Log</span><button class="btn" id="clearBtn">Clear</button></div>
     </div>
     <div id="log"></div>
     <div id="inputRow">
@@ -191,9 +224,9 @@ body.open #grip { display: block; }
     player: 'You',
     names: [],
     settings: {
-      layout: { x: 0.015, y: 0.50, w: 0.30, h: 0.32 },
+      layout: { x: 0.015, y: 0.55, w: 0.21, h: 0.23 },
       filters: {},
-      style: { fontSize: 22, font: 'serif', bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false }
+      style: { fontSize: 11, font: 'serif', bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false }
     },
     history: [],
     historyPos: -1,
@@ -250,9 +283,13 @@ body.open #grip { display: block; }
     document.documentElement.style.setProperty('--s', String(window.innerHeight / 1080));
   }
 
+  function uiScale() { return window.innerHeight / 1080; }
+  function minW() { return 180 * uiScale(); }
+  function minH() { return 80 * uiScale(); }
+
   function applyLayout() {
     var l = state.settings.layout, W = window.innerWidth, H = window.innerHeight;
-    var w = clamp(l.w * W, 200, W), h = clamp(l.h * H, 90, H);
+    var w = clamp(l.w * W, minW(), W), h = clamp(l.h * H, minH(), H);
     var x = clamp(l.x * W, 0, W - w), y = clamp(l.y * H, 0, H - h);
     box.style.left = x + 'px'; box.style.top = y + 'px';
     box.style.width = w + 'px'; box.style.height = h + 'px';
@@ -271,12 +308,17 @@ body.open #grip { display: block; }
     root.setProperty('--bg', String(st.bgIdle));
     root.setProperty('--bg-focus', String(st.bgFocus));
     root.setProperty('--font', st.font === 'sans' ? 'var(--font-sans)' : 'var(--font-serif)');
+    $('fontSize').value = st.fontSize;
     $('fsVal').textContent = st.fontSize;
-    $('faceBtn').textContent = st.font === 'sans' ? 'Sans' : 'Serif';
-    $('timesBtn').textContent = st.showTimestamps ? 'On' : 'Off';
-    $('fadeBtn').textContent = st.fadeAfter ? st.fadeAfter + ' s' : 'Never';
     $('bgIdle').value = Math.round(st.bgIdle * 100);
+    $('bgIdleVal').textContent = Math.round(st.bgIdle * 100);
     $('bgFocus').value = Math.round(st.bgFocus * 100);
+    $('bgFocusVal').textContent = Math.round(st.bgFocus * 100);
+    $('timesToggle').classList.toggle('on', !!st.showTimestamps);
+    var faces = $('faceSeg').children;
+    for (var f = 0; f < faces.length; f++) faces[f].classList.toggle('on', faces[f].getAttribute('data-face') === (st.font === 'sans' ? 'sans' : 'serif'));
+    var fades = $('fadeSeg').children;
+    for (var d = 0; d < fades.length; d++) fades[d].classList.toggle('on', Number(fades[d].getAttribute('data-fade')) === Number(st.fadeAfter));
     var times = log.querySelectorAll('.time');
     for (var i = 0; i < times.length; i++) times[i].style.display = st.showTimestamps ? '' : 'none';
   }
@@ -284,21 +326,24 @@ body.open #grip { display: block; }
   function filterOn(cat) { return state.settings.filters[cat] !== false; }
 
   function renderChips() {
-    var host = $('chips');
+    var host = $('filterRows');
     host.innerHTML = '';
     CATS.forEach(function (c) {
-      var el = document.createElement('span');
-      el.className = 'chip' + (filterOn(c[0]) ? '' : ' off');
-      el.textContent = c[1];
-      el.title = 'Show or hide ' + c[1];
-      el.addEventListener('mousedown', function (e) { e.stopPropagation(); });
-      el.addEventListener('click', function () {
+      var row = document.createElement('div');
+      row.className = 'row';
+      var label = document.createElement('span');
+      label.textContent = c[1];
+      var t = document.createElement('span');
+      t.className = 'toggle' + (filterOn(c[0]) ? ' on' : '');
+      t.addEventListener('click', function () {
         state.settings.filters[c[0]] = !filterOn(c[0]);
-        renderChips();
+        t.classList.toggle('on', filterOn(c[0]));
         applyFilters();
         saveSoon();
       });
-      host.appendChild(el);
+      row.appendChild(label);
+      row.appendChild(t);
+      host.appendChild(row);
     });
   }
 
@@ -586,36 +631,56 @@ body.open #grip { display: block; }
   });
   dragger($('grip'), function (s, dx, dy) {
     var W = window.innerWidth, H = window.innerHeight;
-    box.style.width = clamp(s.w + dx, 200, W - s.x) + 'px';
-    box.style.height = clamp(s.h + dy, 90, H - s.y) + 'px';
+    box.style.width = clamp(s.w + dx, minW(), W - s.x) + 'px';
+    box.style.height = clamp(s.h + dy, minH(), H - s.y) + 'px';
     scrollToEnd(false);
   });
 
-  // ---- settings popover ---------------------------------------------------------------------------------------
-  $('gear').addEventListener('click', function () { $('settings').classList.toggle('show'); });
-  $('settings').addEventListener('mousedown', function (e) { e.stopPropagation(); });
-  $('settings').addEventListener('click', function (e) {
-    var act = e.target.getAttribute && e.target.getAttribute('data-act');
-    if (!act) return;
-    var st = state.settings.style;
-    if (act === 'font-') st.fontSize = clamp(st.fontSize - 1, 10, 40);
-    if (act === 'font+') st.fontSize = clamp(st.fontSize + 1, 10, 40);
-    if (act === 'fontface') st.font = st.font === 'sans' ? 'serif' : 'sans';
-    if (act === 'times') st.showTimestamps = !st.showTimestamps;
-    if (act === 'fade') st.fadeAfter = FADES[(FADES.indexOf(st.fadeAfter) + 1) % FADES.length];
-    if (act === 'clear') { send('clear', ''); input.focus(); return; }
-    applyStyle();
-    scrollToEnd(true);
-    saveSoon();
-    input.focus();
+  // ---- settings page ----------------------------------------------------------------------------------------
+  // Opens inside the box in place of the log and the input; the gear (or the box closing) goes back.
+  function setSettings(on) {
+    document.body.classList.toggle('settings', on);
+    $('gear').innerHTML = on ? '&#10005;' : '&#9881;';
+    $('gear').title = on ? 'Back to chat' : 'Settings';
+    if (!on && state.open) { scrollToEnd(true); input.focus(); }
+  }
+  $('gear').addEventListener('mousedown', function (e) { e.stopPropagation(); });
+  $('gear').addEventListener('click', function () { setSettings(!document.body.classList.contains('settings')); });
+
+  FADES.forEach(function (sec) {
+    var bt = document.createElement('button');
+    bt.setAttribute('data-fade', String(sec));
+    bt.textContent = sec ? sec + 's' : 'Never';
+    $('fadeSeg').appendChild(bt);
+  });
+  function saveStyle() { applyStyle(); saveSoon(); }
+  $('fadeSeg').addEventListener('click', function (e) {
+    var v = e.target.getAttribute && e.target.getAttribute('data-fade');
+    if (v === null || v === undefined) return;
+    state.settings.style.fadeAfter = Number(v);
+    saveStyle();
+  });
+  $('faceSeg').addEventListener('click', function (e) {
+    var v = e.target.getAttribute && e.target.getAttribute('data-face');
+    if (!v) return;
+    state.settings.style.font = v;
+    saveStyle();
+  });
+  $('timesToggle').addEventListener('click', function () {
+    state.settings.style.showTimestamps = !state.settings.style.showTimestamps;
+    saveStyle();
+  });
+  $('fontSize').addEventListener('input', function () {
+    state.settings.style.fontSize = clamp(Number($('fontSize').value) || 11, 8, 32);
+    saveStyle();
   });
   ['bgIdle', 'bgFocus'].forEach(function (id) {
     $(id).addEventListener('input', function () {
       state.settings.style[id] = Number($(id).value) / 100;
-      applyStyle();
-      saveSoon();
+      saveStyle();
     });
   });
+  $('clearBtn').addEventListener('click', function () { send('clear', ''); });
 
   // ---- calls from the plugin ----------------------------------------------------------------------------------
   function merge(dst, src) {
@@ -685,7 +750,7 @@ body.open #grip { display: block; }
   window.cbBlur = guarded('cbBlur', function () {
     state.open = false;
     document.body.classList.remove('open');
-    $('settings').classList.remove('show');
+    setSettings(false);
     suggest.style.display = 'none';
     input.blur();
     scrollToEnd(true);
