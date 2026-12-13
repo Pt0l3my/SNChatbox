@@ -29,6 +29,8 @@
     "style": {
       "fontSize": 11,
       "font": "serif",
+      "textOpacity": 1.0,
+      "textOutline": 0.7,
       "bgIdle": 0.30,
       "bgFocus": 0.80,
       "fadeAfter": 0,

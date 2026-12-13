@@ -36,7 +36,8 @@ namespace
                         { "game_dialogue", true }, { "game_floating", true }, { "notification", true },
                         { "system", true } } },
                   { "style",
-                      { { "fontSize", 11 }, { "font", "serif" }, { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
+                      { { "fontSize", 11 }, { "font", "serif" }, { "textOpacity", 1.0 }, { "textOutline", 0.7 },
+                        { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
                         { "fadeAfter", 0 }, { "showTimestamps", false } } } } }
         };
     }

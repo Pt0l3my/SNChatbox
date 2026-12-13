@@ -6,6 +6,7 @@
 <style>
 /* Colours and fonts follow SkyrimNet's own chat overlay (its --chat-* tokens). */
 :root {
+  --o: 1; --o-dim: 0.85; --o-old: 0.9; --o-dim-old: 0.77; --sh: 0.6; --sh2: 0.45;
   --s: 1;                         /* window height / 1080, set by script */
   --fs: 11;                       /* chat text size at 1080p */
   --bg: 0.30;                     /* backdrop strength */
@@ -14,8 +15,9 @@
   --player: #94b8c9;
   --narration: #b08a5e;
   --thought: #9888b4;
-  --system: rgba(180, 168, 140, 0.75);
-  --text: rgba(218, 210, 192, 0.95);
+  --system: rgb(180, 168, 140);
+  --notice: rgb(232, 226, 212);    /* game notifications: brighter than the chat text, upright sans */
+  --text: rgb(218, 210, 192);
   --muted: rgba(175, 162, 138, 0.75);
   --font-serif: Georgia, 'Times New Roman', serif;
   --font-sans: 'Bahnschrift', 'Segoe UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif;
@@ -38,6 +40,7 @@ body { font-family: var(--font); color: var(--text); -webkit-font-smoothing: ant
   font-family: var(--font-ui);
   font-size: calc(13px * var(--s));
   line-height: 1.4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   pointer-events: none;
   transition: background 120ms linear, border-color 120ms linear;
 }
@@ -61,26 +64,37 @@ body.open #head { display: flex; }
 }
 .icon:hover { color: var(--accent); }
 
-#log {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
-  padding: calc(6px * var(--s)) calc(10px * var(--s));
+/* Chat lines (the log and the settings preview). Text opacity (--o*) and outline (--sh) are set by the page from the
+   text settings and never depend on the backdrop. */
+.lines {
   display: flex; flex-direction: column; gap: 0.18em;
   font-family: var(--font);
   font-size: calc(var(--fs) * var(--s) * 1px);
   line-height: 1.625;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  /* a crisp 1px edge, then a soft halo behind the letters */
+  text-shadow: 1px 0 0 rgba(0, 0, 0, var(--sh)), -1px 0 0 rgba(0, 0, 0, var(--sh)), 0 1px 0 rgba(0, 0, 0, var(--sh)),
+    0 -1px 0 rgba(0, 0, 0, var(--sh)), 0 0 calc(5px * var(--s)) rgba(0, 0, 0, var(--sh2));
+}
+#log {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  padding: calc(6px * var(--s)) calc(10px * var(--s));
+}
+#preview {
+  margin: calc(4px * var(--s)) 0; padding: calc(4px * var(--s)) calc(8px * var(--s));
+  border: 1px dashed rgba(180, 155, 110, 0.25); border-radius: 3px;
 }
 #log::-webkit-scrollbar, #settingsPage::-webkit-scrollbar { width: calc(6px * var(--s)); }
 #log::-webkit-scrollbar-thumb, #settingsPage::-webkit-scrollbar-thumb { background: rgba(180, 155, 110, 0.18); border-radius: 3px; }
 body:not(.open) #log { overflow-y: hidden; }
 
 /* Rows follow SkyrimNet's chat: body font for the text, UI font (semibold) for the speaker, colour by type.
-   Rows without a speaker take the type colour in italics; "dim" types sit at 0.65 opacity. */
-.msg { word-wrap: break-word; overflow-wrap: anywhere; transition: opacity 600ms ease; --c: var(--system); }
+   Rows without a speaker take the type colour in italics. Every row's opacity comes from the text-opacity setting:
+   dim types (ambient, notices, system) and history lines get a fixed share of it, never stacked below it. */
+.msg { word-wrap: break-word; overflow-wrap: anywhere; transition: opacity 600ms ease; --c: var(--system); opacity: var(--o); }
 .msg.turn { margin-top: 0.4em; }
-.msg.dim { opacity: 0.65; }
-.msg.old { opacity: 0.62; }
-.msg.dim.old { opacity: 0.45; }
+.msg.dim { opacity: var(--o-dim); }
+.msg.old { opacity: var(--o-old); }
+.msg.dim.old { opacity: var(--o-dim-old); }
 .msg.faded { opacity: 0; }
 .msg .time { font-family: var(--font-ui); font-size: 0.72em; color: var(--muted); margin-right: 0.6em; font-variant-numeric: tabular-nums; }
 .msg .who { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.03em; color: var(--c); }
@@ -88,12 +102,15 @@ body:not(.open) #log { overflow-y: hidden; }
 .msg .sep { margin: 0 0.25em 0 0.05em; }
 .msg .txt { color: var(--text); }
 .msg.italic .txt { font-style: italic; }
-.msg.bare .txt { color: var(--c); font-style: italic; opacity: 0.85; }
+.msg.bare .txt { color: var(--c); font-style: italic; }
 .cat-sn_npc, .cat-game_dialogue, .cat-game_floating { --c: var(--npc); }
 .cat-sn_player { --c: var(--player); }
 .cat-sn_narration { --c: var(--narration); }
 .cat-sn_thought { --c: var(--thought); }
-.cat-notification, .cat-system { --c: var(--system); }
+.cat-notification { --c: var(--notice); }
+.cat-system { --c: var(--system); }
+/* Notifications and the box's own system lines: the UI font, upright, a little heavier, never dimmed. */
+.msg.cat-notification .txt, .msg.cat-system .txt { font-family: var(--font-ui); font-style: normal; font-weight: 500; font-size: 0.9em; letter-spacing: 0.01em; }
 
 #inputRow {
   display: none; align-items: center; gap: calc(8px * var(--s)); flex: none;
@@ -187,7 +204,10 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
       <div class="section">Show</div>
       <div id="filterRows"></div>
       <div class="section">Text</div>
+      <div id="preview" class="lines"></div>
       <div class="row"><span>Text size</span><span class="ctl"><input type="range" min="8" max="32" step="1" id="fontSize"><span class="val" id="fsVal"></span></span></div>
+      <div class="row"><span>Text opacity</span><span class="ctl"><input type="range" min="20" max="100" id="textOpacity"><span class="val" id="textOpacityVal"></span></span></div>
+      <div class="row"><span>Text outline</span><span class="ctl"><input type="range" min="0" max="100" id="textOutline"><span class="val" id="textOutlineVal"></span></span></div>
       <div class="row"><span>Font</span><span class="seg" id="faceSeg"><button data-face="serif">Serif</button><button data-face="sans">Sans</button></span></div>
       <div class="row"><span>Timestamps</span><span class="toggle" id="timesToggle"></span></div>
       <div class="row"><span>Fade lines after</span><span class="seg" id="fadeSeg"></span></div>
@@ -196,7 +216,7 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
       <div class="row"><span>Backdrop (typing)</span><span class="ctl"><input type="range" min="0" max="100" id="bgFocus"><span class="val" id="bgFocusVal"></span></span></div>
       <div class="row"><span>Log</span><button class="btn" id="clearBtn">Clear</button></div>
     </div>
-    <div id="log"></div>
+    <div id="log" class="lines"></div>
     <div id="inputRow">
       <span id="mode">Say</span>
       <input id="input" type="text" autocomplete="off" spellcheck="false" placeholder="Say something...">
@@ -226,7 +246,7 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
     settings: {
       layout: { x: 0.015, y: 0.55, w: 0.21, h: 0.23 },
       filters: {},
-      style: { fontSize: 11, font: 'serif', bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false }
+      style: { fontSize: 11, font: 'serif', textOpacity: 1, textOutline: 0.7, bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false }
     },
     history: [],
     historyPos: -1,
@@ -308,6 +328,19 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
     root.setProperty('--bg', String(st.bgIdle));
     root.setProperty('--bg-focus', String(st.bgFocus));
     root.setProperty('--font', st.font === 'sans' ? 'var(--font-sans)' : 'var(--font-serif)');
+    var to = clamp(Number(st.textOpacity), 0.2, 1), sh = clamp(Number(st.textOutline), 0, 1);
+    if (isNaN(to)) to = 1;
+    if (isNaN(sh)) sh = 0.7;
+    root.setProperty('--o', to.toFixed(3));
+    root.setProperty('--o-dim', (to * 0.85).toFixed(3));
+    root.setProperty('--o-old', (to * 0.9).toFixed(3));
+    root.setProperty('--o-dim-old', (to * 0.77).toFixed(3));
+    root.setProperty('--sh', (sh * 0.85).toFixed(3));
+    root.setProperty('--sh2', (sh * 0.65).toFixed(3));
+    $('textOpacity').value = Math.round(to * 100);
+    $('textOpacityVal').textContent = Math.round(to * 100);
+    $('textOutline').value = Math.round(sh * 100);
+    $('textOutlineVal').textContent = Math.round(sh * 100);
     $('fontSize').value = st.fontSize;
     $('fsVal').textContent = st.fontSize;
     $('bgIdle').value = Math.round(st.bgIdle * 100);
@@ -321,6 +354,23 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
     for (var d = 0; d < fades.length; d++) fades[d].classList.toggle('on', Number(fades[d].getAttribute('data-fade')) === Number(st.fadeAfter));
     var times = log.querySelectorAll('.time');
     for (var i = 0; i < times.length; i++) times[i].style.display = st.showTimestamps ? '' : 'none';
+    renderPreview();
+  }
+
+  // Sample rows on the settings page, so the text settings can be judged while the log is hidden.
+  var PREVIEW = [
+    { cat: 'sn_npc', speaker: 'Lydia', text: 'I am sworn to carry your burdens.' },
+    { cat: 'notification', speaker: '', text: 'Quest started: The Golden Claw' }
+  ];
+  function renderPreview() {
+    var host = $('preview');
+    if (!host) return;
+    host.innerHTML = '';
+    PREVIEW.forEach(function (m) {
+      var el = lineEl(m);
+      el.style.display = '';
+      host.appendChild(el);
+    });
   }
 
   function filterOn(cat) { return state.settings.filters[cat] !== false; }
@@ -373,7 +423,7 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
   }
 
   // SkyrimNet chat's per-type look (its message-row style table): dimmed rows and italic text.
-  var DIM = { game_floating: 1, notification: 1, system: 1 };
+  var DIM = { game_floating: 1 };
   var ITALIC = { sn_narration: 1, sn_thought: 1 };
   // Text from the game (notifications, vanilla subtitles) can carry Scaleform HTML such as
   // <font color='#00FFFFFF'>; render that small subset. SkyrimNet text is always shown as typed.
@@ -674,7 +724,7 @@ body.settings #log, body.settings #inputRow, body.settings #suggest { display: n
     state.settings.style.fontSize = clamp(Number($('fontSize').value) || 11, 8, 32);
     saveStyle();
   });
-  ['bgIdle', 'bgFocus'].forEach(function (id) {
+  ['bgIdle', 'bgFocus', 'textOpacity', 'textOutline'].forEach(function (id) {
     $(id).addEventListener('input', function () {
       state.settings.style[id] = Number($(id).value) / 100;
       saveStyle();

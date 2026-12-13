@@ -59,7 +59,7 @@ SkyrimNet has no public call for submitting a line through its own chat overlay.
 | `captureNotifications` | true | Log corner notifications |
 | `host` | auto | `auto`, `magelight` or `prismaui` |
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
-| `page` | | Layout, filters and style. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines |
+| `page` | | Layout, filters and style. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
 
 ## Known issue: one blink after another Magelight menu closes
 
