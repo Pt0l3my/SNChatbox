@@ -62,15 +62,10 @@ namespace
             return true;
         }
 
+        // InteropCall returns nothing; an exception the page throws in the call comes back as a ConsoleMessage error.
         void Call(const char* fn, const std::string& arg) override
         {
-            if (!_view) return;
-            const auto r = _api->InteropCall(_view, fn, arg.c_str());
-            if (r != Result::Ok) {
-                // Rate-limited: a dead view would otherwise log every line.
-                const auto n = ++_callFailures;
-                if (n <= 5 || n % 100 == 0) logger::warn("Magelight: {}() not delivered ({}), failure #{}", fn, static_cast<int>(r), n);
-            }
+            if (_view) _api->InteropCall(_view, fn, arg.c_str());
         }
 
         void Focus(bool pauseGame) override
@@ -161,7 +156,6 @@ namespace
         const MagelightApi4* _api;
         ModId _mod = 0;
         ViewId _view = 0;
-        std::atomic<std::uint32_t> _callFailures{ 0 };
     };
 }
 
