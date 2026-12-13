@@ -141,6 +141,26 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "release failed" }
           }
 
+      # Main-branch builds also put the finished MO2 zip on a one-commit "build-output" branch, so it can be fetched
+      # with plain git. Pushes made with the workflow token never start another run.
+      - name: Publish build-output branch
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(SNChatbox VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          $out = Join-Path $env:RUNNER_TEMP "build-output"
+          git init -q --object-format=sha256 $out
+          Compress-Archive -Path "stage\SNChatbox\*" -DestinationPath (Join-Path $out "SNChatbox-v$version.zip") -Force
+          Set-Location $out
+          git checkout -q -b build-output
+          git add -A
+          git -c user.name="SNChatbox CI" -c user.email="noreply@example.com" commit -q -m "MO2 build of $env:GITHUB_SHA"
+          $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push -q --force "https://github.com/$env:GITHUB_REPOSITORY" build-output
+          if ($LASTEXITCODE -ne 0) { throw "push failed" }
+
       # Upload the mod folder's contents so SKSE/ and PrismaUI/ sit at the zip's root, where MO2 expects them.
       - uses: actions/upload-artifact@v4
         with:
