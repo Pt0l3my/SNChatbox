@@ -66,6 +66,8 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     PLUGIN_VERSION_PATCH=${PROJECT_VERSION_PATCH}
     NOMINMAX
     WIN32_LEAN_AND_MEAN
+    UNICODE   # PrismaUI's header calls GetModuleHandle(L"...")
+    _UNICODE
     _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 )
 
