@@ -50,27 +50,38 @@ jobs:
       - name: Ninja, and point vcpkg at Visual Studio
         shell: pwsh
         run: |
-          python -m pip install --quiet ninja
           # vcpkg does not always detect the newest Visual Studio on its own (Magelight's build notes the same).
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
             -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           "VCPKG_VISUAL_STUDIO_PATH=$vs" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # Use the runner's standalone vcpkg, never the VS-bundled one msvc-dev-cmd points VCPKG_ROOT at.
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $ninjaDir = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja"
+          if (-not (Test-Path (Join-Path $ninjaDir "ninja.exe"))) {
+            python -m pip install --quiet ninja
+            $ninjaDir = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          }
+          $ninjaDir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           Write-Host "Visual Studio: $vs"
+          Write-Host "Ninja: $ninjaDir"
 
       - name: Configure
         shell: pwsh
         run: |
           $vcpkg = $env:VCPKG_INSTALLATION_ROOT
-          cmake -G Ninja -S . -B $env:BUILD_DIR `
-            -DCMAKE_BUILD_TYPE=Release `
-            -DCMAKE_TOOLCHAIN_FILE="$vcpkg\scripts\buildsystems\vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET=x64-windows-static `
-            -DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED `
-            -DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe
+          cmake -G Ninja -S . -B "$env:BUILD_DIR" `
+            "-DCMAKE_BUILD_TYPE=Release" `
+            "-DCMAKE_TOOLCHAIN_FILE=$vcpkg\scripts\buildsystems\vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=x64-windows-static" `
+            "-DVCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLED" `
+            "-DCMAKE_C_COMPILER=cl.exe" "-DCMAKE_CXX_COMPILER=cl.exe"
+          if ($LASTEXITCODE -ne 0) { throw "configure failed" }
 
       - name: Build
         shell: pwsh
-        run: cmake --build $env:BUILD_DIR --config Release
+        run: |
+          cmake --build "$env:BUILD_DIR" --config Release
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
 
       - name: Stage MO2 mod
         shell: pwsh
