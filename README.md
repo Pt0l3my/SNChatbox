@@ -64,6 +64,14 @@ SkyrimNet has no public call for submitting a line through its own chat overlay.
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
 | `page` | | Layout, tabs, filters and styles. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
 
+## Emojis
+
+Each chat line starts with an emoji for its type: 🗣️ an NPC speaking, 💬 you, 🗨️ game dialogue, 💭 a thought, 📖 narration, 👂 an overheard line, 🔔 a notification, ⚙️ a message from the box itself. SkyrimNet's emotion tags in a line (`[emotion-contemplation]`, `[EMOTION_ANGER]`, `<|emotion:anger|>`) show as the emotion's emoji (🤔, 😠, ...), and its voice and sound tags (`[style-whispering]`, `[laughs]`, `[sighs]`) as 🤫, 😂, 😔 and so on. Hover an emoji for its name. Text in brackets that is not one of those tags (a name such as `[Bandit]`) stays as it is.
+
+The settings page has one switch per element: spoken lines, thoughts, narration, ambient, notifications, system, emotions, and voice and sounds. With emotions or voice switched off, the tag's own text shows again. The switches apply at once, also to lines already in the log.
+
+How emojis look depends on the emoji font Windows provides to the UI host (Segoe UI Emoji).
+
 ## Fertility Mode Reloaded
 
 When `Fertility Mode.esm` is loaded, the header gets three tabs: **General**, **FMR** and **Split**. The FMR tab lists every woman FMR tracks, read from FMR's own tracking data every 2 seconds (the same data its MCM Tracking page shows). Nothing in FMR is changed.
@@ -84,7 +92,9 @@ How FMR's ovulation works (and so what the report shows): the ovulation day is t
 
 Entries stack down a column. A new column appears each time the box is wide enough for one, and the list scrolls when it is longer than the box. In Split, drag the line between the halves to resize them, and click ⇄ on it to swap sides.
 
-The settings page has the FMR options: **Tracking** (on by default when FMR is detected; off hides the FMR tabs and stops reading FMR), **Ovulating soon within** (1 to 7 days) and **Nearby within** (10 to 200 m). "Settings for" sets text size, opacity, outline and font separately for General, FMR, the chat half of Split and the FMR half of Split, and the backdrop separately for each tab.
+With **Labels** set to Emoji or Both (the default), states, father and insemination show as emojis too: 🤰 pregnant, 👶 with baby, 🩹 recovering, 🥚 ovulating, 🌕 ovulates today, ⏳ ovulates soon, 🩸 menstruating, 🥀 egg expired, 🚫 no ovulation this cycle, 🌙 cycle, 👨 father, 💦 inseminated by, ⏱️ egg life left, 📍 distance, 🛡️ contraception, 🧪 fertility. Text keeps the words only, Emoji the emojis only.
+
+The settings page has the FMR options: **Tracking** (on by default when FMR is detected; off hides the FMR tabs and stops reading FMR), **Labels** (Text, Emoji or Both), **Ovulating soon within** (1 to 7 days) and **Nearby within** (10 to 200 m). "Settings for" sets text size, opacity, outline and font separately for General, FMR, the chat half of Split and the FMR half of Split, and the backdrop separately for each tab.
 
 ## Known issue: one blink after another Magelight menu closes
 

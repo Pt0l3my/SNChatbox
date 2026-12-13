@@ -21,6 +21,13 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 
+### New in 1.2.0: emojis
+
+- Chat lines start with an emoji for their type (spoken, you, game dialogue, thought, narration, ambient, notification, system)
+- SkyrimNet's emotion tags show as emojis (🤔 contemplation, 😠 anger, 😊 contentment, ...), and its voice and sound tags too (🤫 whispering, 😂 laughter, 😔 sigh, ...)
+- One switch per element on the settings page; switched-off tags show their text again
+- FMR report: emojis for states, father, insemination, egg timer, distance and potions, with a Labels setting (Text, Emoji or Both)
+
 ### New in 1.1.0: Fertility Mode Reloaded
 
 - With FMR installed, the header has **General**, **FMR** and **Split** tabs

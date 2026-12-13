@@ -44,7 +44,11 @@ namespace
                   { "tab", "general" },
                   { "split", 0.5 },
                   { "splitSwap", false },
-                  { "fmr", { { "enabled", true }, { "nearDays", 3 }, { "nearbyMeters", 50 } } } } }
+                  { "fmr", { { "enabled", true }, { "nearDays", 3 }, { "nearbyMeters", 50 }, { "labels", "both" } } },
+                  // Emojis in chat lines, one switch per element.
+                  { "emoji",
+                      { { "spoken", true }, { "thought", true }, { "narration", true }, { "ambient", true },
+                        { "notification", true }, { "system", true }, { "emotion", true }, { "voice", true } } } } }
         };
     }
 
@@ -115,7 +119,7 @@ namespace Config
     {
         std::lock_guard lk(g_mutex);
         json allowed = json::object();
-        for (const char* key : { "layout", "filters", "style", "styles", "backdrops", "fmr" }) {
+        for (const char* key : { "layout", "filters", "style", "styles", "backdrops", "fmr", "emoji" }) {
             if (page.contains(key) && page[key].is_object()) allowed[key] = page[key];
         }
         if (page.contains("tab") && page["tab"].is_string()) {

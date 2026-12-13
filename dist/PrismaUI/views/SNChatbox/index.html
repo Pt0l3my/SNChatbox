@@ -161,6 +161,17 @@ body:not(.open) #log, body:not(.open) #fmrScroll { overflow-y: hidden; }
 .g4 { --c: var(--text); }
 .g4 .sym { color: var(--muted); }
 
+/* Emojis: colour emoji fonts first, no outline (it muddies colour glyphs). */
+.emo { font-family: 'Segoe UI Emoji', 'Segoe UI Symbol', 'Apple Color Emoji', 'Noto Color Emoji', var(--font-ui); font-style: normal; font-weight: normal; text-shadow: none; }
+.msg .lem { margin-right: 0.3em; }
+.tag .raw { display: none; }
+body.noemo-emotion .tag.t-emotion .emo, body.noemo-voice .tag.t-voice .emo { display: none; }
+body.noemo-emotion .tag.t-emotion .raw, body.noemo-voice .tag.t-voice .raw { display: inline; }
+body.noemo-spoken .lem.e-spoken, body.noemo-thought .lem.e-thought, body.noemo-narration .lem.e-narration,
+body.noemo-ambient .lem.e-ambient, body.noemo-notification .lem.e-notification, body.noemo-system .lem.e-system { display: none; }
+.fe .emo { margin-right: 0.2em; }
+.tag .emo { margin-right: 0.25em; }   /* instead of a space: the emoji font draws spaces wide */
+
 /* Rows follow SkyrimNet's chat: body font for the text, UI font (semibold) for the speaker, colour by type.
    Rows without a speaker take the type colour in italics. Every row's opacity comes from the text-opacity setting:
    dim types (ambient, notices, system) and history lines get a fixed share of it, never stacked below it. */
@@ -295,10 +306,13 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         <div class="row"><span>Timestamps</span><span class="toggle" id="timesToggle"></span></div>
         <div class="row"><span>Fade lines after</span><span class="seg" id="fadeSeg"></span></div>
         <div class="row"><span>Log</span><button class="btn" id="clearBtn">Clear</button></div>
+        <div class="section">Emojis</div>
+        <div id="emojiRows"></div>
       </div>
       <div id="fmrOpts">
         <div class="section">Fertility Mode Reloaded</div>
         <div class="row"><span>Tracking</span><span class="toggle" id="fmrToggle"></span></div>
+        <div class="row"><span>Labels</span><span class="seg" id="fmrLabelSeg"><button data-labels="text">Text</button><button data-labels="emoji">Emoji</button><button data-labels="both">Both</button></span></div>
         <div class="row"><span>Ovulating soon within</span><span class="ctl"><input type="range" min="1" max="7" step="1" id="fmrNear"><span class="val" id="fmrNearVal"></span></span></div>
         <div class="row"><span>Nearby within</span><span class="ctl"><input type="range" min="10" max="200" step="5" id="fmrNearby"><span class="val" id="fmrNearbyVal"></span></span></div>
       </div>
@@ -344,7 +358,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       splitSwap: false,          // Split: FMR on the left, chat on the right
       styles: null,              // text per scope: general, fmr, splitGeneral, splitFmr
       backdrops: null,           // backdrop per tab: general, fmr, split
-      fmr: { enabled: true, nearDays: 3, nearbyMeters: 50 }
+      fmr: { enabled: true, nearDays: 3, nearbyMeters: 50, labels: 'both' },
+      emoji: {}                  // per element: spoken, thought, narration, ambient, notification, system, emotion, voice
     },
     fmrDetected: false,
     fmrData: null,
@@ -455,6 +470,9 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     st.fmr.enabled = st.fmr.enabled !== false;
     st.fmr.nearDays = clamp(Math.round(num(st.fmr.nearDays, 3)), 1, 7);
     st.fmr.nearbyMeters = clamp(num(st.fmr.nearbyMeters, 50), 10, 200);
+    if (['text', 'emoji', 'both'].indexOf(st.fmr.labels) < 0) st.fmr.labels = 'both';
+    if (!st.emoji || typeof st.emoji !== 'object') st.emoji = {};
+    EMOJI_TOGGLES.forEach(function (t) { st.emoji[t[0]] = st.emoji[t[0]] !== false; });
     st.split = clamp(num(st.split, 0.5), 0.15, 0.85);
     st.splitSwap = st.splitSwap === true;
     if (TABS.indexOf(st.tab) < 0) st.tab = 'general';
@@ -491,6 +509,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var st = state.settings, tab = currentTab(), body = document.body;
     body.classList.toggle('hasfmr', fmrAvailable());
     body.classList.toggle('swap', st.splitSwap === true);
+    EMOJI_TOGGLES.forEach(function (t) { body.classList.toggle('noemo-' + t[0], st.emoji[t[0]] === false); });
     TABS.forEach(function (t) { body.classList.toggle('tab-' + t, t === tab); });
     var tabEls = document.querySelectorAll('.tab');
     for (var t = 0; t < tabEls.length; t++) tabEls[t].classList.toggle('on', tabEls[t].getAttribute('data-tab') === tab);
@@ -531,6 +550,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var fades = $('fadeSeg').children;
     for (var d = 0; d < fades.length; d++) fades[d].classList.toggle('on', Number(fades[d].getAttribute('data-fade')) === Number(st.style.fadeAfter));
     $('fmrToggle').classList.toggle('on', st.fmr.enabled !== false);
+    var labelBtns = $('fmrLabelSeg').children;
+    for (var lb = 0; lb < labelBtns.length; lb++) labelBtns[lb].classList.toggle('on', labelBtns[lb].getAttribute('data-labels') === st.fmr.labels);
+    var emoRows = $('emojiRows').querySelectorAll('.toggle');
+    for (var er = 0; er < emoRows.length; er++) emoRows[er].classList.toggle('on', st.emoji[emoRows[er].getAttribute('data-emoji')] !== false);
     $('fmrNear').value = st.fmr.nearDays;
     $('fmrNearVal').textContent = st.fmr.nearDays + ' d';
     $('fmrNearby').value = st.fmr.nearbyMeters;
@@ -543,7 +566,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
 
   // Sample rows on the settings page, so the text settings can be judged while the panes are hidden.
   var PREVIEW = [
-    { cat: 'sn_npc', speaker: 'Lydia', text: 'I am sworn to carry your burdens.' },
+    { cat: 'sn_npc', speaker: 'Lydia', text: '[emotion-amusement]I am sworn to carry your burdens. [sighs]' },
     { cat: 'notification', speaker: '', text: 'Quest started: The Golden Claw' }
   ];
   var PREVIEW_FMR = [
@@ -607,24 +630,26 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       var missed = !resting && egg <= 0 && cd > ovDay && !mens;
       e.nearby = e.loaded && e.dist !== null && e.dist <= nearbyUnits;
       e.group = pregnant ? 0 : ovulating ? 1 : (today || soon) ? 2 : e.nearby ? 3 : 4;
-      e.extra = '';
+      e.eggLeft = '';
       e.until = until;
       e.day = a.cycleDay | 0;
-      e.father = ''; e.fatherPlayer = false; e.byWord = '';
+      e.father = ''; e.fatherPlayer = false; e.byKind = ''; e.short = '';
       if (pregnant) {
-        e.state = 'Pregnant'; e.day = Math.floor(a.conceived);
-        e.father = a.father || ''; e.fatherPlayer = !!a.fatherPlayer; e.byWord = 'by';
+        e.key = 'pregnant'; e.state = 'Pregnant'; e.day = Math.floor(a.conceived);
+        e.father = a.father || ''; e.fatherPlayer = !!a.fatherPlayer; e.byKind = 'father';
       } else if (baby || recovery) {
-        e.state = baby ? 'With baby' : 'Recovering'; e.day = Math.floor(baby ? a.baby : a.birth);
-        e.father = a.lastFather || ''; e.fatherPlayer = !!a.lastFatherPlayer; e.byWord = 'by';
+        e.key = baby ? 'baby' : 'recovery'; e.state = baby ? 'With baby' : 'Recovering'; e.day = Math.floor(baby ? a.baby : a.birth);
+        e.father = a.lastFather || ''; e.fatherPlayer = !!a.lastFatherPlayer; e.byKind = 'father';
       } else {
+        e.key = ovulating ? 'ovulating' : today ? 'today' : soon ? 'soon' : mens ? 'mens' : expired ? 'expired' : missed ? 'missed' : 'cycle';
         e.state = ovulating ? 'Ovulating' : today ? 'Ovulates today' : soon ? 'Ovulates in ' + until + ' d'
           : mens ? 'Menstruating' : expired ? 'Egg expired' : missed ? 'No ovulation this cycle' : 'Cycle';
+        if (soon) e.short = until + ' d';
         if (ovulating) {
           var left = Math.max(0, eggLife - egg);
-          e.extra = 'egg ' + (left >= 1 ? (Math.round(left * 10) / 10) + ' d' : Math.max(1, Math.round(left * 24)) + ' h') + ' left';
+          e.eggLeft = left >= 1 ? (Math.round(left * 10) / 10) + ' d' : Math.max(1, Math.round(left * 24)) + ' h';
         }
-        if (has(a.insem) && a.father) { e.father = a.father; e.fatherPlayer = !!a.fatherPlayer; e.byWord = 'inseminated by'; }
+        if (has(a.insem) && a.father) { e.father = a.father; e.fatherPlayer = !!a.fatherPlayer; e.byKind = 'insem'; }
       }
       e.contra = !!a.contra; e.fertility = !!a.fertility;
       return e;
@@ -647,6 +672,17 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     return el;
   }
 
+  // FMR emojis: state, father / insemination, egg timer, distance and the potion marks.
+  var FMR_EMOJI = {
+    pregnant: '🤰', baby: '👶', recovery: '🩹', ovulating: '🥚',
+    today: '🌕', soon: '⏳', mens: '🩸', expired: '🥀', missed: '🚫',
+    cycle: '🌙', father: '👨', insem: '💦', egg: '⏱️', dist: '📍',
+    contra: '🛡️', fertility: '🧪'
+  };
+  var GROUP_EMOJI = ['🤰', '🥚', '⏳', '📍', ''];
+  var BY_WORDS = { father: 'by', insem: 'inseminated by' };
+  function fmrLabels() { var l = state.settings.fmr && state.settings.fmr.labels; return l === 'text' || l === 'emoji' ? l : 'both'; }
+
   function fmrEntryEl(e) {
     var el = document.createElement('div');
     el.className = 'fe g' + e.group;
@@ -657,18 +693,39 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     if (e.player) nm.style.color = 'var(--player)';
     l1.appendChild(nm);
     l1.appendChild(span('day', '(day ' + e.day + ')'));
-    if (e.contra) l1.appendChild(span('mk', '⊘')).title = 'contraception';
-    else if (e.fertility) l1.appendChild(span('mk', '✚')).title = 'fertility';
+    var mode = fmrLabels(), emo = mode !== 'text', words = mode !== 'emoji';
+    if (e.contra || e.fertility) {
+      var mk = e.contra ? 'contra' : 'fertility';
+      var mkEl = emo ? emoSpan('mk', FMR_EMOJI[mk]) : span('mk', e.contra ? '\u2298' : '\u271A');
+      mkEl.title = e.contra ? 'contraception' : 'fertility';
+      l1.appendChild(mkEl);
+    }
     el.appendChild(l1);
     var l2 = document.createElement('div');
     l2.className = 'l2';
-    l2.appendChild(span('st', e.state));
+    var st = span('st', '');
+    if (emo && e.key) st.appendChild(emoSpan('', FMR_EMOJI[e.key], e.state));
+    st.appendChild(document.createTextNode(words ? e.state : (e.short || '')));
+    l2.appendChild(st);
     if (e.father) {
-      l2.appendChild(span('by', e.byWord));
+      var by = span('by', '');
+      if (emo) by.appendChild(emoSpan('', FMR_EMOJI[e.byKind], BY_WORDS[e.byKind]));
+      if (words) by.appendChild(document.createTextNode(BY_WORDS[e.byKind]));
+      l2.appendChild(by);
       l2.appendChild(span('fa' + (e.fatherPlayer ? ' pc' : ''), e.father));
     }
-    if (e.extra) l2.appendChild(span('dist', e.extra));
-    if (e.loaded && e.dist !== null) l2.appendChild(span('dist', Math.max(1, Math.round(e.dist / UNITS_PER_METER)) + ' m'));
+    if (e.eggLeft) {
+      var egg = span('dist', '');
+      if (emo) egg.appendChild(emoSpan('', FMR_EMOJI.egg, 'egg life left'));
+      egg.appendChild(document.createTextNode(words ? 'egg ' + e.eggLeft + ' left' : e.eggLeft));
+      l2.appendChild(egg);
+    }
+    if (e.loaded && e.dist !== null) {
+      var d = span('dist', '');
+      if (emo) d.appendChild(emoSpan('', FMR_EMOJI.dist, 'distance'));
+      d.appendChild(document.createTextNode(Math.max(1, Math.round(e.dist / UNITS_PER_METER)) + ' m'));
+      l2.appendChild(d);
+    }
     el.appendChild(l2);
     return el;
   }
@@ -684,12 +741,13 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     entries.forEach(function (e) { counts[e.group]++; list.appendChild(fmrEntryEl(e)); });
     counts.forEach(function (n, g) {
       if (!n) return;
-      var item = document.createElement('span');
+      var item = document.createElement('span'), mode = fmrLabels();
       item.className = 'g' + g;
       var sym = span('sym', GROUPS[g].sym);
       sym.style.color = g === 4 ? 'var(--muted)' : 'var(--c)';
       item.appendChild(sym);
-      item.appendChild(document.createTextNode(n + ' ' + GROUPS[g].label));
+      if (mode !== 'text' && GROUP_EMOJI[g]) item.appendChild(emoSpan('', GROUP_EMOJI[g], GROUPS[g].label));
+      item.appendChild(document.createTextNode(n + (mode !== 'emoji' || !GROUP_EMOJI[g] ? ' ' + GROUPS[g].label : '')));
       sum.appendChild(item);
     });
   }
@@ -803,6 +861,82 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     }
   }
 
+  // ---- emojis ----------------------------------------------------------------------------------------------------
+  // One toggle per element of a chat line; FMR has its own Text / Emoji / Both setting.
+  var EMOJI_TOGGLES = [
+    ['spoken', 'Spoken lines', '🗣️'], ['thought', 'Thoughts', '💭'],
+    ['narration', 'Narration', '📖'], ['ambient', 'Ambient', '👂'],
+    ['notification', 'Notifications', '🔔'], ['system', 'System', '⚙️'],
+    ['emotion', 'Emotions', '😊'], ['voice', 'Voice and sounds', '🤫']
+  ];
+  // Line type: [toggle, emoji, what it is]
+  var LINE_EMOJI = {
+    sn_npc: ['spoken', '🗣️', 'spoken'], sn_player: ['spoken', '💬', 'you said'],
+    game_dialogue: ['spoken', '🗨️', 'game dialogue'], sn_thought: ['thought', '💭', 'thought'],
+    sn_narration: ['narration', '📖', 'narration'], game_floating: ['ambient', '👂', 'overheard'],
+    notification: ['notification', '🔔', 'notification'], system: ['system', '⚙️', 'system']
+  };
+  // SkyrimNet's emotion, style and sound tags ([emotion-anger], [EMOTION_ANGER], <|emotion:anger|>, [style-whispering],
+  // [sfx-laughter]) and the bare forms models write ([laughs], [whispers]).
+  var TAG_EMOJI = {
+    'emotion:anger': '😠', 'emotion:fear': '😨', 'emotion:sadness': '😢',
+    'emotion:elation': '😄', 'emotion:amusement': '😏', 'emotion:surprise': '😲',
+    'emotion:disgust': '🤢', 'emotion:affection': '😍', 'emotion:pride': '😌',
+    'emotion:contemplation': '🤔', 'emotion:confusion': '😕', 'emotion:relief': '😅',
+    'emotion:shame': '😳', 'emotion:determination': '😤', 'emotion:enthusiasm': '🤩',
+    'emotion:awe': '😮', 'emotion:bitterness': '😒', 'emotion:helplessness': '😩',
+    'emotion:longing': '🥺', 'emotion:contentment': '😊', 'emotion:arousal': '🥵',
+    'emotion:neutral': '😐',
+    'style:whispering': '🤫', 'style:shouting': '📣', 'style:singing': '🎵',
+    'sfx:laughter': '😂', 'sfx:sigh': '😔', 'sfx:cough': '😷', 'sfx:crying': '😭',
+    'sfx:screaming': '😱', 'sfx:sniff': '🤧', 'sfx:sneeze': '🤧', 'sfx:humming': '🎶',
+    'sfx:burping': '😬'
+  };
+  var TAG_ALIAS = {
+    angry: 'emotion:anger', fear: 'emotion:fear', afraid: 'emotion:fear', surprised: 'emotion:surprise',
+    happy: 'emotion:elation', excited: 'emotion:enthusiasm', sad: 'emotion:sadness', disgusted: 'emotion:disgust',
+    proud: 'emotion:pride', confused: 'emotion:confusion', affectionate: 'emotion:affection', amused: 'emotion:amusement',
+    aroused: 'emotion:arousal', awed: 'emotion:awe', bitter: 'emotion:bitterness', contemplative: 'emotion:contemplation',
+    contented: 'emotion:contentment', determined: 'emotion:determination', helpless: 'emotion:helplessness',
+    longing: 'emotion:longing', relieved: 'emotion:relief', ashamed: 'emotion:shame',
+    whispering: 'style:whispering', whispers: 'style:whispering', whisper: 'style:whispering',
+    shouting: 'style:shouting', shouts: 'style:shouting', shout: 'style:shouting', singing: 'style:singing', sings: 'style:singing',
+    laugh: 'sfx:laughter', laughs: 'sfx:laughter', laughter: 'sfx:laughter', chuckle: 'sfx:laughter', chuckles: 'sfx:laughter',
+    sigh: 'sfx:sigh', sighs: 'sfx:sigh', cough: 'sfx:cough', coughs: 'sfx:cough', 'clears throat': 'sfx:cough',
+    crying: 'sfx:crying', cries: 'sfx:crying', sob: 'sfx:crying', sobs: 'sfx:crying', sniff: 'sfx:sniff', sniffs: 'sfx:sniff',
+    sneeze: 'sfx:sneeze', sneezes: 'sfx:sneeze', screaming: 'sfx:screaming', screams: 'sfx:screaming',
+    humming: 'sfx:humming', hums: 'sfx:humming'
+  };
+  var TAG_RX = /<\|\s*(emotion|style|sfx)\s*:\s*([a-z_]+)\s*\|>|\[\s*(?:(emotion|style|sfx)[\s_\-]*([a-z_]+)|([a-z][a-z ]{0,20}?))\s*\]/gi;
+
+  function emoSpan(cls, emoji, title) {
+    var s = span('emo' + (cls ? ' ' + cls : ''), emoji);
+    if (title) s.title = title;
+    return s;
+  }
+
+  // Text with SkyrimNet's tags: each known tag carries its emoji and its original text; the body's noemo-* classes
+  // pick which one shows, so the toggles apply at once to every line already in the log. Unknown brackets stay text.
+  function appendTagged(parent, text) {
+    text = String(text);
+    var last = 0, m;
+    TAG_RX.lastIndex = 0;
+    while ((m = TAG_RX.exec(text)) !== null) {
+      var key = m[1] ? m[1] + ':' + m[2] : m[3] ? m[3] + ':' + m[4] : TAG_ALIAS[String(m[5]).toLowerCase().replace(/\s+/g, ' ').trim()];
+      key = key ? key.toLowerCase() : '';
+      var emoji = TAG_EMOJI[key];
+      if (!emoji) continue;
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var wrap = document.createElement('span');
+      wrap.className = 'tag t-' + (key.indexOf('emotion:') === 0 ? 'emotion' : 'voice');
+      wrap.appendChild(emoSpan('', emoji, key.split(':')[1]));
+      wrap.appendChild(span('raw', m[0]));
+      parent.appendChild(wrap);
+      last = TAG_RX.lastIndex;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   function lineEl(m) {
     var el = document.createElement('div');
     var who = displaySpeaker(m);
@@ -818,6 +952,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     t.textContent = fmtTime(m.time || Date.now());
     if (!state.settings.style.showTimestamps) t.style.display = 'none';
     el.appendChild(t);
+    var le = LINE_EMOJI[m.cat];
+    if (le) el.appendChild(emoSpan('lem e-' + le[0], le[1], le[2]));
 
     if (showWho) {
       var w = document.createElement('span');
@@ -842,7 +978,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var txt = document.createElement('span');
     txt.className = 'txt';
     if (RICH[m.cat]) appendRich(txt, String(m.text));
-    else txt.textContent = m.text;
+    else appendTagged(txt, m.text);
     el.appendChild(txt);
     if (!filterOn(m.cat)) el.style.display = 'none';
     return el;
@@ -1129,6 +1265,29 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   $('fmrToggle').addEventListener('click', function () {
     state.settings.fmr.enabled = state.settings.fmr.enabled === false;
     saveStyle();
+  });
+  $('fmrLabelSeg').addEventListener('click', function (e) {
+    var v = e.target.getAttribute && e.target.getAttribute('data-labels');
+    if (!v) return;
+    state.settings.fmr.labels = v;
+    saveStyle();
+  });
+  EMOJI_TOGGLES.forEach(function (t) {
+    var row = document.createElement('div');
+    row.className = 'row';
+    var label = document.createElement('span');
+    label.appendChild(emoSpan('', t[2]));
+    label.appendChild(document.createTextNode(' ' + t[1]));
+    var tg = document.createElement('span');
+    tg.className = 'toggle on';
+    tg.setAttribute('data-emoji', t[0]);
+    tg.addEventListener('click', function () {
+      state.settings.emoji[t[0]] = state.settings.emoji[t[0]] === false;
+      saveStyle();
+    });
+    row.appendChild(label);
+    row.appendChild(tg);
+    $('emojiRows').appendChild(row);
   });
   $('fmrNear').addEventListener('input', function () {
     state.settings.fmr.nearDays = clamp(Number($('fmrNear').value) || 3, 1, 7);
