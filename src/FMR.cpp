@@ -16,6 +16,7 @@ namespace
     using ObjectPtr = RE::BSTSmartPointer<RE::BSScript::Object>;
     using ArrayPtr = RE::BSTSmartPointer<RE::BSScript::Array>;
 
+    // SNC:FMR-STORAGE: FMR's plugin, scripts and the storage arrays read in Poll.
     constexpr auto kPluginFile = "Fertility Mode.esm";
     constexpr auto kStorageScript = "_JSW_BB_Storage";
     constexpr auto kUtilityScript = "_JSW_BB_Utility";
@@ -198,6 +199,7 @@ namespace
         const auto location = ArrayOf(storage, "LastMotherLocation");
         const auto blackList = ArrayOf(storage, "ActorBlackList");
 
+        // SNC:FMR-GLOBALS
         // The same globals FMR's MCM reads (defaults are FMR's own).
         const json params = {
             { "cycle", static_cast<int>(GlobalOf(storage, "CycleDuration", GlobalOf(utility, "CycleDuration", 28.0f))) },

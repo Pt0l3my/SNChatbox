@@ -1,5 +1,6 @@
 #include "SNChatbox.h"
 
+// SNC:MAGELIGHT-API: vendored Magelight UI API header.
 #include "MagelightUI_API.h"
 
 // Two views on the same page:

@@ -125,3 +125,9 @@ cmake --build build
 ## Licences
 
 MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy).
+
+## Maintenance
+
+`compat/` tracks every point where SN Chatbox depends on another mod (SkyrimNet, Magelight UI, PrismaUI, Fertility
+Mode Reloaded, Ultimate Immersion Toggle), with labels (`SNC:...`) in the code. When one of them updates,
+`compat/check.py` reports what changed and which files to revisit; see `compat/README.md`.

@@ -1,5 +1,6 @@
 #include "SNChatbox.h"
 
+// SNC:SN-PUBLICAPI-HEADER SNC:SN-EVENT-API: vendored dev-kit headers; the Public* calls this file makes.
 #include "PublicAPI.h"
 
 // SkyrimNet side.
@@ -20,6 +21,7 @@ namespace
     constexpr std::uint32_t kPlayerFormId = 0x14;
     constexpr auto kLastSpeakerWindow = 180s;
 
+    // SNC:SN-EVENT-TYPES: SkyrimNet event types the chatbox subscribes to.
     constexpr const char* kTypes[] = {
         "dialogue", "dialogue_player", "dialogue_player_text", "dialogue_player_stt", "dialogue_player_monologue",
         "dialogue_player_telepathy", "dialogue_npc_telepathy", "direct_narration", "narration", "npc_thoughts",

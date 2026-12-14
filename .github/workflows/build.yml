@@ -37,6 +37,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "checkout failed" }
           git log -1 --format="%H %s"
 
+      # Every upstream touchpoint in compat/upstream.json is tagged in the code, and every tag is defined.
+      - name: Lint upstream labels
+        shell: pwsh
+        run: |
+          python -I compat/check.py
+          if ($LASTEXITCODE -ne 0) { throw "compat labels out of sync" }
+
       - name: Restore vcpkg packages
         id: vcpkg-cache
         uses: actions/cache/restore@v4

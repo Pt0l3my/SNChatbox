@@ -1,0 +1,208 @@
+{
+  "tag": "SNC",
+  "upstreams": {
+    "skyrimnet": {
+      "name": "SkyrimNet (game plugin)",
+      "version": "1.4.2",
+      "where": "The SkyrimNet game plugin archive (SKSE/Plugins/SkyrimNet.dll)."
+    },
+    "skyrimnet-devkit": {
+      "name": "SkyrimNet developer kit",
+      "version": "1.4.2-rc1",
+      "where": "The SkyrimNet developer kit (CppAPI/ headers)."
+    },
+    "magelight": {
+      "name": "Magelight UI",
+      "version": "1.11.0",
+      "where": "The Magelight UI release (api/MagelightUI_API.h in the source archive; SKSE/Plugins/Magelight.dll in the mod)."
+    },
+    "prismaui": {
+      "name": "PrismaUI",
+      "version": "vendored",
+      "where": "The PrismaUI plugin API header (PrismaUI_API.h). Baseline is the copy in include/prismaui."
+    },
+    "fmr": {
+      "name": "Fertility Mode Reloaded",
+      "version": "1.0.7",
+      "where": "The Fertility Mode Reloaded archive (Fertility Mode.esm, scripts/*.pex)."
+    },
+    "uit": {
+      "name": "Ultimate Immersion Toggle",
+      "version": "Nexus 62117",
+      "where": "The Ultimate Immersion Toggle archive (UltimateImmersionToggle.esp, Scripts/Luca_HideUIConfigMenu.pex)."
+    }
+  },
+  "touchpoints": [
+    {
+      "label": "SN-EVENT-API",
+      "upstream": "skyrimnet",
+      "kind": "api",
+      "summary": "SkyrimNet.dll exports the chatbox calls: event callbacks, recent events, names, UUIDs",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "PublicGetVersion",
+            "PublicRegisterEventCallback",
+            "PublicGetRecentEvents",
+            "PublicGetActorNameByUUID",
+            "PublicIsMemorySystemReady",
+            "PublicUUIDToFormID"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-EVENT-TYPES",
+      "upstream": "skyrimnet",
+      "kind": "reads",
+      "summary": "the event types the chatbox subscribes to and shows",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "dialogue_player_text",
+            "dialogue_player_stt",
+            "dialogue_player_monologue",
+            "dialogue_player_telepathy",
+            "dialogue_npc_telepathy",
+            "direct_narration",
+            "npc_thoughts",
+            "player_thoughts"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-PUBLICAPI-HEADER",
+      "upstream": "skyrimnet-devkit",
+      "kind": "vendored",
+      "summary": "include/skyrimnet/*.h are copies of the dev kit's CppAPI headers",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/CppAPI/PublicAPI.h",
+          "sha256": "4d72372b8d46abc292789d7a18ef5cece82ed3c93327641d3c985a0b3ee6ee10"
+        },
+        {
+          "type": "sha256",
+          "glob": "**/CppAPI/PublicAPIDiaryQuery.h",
+          "sha256": "d4b74c425c8d4bfdd02517b8820c0bc8c7d4292eee9bb76b4aa34a89b59de480"
+        },
+        {
+          "type": "sha256",
+          "glob": "**/CppAPI/PublicAPIMemoryQuery.h",
+          "sha256": "bb6b0b11f8e3bc5d749f70a961a9258fd357c547fb3c8bc5fc0ded81e8b025f2"
+        }
+      ]
+    },
+    {
+      "label": "MAGELIGHT-API",
+      "upstream": "magelight",
+      "kind": "vendored",
+      "summary": "include/magelight/MagelightUI_API.h is a copy of Magelight's API header",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/MagelightUI_API.h",
+          "sha256": "b7668dd81c2bab3ef0cfdf278cdc15d66e2ef595524c1e3a096d6b74e57c77c8"
+        }
+      ]
+    },
+    {
+      "label": "PRISMAUI-API",
+      "upstream": "prismaui",
+      "kind": "vendored",
+      "summary": "include/prismaui/PrismaUI_API.h is a copy of PrismaUI's API header",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/PrismaUI_API.h",
+          "sha256": "c359a4b0b20da6def31b9785e7c4986eab8bfbbc2439214b8a3eb0c0d2852041"
+        }
+      ]
+    },
+    {
+      "label": "FMR-STORAGE",
+      "upstream": "fmr",
+      "kind": "reads",
+      "summary": "_JSW_BB_Storage arrays the FMR tab reads",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/Fertility Mode.esm"
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/scripts/_JSW_BB_Storage.pex",
+          "symbols": [
+            "TrackedActors",
+            "ActorDead",
+            "LastGameHours",
+            "LastGameHoursDelta",
+            "LastOvulation",
+            "LastConception",
+            "LastInsemination",
+            "LastBirth",
+            "BabyAdded",
+            "CurrentFather",
+            "CurrentFatherRef",
+            "LastFather",
+            "LastFatherRef",
+            "LastMotherLocation",
+            "ActorBlackList"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "FMR-GLOBALS",
+      "upstream": "fmr",
+      "kind": "reads",
+      "summary": "FMR settings globals and magic effects the FMR tab reads",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/scripts/_JSW_BB_*.pex",
+          "symbols": [
+            "CycleDuration",
+            "OvulationBegin",
+            "OvulationEnd",
+            "MenstruationBegin",
+            "MenstruationEnd",
+            "EggLife",
+            "SpermLife",
+            "BabyDuration",
+            "RecoveryDuration",
+            "EffectFertility",
+            "EffectContraception",
+            "_JSW_BB_Utility"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "UIT-HUDHIDDEN",
+      "upstream": "uit",
+      "kind": "reads",
+      "summary": "Ultimate Immersion Toggle's quest script and its hudHidden variable",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/UltimateImmersionToggle.esp"
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/Luca_HideUIConfigMenu.pex",
+          "symbols": [
+            "Luca_HideUIConfigMenu",
+            "hudHidden",
+            "HideHUD"
+          ]
+        }
+      ]
+    }
+  ]
+}

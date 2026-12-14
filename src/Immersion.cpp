@@ -10,6 +10,7 @@ namespace
 {
     using namespace std::chrono_literals;
 
+    // SNC:UIT-HUDHIDDEN: the plugin, quest script and variable read here.
     constexpr auto kPluginFile = "UltimateImmersionToggle.esp";
     constexpr auto kScript = "Luca_HideUIConfigMenu";
     constexpr RE::FormID kQuestId = 0xD63;

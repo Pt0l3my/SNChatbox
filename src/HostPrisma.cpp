@@ -1,5 +1,6 @@
 #include "SNChatbox.h"
 
+// SNC:PRISMAUI-API: vendored PrismaUI API header.
 #include "PrismaUI_API.h"
 
 // Fallback when Magelight UI is not installed. PrismaUI views are fullscreen and only take input while focused, so
