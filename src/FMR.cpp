@@ -112,18 +112,7 @@ namespace
         return form ? form->As<RE::EffectSetting>() : nullptr;
     }
 
-    ObjectPtr BoundScript(RE::TESQuest* quest, const char* script)
-    {
-        ObjectPtr out;
-        if (!quest) return out;
-        auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
-        auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
-        if (!policy) return out;
-        const auto handle = policy->GetHandleForObject(RE::FormType::Quest, quest);
-        if (handle == policy->EmptyHandle()) return out;
-        vm->FindBoundObject(handle, script, out);
-        return out;
-    }
+    ObjectPtr BoundScript(RE::TESQuest* quest, const char* script) { return Util::BoundScript(quest, script); }
 
     // Finds the quests carrying FMR's two scripts: FMR's own quests first, every quest once if FMR's file has none.
     void Locate()

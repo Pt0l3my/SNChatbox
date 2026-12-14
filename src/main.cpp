@@ -51,13 +51,17 @@ namespace
             SkyNet::Init();
             FMR::Init();
             FMR::ApplySettings();
+            Immersion::Init();
+            Immersion::ApplySettings();
             PickHost();
             GameCapture::StartPolling();
             FMR::StartPolling();
+            Immersion::StartPolling();
             break;
         case SKSE::MessagingInterface::kPreLoadGame:
             GameCapture::SetWorldReady(false);
             FMR::SetWorldReady(false);
+            Immersion::SetWorldReady(false);
             UIState::OnPreLoad();
             Chat::Clear();
             break;
@@ -65,6 +69,7 @@ namespace
         case SKSE::MessagingInterface::kNewGame:
             GameCapture::SetWorldReady(true);
             FMR::SetWorldReady(true);
+            Immersion::SetWorldReady(true);
             SkyNet::Prefill();
             break;
         default:
@@ -117,6 +122,19 @@ namespace Util
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (!player || !ref) return std::numeric_limits<float>::max();
         return player->GetPosition().GetDistance(ref->GetPosition());
+    }
+
+    RE::BSTSmartPointer<RE::BSScript::Object> BoundScript(RE::TESForm* form, const char* script)
+    {
+        RE::BSTSmartPointer<RE::BSScript::Object> out;
+        if (!form) return out;
+        auto* vm = RE::BSScript::Internal::VirtualMachine::GetSingleton();
+        auto* policy = vm ? vm->GetObjectHandlePolicy() : nullptr;
+        if (!policy) return out;
+        const auto handle = policy->GetHandleForObject(form->GetFormType(), form);
+        if (handle == policy->EmptyHandle()) return out;
+        vm->FindBoundObject(handle, script, out);
+        return out;
     }
 }
 

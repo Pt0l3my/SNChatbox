@@ -45,6 +45,8 @@ namespace
                   { "split", 0.5 },
                   { "splitSwap", false },
                   { "fmr", { { "enabled", true }, { "nearDays", 3 }, { "nearbyMeters", 50 }, { "labels", "both" } } },
+                  // Hide while Ultimate Immersion Toggle has the UI hidden (when that mod is installed).
+                  { "uit", { { "hide", true } } },
                   // Emojis in chat lines, one switch per element.
                   { "emoji",
                       { { "spoken", true }, { "thought", true }, { "narration", true }, { "ambient", true },
@@ -119,7 +121,7 @@ namespace Config
     {
         std::lock_guard lk(g_mutex);
         json allowed = json::object();
-        for (const char* key : { "layout", "filters", "style", "styles", "backdrops", "fmr", "emoji" }) {
+        for (const char* key : { "layout", "filters", "style", "styles", "backdrops", "fmr", "emoji", "uit" }) {
             if (page.contains(key) && page[key].is_object()) allowed[key] = page[key];
         }
         if (page.contains("tab") && page["tab"].is_string()) {

@@ -8,7 +8,7 @@ if(NOT DEFINED VCPKG_TARGET_TRIPLET)
     set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
 endif()
 
-project(SNChatbox VERSION 1.2.0 LANGUAGES CXX)
+project(SNChatbox VERSION 1.2.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -37,6 +37,7 @@ add_library(${PROJECT_NAME} SHARED
     src/GameCapture.cpp
     src/Input.cpp
     src/FMR.cpp
+    src/Immersion.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/version.rc
 )
 

@@ -96,6 +96,10 @@ With **Labels** set to Emoji or Both (the default), states, father and inseminat
 
 The settings page has the FMR options: **Tracking** (on by default when FMR is detected; off hides the FMR tabs and stops reading FMR), **Labels** (Text, Emoji or Both), **Ovulating soon within** (1 to 7 days) and **Nearby within** (10 to 200 m). "Settings for" sets text size, opacity, outline and font separately for General, FMR, the chat half of Split and the FMR half of Split, and the backdrop separately for each tab.
 
+## Ultimate Immersion Toggle
+
+With [Ultimate Immersion Toggle](https://www.nexusmods.com/skyrimspecialedition/mods/62117) installed, the box hides while that mod's hotkey has the UI hidden, and comes back with it. The box follows the mod's own on/off state, read from its script four times a second. Enter still opens the box while the UI is hidden, so you can type to SkyrimNet; it hides again when you close it. Turn this off with **Hide with Ultimate Immersion Toggle** on the settings page (`page.uit.hide`), which only shows when the mod is installed.
+
 ## Known issue: one blink after another Magelight menu closes
 
 With Magelight UI as the host, the box can blink once a second or two after another Magelight page that takes the mouse (SkyrimNet's chat, for example) closes. Magelight draws click-through pages in its menu pass while such a page is open and at the end of the frame otherwise, and for up to two frames after the switch neither path draws. Every click-through Magelight page blinks there, not only this one. Setting `"composite": "engine"` in `Documents\My Games\Skyrim Special Edition\SKSE\Magelight.json` keeps Magelight on one path and removes the blink; Magelight's own notes say that mode has not been tried with frame generation.

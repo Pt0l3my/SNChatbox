@@ -15,10 +15,21 @@ namespace
     std::atomic<bool> g_pending{ false };
     std::atomic<bool> g_pageReady{ false };
     std::atomic<bool> g_menuHidden{ false };
+    std::atomic<bool> g_immersionHidden{ false };   // Ultimate Immersion Toggle has the UI hidden
     clock::time_point g_lastClose{};
     clock::time_point g_pendingSince{};
 
     constexpr auto kReopenCooldown = 350ms;
+
+    // A menu hides the box outright; Ultimate Immersion Toggle hides it only while it is not open for typing, so
+    // Enter still opens it there and it goes away again when closed.
+    void ApplyVisibility()
+    {
+        auto* host = Hosts::Get();
+        if (!host) return;
+        const bool typing = g_open.load() || g_pending.load();
+        host->SetVisible(!g_menuHidden.load() && !(g_immersionHidden.load() && !typing));
+    }
     constexpr auto kPendingTimeout = 2s;
 
     // Why the game state does not allow opening right now, or nullptr when it does.
@@ -39,7 +50,7 @@ namespace
     json InitPayload(Host* host, const std::string& role)
     {
         return { { "settings", Config::PageSettings() }, { "messages", Chat::Backlog() }, { "player", Util::PlayerName() },
-            { "host", host->Name() }, { "sn", SkyNet::Available() }, { "role", role }, { "fmr", FMR::Detected() },
+            { "host", host->Name() }, { "sn", SkyNet::Available() }, { "role", role }, { "fmr", FMR::Detected() }, { "uit", Immersion::Detected() },
             { "open", role != "feed" && g_open.load() } };
     }
 }
@@ -67,6 +78,7 @@ namespace UIState
         logger::debug("Open key: opening");
         g_pending = true;
         g_pendingSince = now;
+        if (g_immersionHidden.load()) ApplyVisibility();   // show it to type into
         host->Focus(Config::PauseGame());
     }
 
@@ -98,6 +110,7 @@ namespace UIState
         g_open = false;
         g_lastClose = clock::now();
         if (auto* host = Hosts::Get()) host->Call("cbBlur", "");
+        if (g_immersionHidden.load()) ApplyVisibility();   // hidden again after typing
     }
 
     void OnPage(const std::string& command, const std::string& arg, const std::string& role)
@@ -109,7 +122,7 @@ namespace UIState
             if (role != "feed") g_pageReady = true;   // the view that takes input decides whether Enter can open
             host->CallRole(role, "cbInit", Util::Dump(InitPayload(host, role)));
             if (FMR::Detected()) host->CallRole(role, "cbFmr", FMR::Snapshot());
-            host->SetVisible(!g_menuHidden.load());
+            ApplyVisibility();
             return;
         }
         if (role == "feed") {
@@ -130,6 +143,7 @@ namespace UIState
                 Config::SavePage(json::parse(arg));
                 host->Call("cbSettings", Util::Dump(Config::PageSettings()));   // the feed follows the input view
                 FMR::ApplySettings();
+                Immersion::ApplySettings();
                 logger::debug("Layout/filters/style saved");
             } catch (const std::exception& e) {
                 logger::warn("Page settings were not JSON: {}", e.what());
@@ -155,7 +169,13 @@ namespace UIState
     {
         if (g_menuHidden.exchange(hidden) == hidden) return;
         if (hidden) Close();
-        if (auto* host = Hosts::Get()) host->SetVisible(!hidden);
+        ApplyVisibility();
+    }
+
+    void SetImmersionHidden(bool hidden)
+    {
+        if (g_immersionHidden.exchange(hidden) == hidden) return;
+        ApplyVisibility();
     }
 
     void OnPreLoad()

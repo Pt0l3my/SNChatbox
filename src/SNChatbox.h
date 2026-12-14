@@ -21,6 +21,8 @@ namespace Util
     std::string Lower(std::string_view s);
     std::string PlayerName();
     float DistanceToPlayer(RE::TESObjectREFR* ref);
+    // The instance of a Papyrus script attached to a form (a quest), or null. Game thread.
+    RE::BSTSmartPointer<RE::BSScript::Object> BoundScript(RE::TESForm* form, const char* script);
 }
 
 namespace Config
@@ -101,6 +103,7 @@ namespace UIState
     // role: which page sent it ("feed", "input" or "single"). Game thread.
     void OnPage(const std::string& command, const std::string& arg, const std::string& role);
     void SetMenuHidden(bool hidden);                 // game thread
+    void SetImmersionHidden(bool hidden);            // game thread: Ultimate Immersion Toggle has the UI hidden
     void OnPreLoad();
     // The page's one listener channel. Both hosts install window.sncb for it; the page calls
     // window.sncb("<command>\x1f<payload>") with command = ready | send | close | settings | clear.
@@ -134,6 +137,16 @@ namespace FMR
     void StartPolling();                             // every 2 s while the world is up and tracking is on
     void SetWorldReady(bool ready);
     std::string Snapshot();                          // the last report, for a page that just loaded
+}
+
+namespace Immersion
+{
+    // Ultimate Immersion Toggle: hides the box while its hotkey has the UI hidden (page.uit.hide).
+    void Init();                                     // kDataLoaded, after Config::Load
+    bool Detected();
+    void ApplySettings();
+    void StartPolling();                             // four times a second while the world is up
+    void SetWorldReady(bool ready);
 }
 
 namespace Input

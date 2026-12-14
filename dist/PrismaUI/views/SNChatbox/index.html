@@ -300,6 +300,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       <div class="section" id="bdSection">Window</div>
       <div class="row"><span>Backdrop (idle)</span><span class="ctl"><input type="range" min="0" max="100" id="bgIdle"><span class="val" id="bgIdleVal"></span></span></div>
       <div class="row"><span>Backdrop (typing)</span><span class="ctl"><input type="range" min="0" max="100" id="bgFocus"><span class="val" id="bgFocusVal"></span></span></div>
+      <div class="row hide" id="uitRow"><span>Hide with Ultimate Immersion Toggle</span><span class="toggle" id="uitToggle"></span></div>
       <div id="genOpts">
         <div class="section">Show</div>
         <div id="filterRows"></div>
@@ -359,9 +360,11 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       styles: null,              // text per scope: general, fmr, splitGeneral, splitFmr
       backdrops: null,           // backdrop per tab: general, fmr, split
       fmr: { enabled: true, nearDays: 3, nearbyMeters: 50, labels: 'both' },
-      emoji: {}                  // per element: spoken, thought, narration, ambient, notification, system, emotion, voice
+      emoji: {},                 // per element: spoken, thought, narration, ambient, notification, system, emotion, voice
+      uit: { hide: true }        // hide while Ultimate Immersion Toggle has the UI hidden
     },
     fmrDetected: false,
+    uitDetected: false,
     fmrData: null,
     editScope: 'general',
     history: [],
@@ -471,6 +474,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     st.fmr.nearDays = clamp(Math.round(num(st.fmr.nearDays, 3)), 1, 7);
     st.fmr.nearbyMeters = clamp(num(st.fmr.nearbyMeters, 50), 10, 200);
     if (['text', 'emoji', 'both'].indexOf(st.fmr.labels) < 0) st.fmr.labels = 'both';
+    if (!st.uit || typeof st.uit !== 'object') st.uit = {};
+    st.uit.hide = st.uit.hide !== false;
     if (!st.emoji || typeof st.emoji !== 'object') st.emoji = {};
     EMOJI_TOGGLES.forEach(function (t) { st.emoji[t[0]] = st.emoji[t[0]] !== false; });
     st.split = clamp(num(st.split, 0.5), 0.15, 0.85);
@@ -550,6 +555,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var fades = $('fadeSeg').children;
     for (var d = 0; d < fades.length; d++) fades[d].classList.toggle('on', Number(fades[d].getAttribute('data-fade')) === Number(st.style.fadeAfter));
     $('fmrToggle').classList.toggle('on', st.fmr.enabled !== false);
+    $('uitRow').classList.toggle('hide', !state.uitDetected);
+    $('uitToggle').classList.toggle('on', st.uit.hide !== false);
     var labelBtns = $('fmrLabelSeg').children;
     for (var lb = 0; lb < labelBtns.length; lb++) labelBtns[lb].classList.toggle('on', labelBtns[lb].getAttribute('data-labels') === st.fmr.labels);
     var emoRows = $('emojiRows').querySelectorAll('.toggle');
@@ -1266,6 +1273,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     state.settings.fmr.enabled = state.settings.fmr.enabled === false;
     saveStyle();
   });
+  $('uitToggle').addEventListener('click', function () {
+    state.settings.uit.hide = state.settings.uit.hide === false;
+    saveStyle();
+  });
   $('fmrLabelSeg').addEventListener('click', function (e) {
     var v = e.target.getAttribute && e.target.getAttribute('data-labels');
     if (!v) return;
@@ -1328,6 +1339,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     state.settings.backdrops = null;
     merge(state.settings, d.settings || {});
     if (d.fmr !== undefined) state.fmrDetected = !!d.fmr;
+    if (d.uit !== undefined) state.uitDetected = !!d.uit;
     if (d.player) state.player = d.player;
     window.cbClear();
     (d.messages || []).forEach(addLine);
