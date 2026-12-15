@@ -21,6 +21,10 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 
+### New in 1.2.2: SNSextras
+
+- While the SNSextras page is open (its settings, or adjusting an NPC's hair), the box is hidden, and it comes back when the page closes. Needs SNSextras 1.5.4 or later; nothing changes without it
+
 ### New in 1.2.1: Ultimate Immersion Toggle
 
 - With Ultimate Immersion Toggle installed, the box hides while its hotkey has the UI hidden (setting: Hide with Ultimate Immersion Toggle, on by default). Enter still opens the box to type; it hides again when closed

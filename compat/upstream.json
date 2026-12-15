@@ -30,6 +30,11 @@
       "name": "Ultimate Immersion Toggle",
       "version": "Nexus 62117",
       "where": "The Ultimate Immersion Toggle archive (UltimateImmersionToggle.esp, Scripts/Luca_HideUIConfigMenu.pex)."
+    },
+    "snsextras": {
+      "name": "SNSextras",
+      "version": "1.5.4",
+      "where": "The SNSextras source: src/Page.cpp sends the page message."
     }
   },
   "touchpoints": [
@@ -200,6 +205,22 @@
             "Luca_HideUIConfigMenu",
             "hudHidden",
             "HideHUD"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SNSEXTRAS-PAGE",
+      "upstream": "snsextras",
+      "kind": "listens",
+      "summary": "SNSextras' SKSE message when its page opens or closes: sender SNSextras, type 'SXPG' (0x53585047), one bool (true = open)",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Page.cpp",
+          "symbols": [
+            "constexpr std::uint32_t kPageMessage = 0x53585047;   // 'SXPG'",
+            "messaging->Dispatch(kPageMessage, &open, sizeof(open), nullptr);"
           ]
         }
       ]

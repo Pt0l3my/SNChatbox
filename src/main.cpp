@@ -138,6 +138,20 @@ namespace Util
     }
 }
 
+namespace
+{
+    // SNC:SNSEXTRAS-PAGE: SNSextras sends an SKSE message, type 'SXPG' with one bool (true = open), when its page opens
+    // and closes. Without SNSextras nothing ever arrives.
+    constexpr std::uint32_t kSNSextrasPage = 0x53585047;   // 'SXPG'
+
+    void OnSNSextras(SKSE::MessagingInterface::Message* msg)
+    {
+        if (!msg || msg->type != kSNSextrasPage || !msg->data || msg->dataLen < sizeof(bool)) return;
+        const bool open = *static_cast<const bool*>(msg->data);
+        Util::RunOnGameThread([open]() { UIState::SetSNSextrasHidden(open); });
+    }
+}
+
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
     SKSE::Init(a_skse);   // logs to My Games\Skyrim Special Edition\SKSE\SNChatbox.log
@@ -146,6 +160,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 
     if (auto* messaging = SKSE::GetMessagingInterface()) {
         messaging->RegisterListener(OnMessage);
+        messaging->RegisterListener("SNSextras", OnSNSextras);   // hide while the SNSextras page is open
     }
     return true;
 }

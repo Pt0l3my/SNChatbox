@@ -104,6 +104,7 @@ namespace UIState
     void OnPage(const std::string& command, const std::string& arg, const std::string& role);
     void SetMenuHidden(bool hidden);                 // game thread
     void SetImmersionHidden(bool hidden);            // game thread: Ultimate Immersion Toggle has the UI hidden
+    void SetSNSextrasHidden(bool hidden);            // game thread: the SNSextras page is open
     void OnPreLoad();
     // The page's one listener channel. Both hosts install window.sncb for it; the page calls
     // window.sncb("<command>\x1f<payload>") with command = ready | send | close | settings | clear.

@@ -16,6 +16,7 @@ namespace
     std::atomic<bool> g_pageReady{ false };
     std::atomic<bool> g_menuHidden{ false };
     std::atomic<bool> g_immersionHidden{ false };   // Ultimate Immersion Toggle has the UI hidden
+    std::atomic<bool> g_snsextrasHidden{ false };   // the SNSextras page is open
     clock::time_point g_lastClose{};
     clock::time_point g_pendingSince{};
 
@@ -28,7 +29,7 @@ namespace
         auto* host = Hosts::Get();
         if (!host) return;
         const bool typing = g_open.load() || g_pending.load();
-        host->SetVisible(!g_menuHidden.load() && !(g_immersionHidden.load() && !typing));
+        host->SetVisible(!g_menuHidden.load() && !g_snsextrasHidden.load() && !(g_immersionHidden.load() && !typing));
     }
     constexpr auto kPendingTimeout = 2s;
 
@@ -72,6 +73,7 @@ namespace UIState
         if (g_open.load()) return refuse("already open");
         if (now - g_lastClose < kReopenCooldown) return refuse("just closed");
         if (g_menuHidden.load()) return refuse("hidden by a menu");
+        if (g_snsextrasHidden.load()) return refuse("the SNSextras page is open");
         if (const char* why = EngineBlocksOpen()) return refuse(why);
         if (host->OtherUIActive()) return refuse("another page has input (SN chat, a dashboard, another mod)");
 
@@ -172,6 +174,15 @@ namespace UIState
         ApplyVisibility();
     }
 
+    // The SNSextras page hides the box outright while it is open (its hair mode needs the screen), like a menu.
+    void SetSNSextrasHidden(bool hidden)
+    {
+        if (g_snsextrasHidden.exchange(hidden) == hidden) return;
+        logger::info("SNSextras page {}; box {}", hidden ? "open" : "closed", hidden ? "hidden" : "shown");
+        if (hidden) Close();
+        ApplyVisibility();
+    }
+
     void SetImmersionHidden(bool hidden)
     {
         if (g_immersionHidden.exchange(hidden) == hidden) return;
@@ -182,5 +193,6 @@ namespace UIState
     {
         Close();
         g_pending = false;
+        SetSNSextrasHidden(false);   // a load closes that page too
     }
 }
