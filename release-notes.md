@@ -21,6 +21,11 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 
+### New in 1.2.3: settings survive updates
+
+- Settings now live in `SKSE/Plugins/SNChatbox_Settings.json`, which the zip no longer ships. The plugin creates it, so MO2 puts it in Overwrite and updating, reinstalling or removing SNChatbox no longer resets your layout, filters and options
+- On the first start of 1.2.3 your current settings from the old `SNChatbox.json` are taken over, so nothing has to be set again. The old file is left alone and no longer used
+
 ### New in 1.2.2: SNSextras
 
 - While the SNSextras page is open (its settings, or adjusting an NPC's hair), the box is hidden, and it comes back when the page closes. Needs SNSextras 1.5.4 or later; nothing changes without it
@@ -47,4 +52,4 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 
 SkyrimNet's own chat commands (`^`, `&`, `/think` and so on) are not available here, because SkyrimNet has no public call for submitting a line through its own chat. Its own chat hotkey still works for those.
 
-Settings are in `SKSE/Plugins/SNChatbox.json`, and the log is in `Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`. See `SNChatbox-README.md` in the download for every setting.
+Settings are in `SKSE/Plugins/SNChatbox_Settings.json` (MO2: Overwrite), and the log is in `Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`. See `SNChatbox-README.md` in the download for every setting.

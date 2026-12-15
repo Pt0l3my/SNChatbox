@@ -18,9 +18,10 @@ Install the zip with MO2 like any other mod. It contains:
 
 ```
 SKSE/Plugins/SNChatbox.dll
-SKSE/Plugins/SNChatbox.json            settings (the box also writes its layout here)
 PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here too)
 ```
+
+Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not contain that file: the plugin creates it on the first start, so under MO2 it lands in **Overwrite** (or in whichever mod you move it to) and survives updating, reinstalling or removing SNChatbox. Versions before 1.2.3 kept the settings in `SNChatbox.json` inside the mod's own folder, so every update replaced them; if `SNChatbox_Settings.json` does not exist yet, those settings are taken over once.
 
 ## Use
 
@@ -44,7 +45,7 @@ A plain line goes to the NPC under your crosshair. With nobody there, it goes to
 
 SkyrimNet has no public call for submitting a line through its own chat overlay. This box uses the same route the old ChatBox did: `SkyrimNetApi.RegisterDialogueToListener` plus `TriggerPlayerTTS` for your voice. SkyrimNet's own chat commands (`^` whisper, `&` group, `/think`, `/compose` and so on) are therefore not available here. SkyrimNet's own chat hotkey still opens its overlay when you need them.
 
-## Settings (SNChatbox.json)
+## Settings (SNChatbox_Settings.json)
 
 | Key | Default | Meaning |
 |---|---|---|

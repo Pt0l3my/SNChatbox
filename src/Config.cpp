@@ -1,15 +1,18 @@
 #include "SNChatbox.h"
 
-// Data/SKSE/Plugins/SNChatbox.json. Missing keys take the defaults below, so an old or hand-trimmed file keeps
-// working; the page's own section ("page": layout, filters, style) is written back whenever the player moves,
-// resizes or re-filters the box.
+// Data/SKSE/Plugins/SNChatbox_Settings.json. No mod ships that file, so the first save creates it where the mod
+// manager keeps new files (MO2: Overwrite) and an update or reinstall of SNChatbox never resets it. Versions before
+// 1.2.3 shipped and wrote SNChatbox.json inside the mod's own folder; when there is no settings file yet, that file is
+// taken over once. Missing keys take the defaults below, so an old or hand-trimmed file keeps working; the page's own
+// section ("page": layout, filters, style) is written back whenever the player moves, resizes or re-filters the box.
 
 namespace
 {
     std::mutex g_mutex;
     json g_cfg;
 
-    const std::filesystem::path kPath = "Data/SKSE/Plugins/SNChatbox.json";
+    const std::filesystem::path kPath = "Data/SKSE/Plugins/SNChatbox_Settings.json";
+    const std::filesystem::path kOldPath = "Data/SKSE/Plugins/SNChatbox.json";   // before 1.2.3, inside the mod
 
     json Defaults()
     {
@@ -67,6 +70,22 @@ namespace
         }
     }
 
+    void MergeIntoCfg(const json& a_over) { MergeInto(g_cfg, a_over); }
+
+    // Merges a settings file over g_cfg; false when there is none (or it is not JSON).
+    bool ReadInto(const std::filesystem::path& a_path)
+    {
+        try {
+            std::ifstream in(a_path, std::ios::binary);
+            if (!in) return false;
+            MergeIntoCfg(json::parse(in, nullptr, true, true));   // comments allowed
+            return true;
+        } catch (const std::exception& e) {
+            logger::warn("Config: {} is not valid JSON ({}); not used", a_path.string(), e.what());
+            return false;
+        }
+    }
+
     void WriteLocked()
     {
         try {
@@ -95,17 +114,12 @@ namespace Config
     {
         std::lock_guard lk(g_mutex);
         g_cfg = Defaults();
-        bool existed = false;
-        try {
-            std::ifstream in(kPath, std::ios::binary);
-            if (in) {
-                existed = true;
-                MergeInto(g_cfg, json::parse(in, nullptr, true, true));   // comments allowed
+        if (!ReadInto(kPath)) {
+            if (ReadInto(kOldPath)) {
+                logger::info("Config: settings taken over from SNChatbox.json (older versions); from now on they are kept in {}", kPath.string());
             }
-        } catch (const std::exception& e) {
-            logger::warn("Config: {} is not valid JSON ({}); using defaults", kPath.string(), e.what());
+            WriteLocked();   // creates the settings file outside the mod's folder
         }
-        if (!existed) WriteLocked();
 
         const auto level = Util::Lower(g_cfg.value("logLevel", std::string("info")));
         const auto spdLevel = level == "debug" || level == "trace" ? spdlog::level::debug : spdlog::level::info;
