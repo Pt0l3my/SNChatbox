@@ -58,6 +58,41 @@ namespace
 
 namespace UIState
 {
+    // While the box has input the game gets none, so when it is not paused its idle camera (auto-vanity: after a while
+    // without input it starts circling the player) takes over while you type. Held off from opening to closing; the
+    // idle countdown starts over after.
+    namespace
+    {
+    std::optional<bool> g_autoVanity;   // game thread: the game's own switch while the box holds it off
+
+    void HoldIdleCamera(bool a_hold)
+    {
+        Util::RunOnGameThread([a_hold]() {
+            auto* cam = RE::PlayerCamera::GetSingleton();
+            if (!cam) return;
+            auto& d = cam->GetRuntimeData2();
+            if (a_hold) {
+                if (!g_autoVanity) g_autoVanity = d.allowAutoVanityMode;
+                d.allowAutoVanityMode = false;
+                if (cam->currentState && cam->currentState->id == RE::CameraState::kAutoVanity) {
+                    cam->ForceThirdPerson();
+                    logger::info("The game's idle camera was circling the player; back behind them while the box is open");
+                }
+            } else if (g_autoVanity) {
+                d.allowAutoVanityMode = *g_autoVanity;
+                g_autoVanity.reset();
+                float delay = 120.0f;
+                if (auto* gmst = RE::GameSettingCollection::GetSingleton()) {
+                    if (auto* s = gmst->GetSetting("fAutoVanityModeDelay"); s && s->GetType() == RE::Setting::Type::kFloat) {
+                        delay = s->GetFloat();
+                    }
+                }
+                d.idleTimer = std::max(d.idleTimer, delay);
+            }
+        });
+    }
+    }
+
     void TryOpen()
     {
         auto* host = Hosts::Get();
@@ -98,6 +133,7 @@ namespace UIState
         logger::debug("Box has input");
         g_pending = false;
         g_open = true;
+        HoldIdleCamera(true);
         if (auto* host = Hosts::Get()) {
             json names = json::array();
             for (auto& n : SkyNet::NearbyNames()) names.push_back(std::move(n));
@@ -110,6 +146,7 @@ namespace UIState
         if (g_open.load() || g_pending.load()) logger::debug("Box closed");
         g_pending = false;
         g_open = false;
+        HoldIdleCamera(false);
         g_lastClose = clock::now();
         if (auto* host = Hosts::Get()) host->Call("cbBlur", "");
         if (g_immersionHidden.load()) ApplyVisibility();   // hidden again after typing

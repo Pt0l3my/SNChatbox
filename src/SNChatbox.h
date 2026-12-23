@@ -30,6 +30,8 @@ namespace Config
     void Load();
     void SavePage(const json& page);   // merges the page's own section (layout, tabs, styles, filters, fmr) and writes the file
     json PageSettings();               // what the page gets at init
+    json Values();                     // every setting but the page's own section (for the in-game menu)
+    void Set(const std::string& key, const json& value);   // one of those, saved at once; any thread
 
     int   OpenKey();
     bool  PauseGame();
@@ -45,6 +47,12 @@ namespace Config
     bool  CaptureGameSubtitles();
     bool  CaptureNotifications();
     std::string HostPreference();      // "auto" | "magelight" | "prismaui"
+}
+
+// The settings in SKSE Menu Framework's menu (when that mod is installed). kDataLoaded.
+namespace Menu
+{
+    void Register();
 }
 
 namespace Chat

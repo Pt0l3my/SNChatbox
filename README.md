@@ -9,6 +9,7 @@ With Magelight, the box you see while playing is a click-through HUD view that h
 - SKSE and Address Library
 - SkyrimNet (built against 1.4.2's plugin API, v19; its lines need API v5 or later)
 - Magelight UI 0.30.1 or later (recommended), or PrismaUI
+- Optional: SKSE Menu Framework (Nexus 120352), for the settings in its in-game menu
 
 Disable the old **ChatBox** mod. It also opens on Enter, and both would try to take the key.
 
@@ -45,9 +46,14 @@ A plain line goes to the NPC under your crosshair. With nobody there, it goes to
 
 SkyrimNet has no public call for submitting a line through its own chat overlay. This box uses the same route the old ChatBox did: `SkyrimNetApi.RegisterDialogueToListener` plus `TriggerPlayerTTS` for your voice. SkyrimNet's own chat commands (`^` whisper, `&` group, `/think`, `/compose` and so on) are therefore not available here. SkyrimNet's own chat hotkey still opens its overlay when you need them.
 
-## Settings (SNChatbox_Settings.json)
+## Settings
 
-| Key | Default | Meaning |
+With **SKSE Menu Framework** installed, open its menu (its own hotkey) and pick **SNChatbox > Settings**: every setting
+below is there, with the open key set by pressing it, and each change is saved at once and takes effect at once (the
+UI host after a restart). The box's look (fonts, colours, filters, tabs) stays on its own gear page. Without that mod
+the settings are edited in the file:
+
+| Key in SNChatbox_Settings.json | Default | Meaning |
 |---|---|---|
 | `openKey` | 28 | DirectInput scancode of the open key (28 = Enter) |
 | `pauseGame` | false | Pause the game while typing |
@@ -107,6 +113,13 @@ While the SNSextras page is open (its settings, or adjusting an NPC's hair), the
 box is hidden, and it comes back when the page closes. SNSextras (1.5.4 or later) announces its page with an SKSE message
 (sender `SNSextras`, type `'SXPG'`, one bool); without it nothing changes.
 
+## The game's idle camera while typing
+
+When the game is not paused while you type (the default), it gets no input from you, so after a while its idle camera
+(auto-vanity: it starts circling your character) would take over. The box holds that camera off from the moment it
+takes input until it closes, puts your character's camera back if it was already circling, and starts the idle
+countdown over after.
+
 ## Known issue: one blink after another Magelight menu closes
 
 With Magelight UI as the host, the box can blink once a second or two after another Magelight page that takes the mouse (SkyrimNet's chat, for example) closes. Magelight draws click-through pages in its menu pass while such a page is open and at the end of the frame otherwise, and for up to two frames after the switch neither path draws. Every click-through Magelight page blinks there, not only this one. Setting `"composite": "engine"` in `Documents\My Games\Skyrim Special Edition\SKSE\Magelight.json` keeps Magelight on one path and removes the blink; Magelight's own notes say that mode has not been tried with frame generation.
@@ -116,7 +129,7 @@ With Magelight UI as the host, the box can blink once a second or two after anot
 `Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`.
 
 - **Always:** which UI host was picked, the SkyrimNet API version, page loads, a one-time line when SkyrimNet events, game subtitles and notifications first arrive, and every warning and error (including page errors, and SkyrimNet refusing a line).
-- **With `"logLevel": "debug"`:** every open-key press and why it did not open, each line sent and to whom (crosshair, last speaker or `@name`), SkyrimNet's answer to each call, every captured line, and page console output.
+- **With `"logLevel": "debug"`** (Log: Detailed in the in-game menu): every open-key press and why it did not open, each line sent and to whom (crosshair, last speaker or `@name`), SkyrimNet's answer to each call, every captured line, and page console output.
 
 ## Building
 
@@ -131,10 +144,10 @@ cmake --build build
 
 ## Licences
 
-MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy).
+MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy), SKSE Menu Framework API (MIT, `include/smf`).
 
 ## Maintenance
 
 `compat/` tracks every point where SN Chatbox depends on another mod (SkyrimNet, Magelight UI, PrismaUI, Fertility
-Mode Reloaded, Ultimate Immersion Toggle), with labels (`SNC:...`) in the code. When one of them updates,
+Mode Reloaded, Ultimate Immersion Toggle, SKSE Menu Framework), with labels (`SNC:...`) in the code. When one of them updates,
 `compat/check.py` reports what changed and which files to revisit; see `compat/README.md`.

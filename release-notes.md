@@ -21,6 +21,11 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 
+### New in 1.2.4: in-game settings menu, steady camera while typing
+
+- **Settings in SKSE Menu Framework's menu** (when that mod, Nexus 120352, is installed): open its menu and pick SNChatbox > Settings. Every setting that was only in the file is there: the open key (press the new key), pausing, closing after sending, your voice, ranges, what the box captures, history, the UI host and the log level. Each change is saved at once and works at once (the UI host after a restart). Without SKSE Menu Framework nothing changes
+- **The camera no longer starts circling while you type.** With the game running while the box has input, the game's idle camera (auto-vanity) took over after a while, since it saw no input from you. The box now holds it off while it is open and starts the idle countdown over when it closes
+
 ### New in 1.2.3: settings survive updates
 
 - Settings now live in `SKSE/Plugins/SNChatbox_Settings.json`, which the zip no longer ships. The plugin creates it, so MO2 puts it in Overwrite and updating, reinstalling or removing SNChatbox no longer resets your layout, filters and options

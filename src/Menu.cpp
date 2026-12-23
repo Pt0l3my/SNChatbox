@@ -1,0 +1,180 @@
+#include "SNChatbox.h"
+
+// SNC:SMF-API: SKSE Menu Framework (Nexus 120352) draws Dear ImGui menus for SKSE plugins through its own DLL; the
+// vendored header (include/smf/SKSEMenuFramework.h) finds SKSEMenuFramework.dll's exports at run time, so without that
+// mod nothing here runs and SNChatbox works as before. The section is "SNChatbox" in its menu (its own hotkey opens it).
+// Every change is saved at once to SNChatbox_Settings.json (see Config); the box's own look stays on its gear page.
+
+#define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
+#include "SKSEMenuFramework.h"
+
+namespace
+{
+    using namespace ImGuiMCP;
+
+    std::atomic_bool g_capturing{ false };   // the next key pressed becomes the open key
+
+    // DirectInput scan codes, as the game's keyboard events carry them.
+    std::string KeyName(std::uint32_t a_code)
+    {
+        static const std::unordered_map<std::uint32_t, const char*> kNames = {
+            { 1, "Escape" }, { 2, "1" }, { 3, "2" }, { 4, "3" }, { 5, "4" }, { 6, "5" }, { 7, "6" }, { 8, "7" }, { 9, "8" },
+            { 10, "9" }, { 11, "0" }, { 12, "-" }, { 13, "=" }, { 14, "Backspace" }, { 15, "Tab" }, { 16, "Q" }, { 17, "W" },
+            { 18, "E" }, { 19, "R" }, { 20, "T" }, { 21, "Y" }, { 22, "U" }, { 23, "I" }, { 24, "O" }, { 25, "P" }, { 26, "[" },
+            { 27, "]" }, { 28, "Enter" }, { 29, "Left Ctrl" }, { 30, "A" }, { 31, "S" }, { 32, "D" }, { 33, "F" }, { 34, "G" },
+            { 35, "H" }, { 36, "J" }, { 37, "K" }, { 38, "L" }, { 39, ";" }, { 40, "'" }, { 41, "`" }, { 42, "Left Shift" },
+            { 43, "\\" }, { 44, "Z" }, { 45, "X" }, { 46, "C" }, { 47, "V" }, { 48, "B" }, { 49, "N" }, { 50, "M" }, { 51, "," },
+            { 52, "." }, { 53, "/" }, { 54, "Right Shift" }, { 55, "Num *" }, { 56, "Left Alt" }, { 57, "Space" },
+            { 58, "Caps Lock" }, { 59, "F1" }, { 60, "F2" }, { 61, "F3" }, { 62, "F4" }, { 63, "F5" }, { 64, "F6" }, { 65, "F7" },
+            { 66, "F8" }, { 67, "F9" }, { 68, "F10" }, { 69, "Num Lock" }, { 70, "Scroll Lock" }, { 71, "Num 7" },
+            { 72, "Num 8" }, { 73, "Num 9" }, { 74, "Num -" }, { 75, "Num 4" }, { 76, "Num 5" }, { 77, "Num 6" }, { 78, "Num +" },
+            { 79, "Num 1" }, { 80, "Num 2" }, { 81, "Num 3" }, { 82, "Num 0" }, { 83, "Num ." }, { 87, "F11" }, { 88, "F12" },
+            { 156, "Num Enter" }, { 157, "Right Ctrl" }, { 181, "Num /" }, { 183, "Print Screen" }, { 184, "Right Alt" },
+            { 197, "Pause" }, { 199, "Home" }, { 200, "Up" }, { 201, "Page Up" }, { 203, "Left" }, { 205, "Right" },
+            { 207, "End" }, { 208, "Down" }, { 209, "Page Down" }, { 210, "Insert" }, { 211, "Delete" },
+        };
+        const auto it = kNames.find(a_code);
+        return it != kNames.end() ? it->second : std::format("key {}", a_code);
+    }
+
+    void Tip(const char* a_text)
+    {
+        if (IsItemHovered()) {
+            SetTooltip("%s", a_text);
+        }
+    }
+
+    void Toggle(const json& a_v, const char* a_key, const char* a_label, const char* a_tip)
+    {
+        bool on = a_v.value(a_key, false);
+        if (Checkbox(a_label, &on)) {
+            Config::Set(a_key, on);
+        }
+        Tip(a_tip);
+    }
+
+    // A slider is saved when it is let go (or its typed value entered), not on every frame of the drag.
+    std::unordered_map<std::string, float> g_dragging;
+
+    void Slider(const json& a_v, const char* a_key, const char* a_label, float a_min, float a_max, const char* a_format,
+        bool a_int, const char* a_tip)
+    {
+        const auto it = g_dragging.find(a_key);
+        float value = it != g_dragging.end() ? it->second : a_v.value(a_key, a_min);
+        SetNextItemWidth(260.0f);
+        SliderFloat(a_label, &value, a_min, a_max, a_format, ImGuiSliderFlags_AlwaysClamp);
+        Tip(a_tip);
+        if (IsItemDeactivatedAfterEdit()) {
+            g_dragging.erase(a_key);
+            if (a_int) {
+                Config::Set(a_key, static_cast<int>(std::lround(value)));
+            } else {
+                Config::Set(a_key, std::round(value));
+            }
+        } else if (IsItemActive()) {
+            g_dragging[a_key] = value;
+        } else {
+            g_dragging.erase(a_key);
+        }
+    }
+
+    void Choice(const json& a_v, const char* a_key, const char* a_label,
+        std::initializer_list<std::pair<const char*, const char*>> a_options, const char* a_tip)
+    {
+        const auto current = Util::Lower(a_v.value(a_key, std::string{}));
+        const char* preview = current.c_str();
+        for (const auto& [value, label] : a_options) {
+            if (current == value) preview = label;
+        }
+        SetNextItemWidth(260.0f);
+        if (BeginCombo(a_label, preview)) {
+            for (const auto& [value, label] : a_options) {
+                if (Selectable(label, current == value)) {
+                    Config::Set(a_key, std::string(value));
+                }
+            }
+            EndCombo();
+        }
+        Tip(a_tip);
+    }
+
+    void __stdcall RenderSettings()
+    {
+        const auto v = Config::Values();
+
+        SeparatorText("Opening the box");
+        Text("Open key: %s", KeyName(static_cast<std::uint32_t>(v.value("openKey", 28))).c_str());
+        SameLine();
+        if (g_capturing.load()) {
+            Button("Press a key... (Escape cancels)");
+        } else if (Button("Change##openKey")) {
+            g_capturing = true;
+        }
+        Toggle(v, "openInDialogue", "Open it in the dialogue menu too",
+            "In the dialogue menu Enter picks topics, so the box does not open there unless this is on.");
+        Toggle(v, "pauseGame", "Pause the game while typing", "Takes effect the next time the box opens.");
+        Toggle(v, "closeAfterSend", "Close the box after sending", "Off keeps it open for the next line.");
+
+        SeparatorText("What you send");
+        Toggle(v, "playerTTS", "Speak your line with SkyrimNet's player voice", "Off sends the line silently.");
+        Slider(v, "targetMaxDistance", "Who you talk to: range", 200.0f, 10000.0f, "%.0f units", false,
+            "The NPC under the crosshair, the last NPC who spoke to you, or the one you name with @ must be this close "
+            "(about 70 units to a metre).");
+
+        SeparatorText("What the box shows");
+        Toggle(v, "captureGameSubtitles", "The game's own subtitles", "Vanilla and mod dialogue that is not SkyrimNet's.");
+        Slider(v, "floatingMaxDistance", "Overheard lines: range", 200.0f, 10000.0f, "%.0f units", false,
+            "Lines NPCs say to each other (floating subtitles) are shown from this close.");
+        Toggle(v, "captureNotifications", "The game's notifications", "The messages at the top left of the screen.");
+        Toggle(v, "hideInMenus", "Hide in menus", "Inventory, map, journal and other full-screen menus hide the box.");
+        Toggle(v, "prefillHistory", "Fill it with recent history after a load",
+            "SkyrimNet's recent events, so the box is not empty when a save loads.");
+        BeginDisabled(!v.value("prefillHistory", true));
+        Slider(v, "prefillCount", "Lines of history", 5.0f, 100.0f, "%.0f", true, "How many recent events fill the box.");
+        EndDisabled();
+        Slider(v, "maxMessages", "Lines kept", 20.0f, 2000.0f, "%.0f", true, "Older lines drop off the top.");
+
+        SeparatorText("Advanced");
+        Choice(v, "host", "Drawn by", { { "auto", "Magelight UI if installed, else PrismaUI" }, { "magelight", "Magelight UI" }, { "prismaui", "PrismaUI" } },
+            "Takes effect after restarting the game.");
+        Choice(v, "logLevel", "Log", { { "info", "Normal" }, { "debug", "Detailed (debug)" } },
+            "Detailed also traces keys, sends, SkyrimNet's answers and captured lines in SNChatbox.log (never the "
+            "text itself). Takes effect at once.");
+
+        Spacing();
+        TextDisabled("The box's look (font, colours, filters, tabs) is on its own gear page.");
+        TextDisabled("Saved at once to SKSE/Plugins/SNChatbox_Settings.json.");
+    }
+
+    bool __stdcall OnInput(RE::InputEvent* a_event)
+    {
+        if (!g_capturing.load() || !a_event || a_event->device != RE::INPUT_DEVICE::kKeyboard) {
+            return false;
+        }
+        const auto* button = a_event->AsButtonEvent();
+        if (!button || !button->IsDown()) {
+            return false;
+        }
+        const auto code = button->GetIDCode();
+        g_capturing = false;
+        if (code != 1) {   // Escape cancels
+            Config::Set("openKey", static_cast<int>(code));
+        }
+        return true;   // the key is not also used by the menu or the game
+    }
+}
+
+namespace Menu
+{
+    void Register()
+    {
+        if (!SKSEMenuFramework::IsInstalled()) {
+            logger::info("SKSE Menu Framework is not installed: no in-game settings menu (settings stay in SNChatbox_Settings.json)");
+            return;
+        }
+        SKSEMenuFramework::SetSection("SNChatbox");
+        SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
+        SKSEMenuFramework::AddInputEvent(OnInput);
+        logger::info("Settings added to SKSE Menu Framework's menu (SNChatbox > Settings)");
+    }
+}

@@ -54,6 +54,7 @@ namespace
             Immersion::Init();
             Immersion::ApplySettings();
             PickHost();
+            Menu::Register();
             GameCapture::StartPolling();
             FMR::StartPolling();
             Immersion::StartPolling();

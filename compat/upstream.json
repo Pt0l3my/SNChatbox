@@ -35,6 +35,11 @@
       "name": "SNSextras",
       "version": "1.5.4",
       "where": "The SNSextras source: src/Page.cpp sends the page message."
+    },
+    "smf": {
+      "name": "SKSE Menu Framework",
+      "version": "3 (header from SKSE-Menu-Framework-3-Example aa8effa)",
+      "where": "The SKSE Menu Framework example repository (include/SKSEMenuFramework.h); SKSE/Plugins/SKSEMenuFramework.dll in the mod (Nexus 120352)."
     }
   },
   "touchpoints": [
@@ -113,6 +118,19 @@
           "type": "sha256",
           "glob": "**/MagelightUI_API.h",
           "sha256": "b7668dd81c2bab3ef0cfdf278cdc15d66e2ef595524c1e3a096d6b74e57c77c8"
+        }
+      ]
+    },
+    {
+      "label": "SMF-API",
+      "upstream": "smf",
+      "kind": "vendored",
+      "summary": "include/smf/SKSEMenuFramework.h is a copy of SKSE Menu Framework's API header; src/Menu.cpp adds the SNChatbox section with SetSection/AddSectionItem/AddInputEvent and draws it with its ImGuiMCP wrappers",
+      "checks": [
+        {
+          "type": "sha256",
+          "glob": "**/SKSEMenuFramework.h",
+          "sha256": "8f5b8be01b60ee2c258a2b3c2c97ccc4118cf7ab9fe17775a8375bf69378683e"
         }
       ]
     },

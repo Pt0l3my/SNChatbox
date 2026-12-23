@@ -96,6 +96,16 @@ namespace
         }
     }
 
+    void ApplyLogLevelLocked()
+    {
+        const auto level = Util::Lower(g_cfg.value("logLevel", std::string("info")));
+        const auto spdLevel = level == "debug" || level == "trace" ? spdlog::level::debug : spdlog::level::info;
+        if (auto log = spdlog::default_logger()) {
+            log->set_level(spdLevel);
+            log->flush_on(spdLevel);   // every line reaches the file, even if the game crashes right after
+        }
+    }
+
     template <class T>
     T Value(const char* key)
     {
@@ -121,14 +131,9 @@ namespace Config
             WriteLocked();   // creates the settings file outside the mod's folder
         }
 
-        const auto level = Util::Lower(g_cfg.value("logLevel", std::string("info")));
-        const auto spdLevel = level == "debug" || level == "trace" ? spdlog::level::debug : spdlog::level::info;
-        if (auto log = spdlog::default_logger()) {
-            log->set_level(spdLevel);
-            log->flush_on(spdLevel);   // every line reaches the file, even if the game crashes right after
-        }
+        ApplyLogLevelLocked();
         logger::info("Config loaded (openKey {}, host '{}', logLevel '{}')", g_cfg.value("openKey", 28),
-            g_cfg.value("host", std::string("auto")), spdLevel == spdlog::level::debug ? "debug" : "info");
+            g_cfg.value("host", std::string("auto")), g_cfg.value("logLevel", std::string("info")));
     }
 
     void SavePage(const json& page)
@@ -148,6 +153,30 @@ namespace Config
         }
         MergeInto(g_cfg["page"], allowed);
         WriteLocked();
+    }
+
+    json Values()
+    {
+        std::lock_guard lk(g_mutex);
+        json out = g_cfg;
+        out.erase("page");
+        return out;
+    }
+
+    void Set(const std::string& key, const json& value)
+    {
+        const auto defaults = Defaults();
+        if (key == "page" || !defaults.contains(key)) return;
+        const auto& d = defaults[key];
+        const bool sameKind = (d.is_boolean() && value.is_boolean()) || (d.is_number() && value.is_number()) ||
+                              (d.is_string() && value.is_string());
+        if (!sameKind) return;
+        std::lock_guard lk(g_mutex);
+        if (g_cfg.contains(key) && g_cfg[key] == value) return;
+        g_cfg[key] = value;
+        WriteLocked();
+        if (key == "logLevel") ApplyLogLevelLocked();
+        logger::info("Config: {} set to {} (in-game menu)", key, Util::Dump(value));
     }
 
     json PageSettings()
