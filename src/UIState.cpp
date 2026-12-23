@@ -17,6 +17,7 @@ namespace
     std::atomic<bool> g_menuHidden{ false };
     std::atomic<bool> g_immersionHidden{ false };   // Ultimate Immersion Toggle has the UI hidden
     std::atomic<bool> g_snsextrasHidden{ false };   // the SNSextras page is open
+    std::atomic<bool> g_othersHidden{ false };      // another mod's menu or window is up (othersOnTop)
     clock::time_point g_lastClose{};
     clock::time_point g_pendingSince{};
 
@@ -29,7 +30,8 @@ namespace
         auto* host = Hosts::Get();
         if (!host) return;
         const bool typing = g_open.load() || g_pending.load();
-        host->SetVisible(!g_menuHidden.load() && !g_snsextrasHidden.load() && !(g_immersionHidden.load() && !typing));
+        host->SetVisible(!g_menuHidden.load() && !g_snsextrasHidden.load() && !(g_immersionHidden.load() && !typing) &&
+                         !(g_othersHidden.load() && !typing));
     }
     constexpr auto kPendingTimeout = 2s;
 
@@ -109,6 +111,7 @@ namespace UIState
         if (now - g_lastClose < kReopenCooldown) return refuse("just closed");
         if (g_menuHidden.load()) return refuse("hidden by a menu");
         if (g_snsextrasHidden.load()) return refuse("the SNSextras page is open");
+        if (g_othersHidden.load()) return refuse("another mod's menu or window is open");
         if (const char* why = EngineBlocksOpen()) return refuse(why);
         if (host->OtherUIActive()) return refuse("another page has input (SN chat, a dashboard, another mod)");
 
@@ -217,6 +220,14 @@ namespace UIState
         if (g_snsextrasHidden.exchange(hidden) == hidden) return;
         logger::info("SNSextras page {}; box {}", hidden ? "open" : "closed", hidden ? "hidden" : "shown");
         if (hidden) Close();
+        ApplyVisibility();
+    }
+
+    void SetOthersHidden(const std::string& why)
+    {
+        const bool hidden = !why.empty();
+        if (g_othersHidden.exchange(hidden) == hidden) return;
+        logger::debug("Box {} ({})", hidden ? "steps aside" : "back", hidden ? why : "nothing else is up");
         ApplyVisibility();
     }
 

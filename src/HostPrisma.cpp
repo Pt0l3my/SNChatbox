@@ -38,6 +38,7 @@ namespace
 
         void Focus(bool pauseGame) override
         {
+            ApplyOrder(true);
             if (_api->Focus(_view, pauseGame, false)) {
                 UIState::OnFocused();
             } else {
@@ -50,6 +51,17 @@ namespace
         {
             if (_api->HasFocus(_view)) _api->Unfocus(_view);
             UIState::OnUnfocused();
+            ApplyOrder(false);
+        }
+
+        // PrismaUI draws higher orders over lower ones: below others, the box takes an order under theirs, and its own
+        // again while it is typed into.
+        void SetBelowOthers(bool below) override
+        {
+            if (!_view || below == _below) return;
+            _below = below;
+            ApplyOrder(_api->HasFocus(_view));
+            logger::info("PrismaUI: box {}", below ? "under other mods' views" : "at its own place");
         }
 
         void SetVisible(bool visible) override
@@ -93,6 +105,15 @@ namespace
 
         PRISMA_UI_API::IVPrismaUI1* _api;
         PrismaView _view = 0;
+        bool _below = false;
+        std::optional<int> _ownOrder;
+
+        void ApplyOrder(bool typing)
+        {
+            if (!_view) return;
+            if (!_ownOrder) _ownOrder = _api->GetOrder(_view);
+            _api->SetOrder(_view, _below && !typing ? *_ownOrder - 1000 : *_ownOrder);
+        }
     };
 }
 

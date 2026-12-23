@@ -31,6 +31,7 @@ namespace Config
     void SavePage(const json& page);   // merges the page's own section (layout, tabs, styles, filters, fmr) and writes the file
     json PageSettings();               // what the page gets at init
     json Values();                     // every setting but the page's own section (for the in-game menu)
+    bool OthersOnTop();                // other mods' UI draws over the box, and it steps aside for their menus
     void Set(const std::string& key, const json& value);   // one of those, saved at once; any thread
 
     int   OpenKey();
@@ -53,6 +54,7 @@ namespace Config
 namespace Menu
 {
     void Register();
+    bool WindowOpen();   // a SKSE Menu Framework window that blocks input is open (false without that mod)
 }
 
 namespace Chat
@@ -89,6 +91,8 @@ public:
     virtual void Unfocus() = 0;                                       // game thread
     virtual void SetVisible(bool visible) = 0;                        // game thread
     virtual bool OtherUIActive() = 0;                                 // another page holds input
+    // Below other mods' pages (true) or at the host's own place (false). The box being typed into stays on top. Game thread.
+    virtual void SetBelowOthers(bool below) = 0;
 };
 
 namespace Hosts
@@ -113,6 +117,7 @@ namespace UIState
     void SetMenuHidden(bool hidden);                 // game thread
     void SetImmersionHidden(bool hidden);            // game thread: Ultimate Immersion Toggle has the UI hidden
     void SetSNSextrasHidden(bool hidden);            // game thread: the SNSextras page is open
+    void SetOthersHidden(const std::string& why);    // game thread: another mod's menu or window is up ("" = none)
     void OnPreLoad();
     // The page's one listener channel. Both hosts install window.sncb for it; the page calls
     // window.sncb("<command>\x1f<payload>") with command = ready | send | close | settings | clear.

@@ -63,6 +63,7 @@ the settings are edited in the file:
 | `targetMaxDistance` | 2000 | How close the crosshair target, the last speaker or an `@Name` must be |
 | `floatingMaxDistance` | 2500 | Ambient subtitles from farther away are not logged |
 | `hideInMenus` | true | Hide the box in inventory, map, console and similar menus |
+| `othersOnTop` | true | Let other UI draw over the box (see below) |
 | `prefillHistory` | true | After loading a save, show SkyrimNet's last `prefillCount` lines |
 | `maxMessages` | 300 | Lines kept in the log |
 | `captureGameSubtitles` | true | Log vanilla subtitles (read from the game's subtitle list, not the HUD) |
@@ -112,6 +113,20 @@ With [Ultimate Immersion Toggle](https://www.nexusmods.com/skyrimspecialedition/
 While the SNSextras page is open (its settings, or adjusting an NPC's hair), the
 box is hidden, and it comes back when the page closes. SNSextras (1.5.4 or later) announces its page with an SKSE message
 (sender `SNSextras`, type `'SXPG'`, one bool); without it nothing changes.
+
+## Other UI over the box (`othersOnTop`, on by default)
+
+Magelight UI and PrismaUI draw their pages over the finished game frame, so the game's own menus and ImGui windows
+cannot be drawn over the box. With this on:
+
+- Other mods' Magelight and PrismaUI pages are drawn over the box (on Magelight its feed goes under other mods' HUD
+  views too; their panels and popups are above it anyway). The box you are typing into stays on top.
+- The box steps aside while another mod's menu is open (one that pauses the game, shows the cursor, is modal or takes
+  menu controls: a SkyUI or UIExtensions menu, a mod's own menu, a message box), while a SKSE Menu Framework window is
+  open, and while another mod's page has input. It comes back when they close. The vanilla full-screen menus follow
+  `hideInMenus`; the dialogue menu and HUD menus (QuickLoot, TrueHUD) never move it. Enter does not open it then.
+
+Off, the box stays where it is over everything, as before 1.2.5.
 
 ## The game's idle camera while typing
 

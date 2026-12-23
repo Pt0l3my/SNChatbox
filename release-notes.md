@@ -21,6 +21,10 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 
+### New in 1.2.5: other UI over the box
+
+- **New setting "Let other UI draw over the box"** (`othersOnTop`, on by default, in SKSE Menu Framework's menu). Other mods' Magelight and PrismaUI pages are drawn over the box, and the box steps aside while another mod's menu (a SkyUI or UIExtensions menu, a mod's own menu, a message box), a SKSE Menu Framework window or another mod's page that takes input is open. Game menus and ImGui windows are drawn before Magelight's and PrismaUI's pages, so stepping aside is the only way they can be seen. The dialogue menu and HUD menus such as QuickLoot and TrueHUD never move it; the vanilla full-screen menus still follow "Hide in menus"
+
 ### New in 1.2.4: in-game settings menu, steady camera while typing
 
 - **Settings in SKSE Menu Framework's menu** (when that mod, Nexus 120352, is installed): open its menu and pick SNChatbox > Settings. Every setting that was only in the file is there: the open key (press the new key), pausing, closing after sending, your voice, ranges, what the box captures, history, the UI host and the log level. Each change is saved at once and works at once (the UI host after a restart). Without SKSE Menu Framework nothing changes

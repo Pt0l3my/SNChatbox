@@ -61,6 +61,7 @@ namespace
                 _api->SetViewPrepaint(_input, true);
             }
             if (!Listen(_feed, &_feedCtx) || !Listen(_input, &_inputCtx)) return false;
+            _canOrder = _api->QueryCapability("viewOrder") == 1 && _api->GetViewOrder(_feed, &_feedOrder) == Result::Ok;
 
             logger::info("Magelight {}: feed view {} (HUD, click-through), input view {} (panel, shown while typing) on {}",
                 _api->hostVersion ? _api->hostVersion : "?", _feed, _input, page);
@@ -123,7 +124,21 @@ namespace
             return _api->IsUIModeActive() && _api->GetUIModeOwner() != _mod;
         }
 
+        // SNC:MAGELIGHT-API: the feed is already on the lowest tier (Hud); order 0 puts it under other mods' Hud views
+        // too, and their panels and popups are on higher tiers. The input view (Panel) keeps its place.
+        void SetBelowOthers(bool below) override
+        {
+            if (!_canOrder || below == _below) return;
+            _below = below;
+            const auto r = _api->SetViewOrder(_feed, below ? 0 : _feedOrder);
+            logger::info("Magelight: feed {} ({})", below ? "under other mods' views" : "at its own place", static_cast<int>(r));
+        }
+
     private:
+        bool _canOrder = false;
+        bool _below = false;
+        std::uint64_t _feedOrder = 0;
+
         ViewId MakeView(const std::string& page, const char* name, Layer layer, bool clickThrough, bool visible)
         {
             ViewDesc vd{};

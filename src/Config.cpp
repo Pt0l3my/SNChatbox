@@ -25,6 +25,7 @@ namespace
             { "targetMaxDistance", 2000.0 }, // crosshair / last speaker / @name must be this close
             { "floatingMaxDistance", 2500.0 },
             { "hideInMenus", true },
+            { "othersOnTop", true },
             { "prefillHistory", true },
             { "prefillCount", 30 },
             { "maxMessages", 300 },
@@ -193,6 +194,7 @@ namespace Config
     float TargetMaxDistance() { return Value<float>("targetMaxDistance"); }
     float FloatingMaxDistance() { return Value<float>("floatingMaxDistance"); }
     bool  HideInMenus() { return Value<bool>("hideInMenus"); }
+    bool  OthersOnTop() { return Value<bool>("othersOnTop"); }
     bool  PrefillHistory() { return Value<bool>("prefillHistory"); }
     int   PrefillCount() { return Value<int>("prefillCount"); }
     int   MaxMessages() { return std::clamp(Value<int>("maxMessages"), 20, 2000); }

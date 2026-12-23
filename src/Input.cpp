@@ -29,6 +29,62 @@ namespace
         }
     };
 
+    // The vanilla full-screen menus: hideInMenus decides about these.
+    constexpr std::string_view kFullScreenMenus[] = {
+        RE::InventoryMenu::MENU_NAME, RE::MagicMenu::MENU_NAME, RE::MapMenu::MENU_NAME,
+        RE::StatsMenu::MENU_NAME, RE::JournalMenu::MENU_NAME, RE::ContainerMenu::MENU_NAME,
+        RE::BarterMenu::MENU_NAME, RE::GiftMenu::MENU_NAME, RE::CraftingMenu::MENU_NAME,
+        RE::LockpickingMenu::MENU_NAME, RE::BookMenu::MENU_NAME, RE::TweenMenu::MENU_NAME,
+        RE::SleepWaitMenu::MENU_NAME, RE::TrainingMenu::MENU_NAME, RE::LoadingMenu::MENU_NAME,
+        RE::MainMenu::MENU_NAME, RE::RaceSexMenu::MENU_NAME, RE::FavoritesMenu::MENU_NAME,
+        RE::LevelUpMenu::MENU_NAME, RE::Console::MENU_NAME, RE::TutorialMenu::MENU_NAME,
+        RE::CreditsMenu::MENU_NAME,
+    };
+
+    // othersOnTop. Game thread. What the box steps aside for, or "": another mod's menu (one that pauses the game,
+    // shows the cursor, is modal or takes menu controls, such as a SkyUI or UIExtensions menu, a mod's own menu or a
+    // message box), a SKSE Menu Framework window, or another mod's page that has input. Not the vanilla full-screen
+    // menus (hideInMenus), the dialogue menu (the box stays up for it), HUD menus (QuickLoot, TrueHUD) or Magelight's
+    // own carrier menus. Magelight and PrismaUI pages of other mods are drawn over the box instead (SetBelowOthers);
+    // anything else (Scaleform menus, ImGui windows) is drawn before Magelight's and PrismaUI's overlays, so the box
+    // can only get out of its way.
+    std::string OthersUp()
+    {
+        if (!Config::OthersOnTop()) return {};
+        if (auto* ui = RE::UI::GetSingleton()) {
+            static const std::unordered_set<std::string_view> kSkip = [] {
+                std::unordered_set<std::string_view> s(std::begin(kFullScreenMenus), std::end(kFullScreenMenus));
+                s.insert({ RE::DialogueMenu::MENU_NAME, "HUD Menu", "Fader Menu", "Cursor Menu", "Kinect Menu",
+                    "LoadWaitSpinner", "Mist Menu", "MagelightFocus", "MagelightOverlay" });
+                return s;
+            }();
+            for (const auto& menu : ui->menuStack) {
+                if (!menu || menu->AlwaysOpen() ||
+                    !(menu->PausesGame() || menu->UsesCursor() || menu->Modal() || menu->UsesMenuContext())) {
+                    continue;
+                }
+                std::string name;
+                for (const auto& [menuName, entry] : ui->menuMap) {
+                    if (entry.menu.get() == menu.get()) {
+                        name = menuName.c_str();
+                        break;
+                    }
+                }
+                if (!name.empty() && !kSkip.contains(name)) return "menu '" + name + "'";
+            }
+        }
+        if (Menu::WindowOpen()) return "a SKSE Menu Framework window";
+        if (auto* host = Hosts::Get(); host && host->OtherUIActive()) return "another mod's page";
+        return {};
+    }
+
+    // Game thread: both halves of othersOnTop, from the setting as it is now.
+    void UpdateOthers()
+    {
+        if (auto* host = Hosts::Get()) host->SetBelowOthers(Config::OthersOnTop());
+        UIState::SetOthersHidden(OthersUp());
+    }
+
     // Full-screen menus hide the box (like SN's own subtitles); the dialogue menu does not.
     class MenuSink final : public RE::BSTEventSink<RE::MenuOpenCloseEvent>
     {
@@ -42,6 +98,7 @@ namespace
         RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent*, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
         {
             UIState::SetMenuHidden(Config::HideInMenus() && AnyHidingMenuOpen());
+            UpdateOthers();
             return RE::BSEventNotifyControl::kContinue;
         }
 
@@ -50,17 +107,7 @@ namespace
         {
             auto* ui = RE::UI::GetSingleton();
             if (!ui) return false;
-            static constexpr std::string_view kMenus[] = {
-                RE::InventoryMenu::MENU_NAME, RE::MagicMenu::MENU_NAME, RE::MapMenu::MENU_NAME,
-                RE::StatsMenu::MENU_NAME, RE::JournalMenu::MENU_NAME, RE::ContainerMenu::MENU_NAME,
-                RE::BarterMenu::MENU_NAME, RE::GiftMenu::MENU_NAME, RE::CraftingMenu::MENU_NAME,
-                RE::LockpickingMenu::MENU_NAME, RE::BookMenu::MENU_NAME, RE::TweenMenu::MENU_NAME,
-                RE::SleepWaitMenu::MENU_NAME, RE::TrainingMenu::MENU_NAME, RE::LoadingMenu::MENU_NAME,
-                RE::MainMenu::MENU_NAME, RE::RaceSexMenu::MENU_NAME, RE::FavoritesMenu::MENU_NAME,
-                RE::LevelUpMenu::MENU_NAME, RE::Console::MENU_NAME, RE::TutorialMenu::MENU_NAME,
-                RE::CreditsMenu::MENU_NAME,
-            };
-            for (const auto& name : kMenus) {
+            for (const auto& name : kFullScreenMenus) {
                 if (ui->IsMenuOpen(name)) return true;
             }
             return false;
@@ -85,6 +132,14 @@ namespace Input
             if (auto* ui = RE::UI::GetSingleton()) {
                 ui->AddEventSink<RE::MenuOpenCloseEvent>(MenuSink::Get());
                 menus = true;
+                // SKSE Menu Framework windows and other mods' pages open without a menu event: looked at 5 times a
+                // second too.
+                std::thread([]() {
+                    while (true) {
+                        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                        if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(UpdateOthers);
+                    }
+                }).detach();
             }
         }
     }

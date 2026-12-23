@@ -127,6 +127,10 @@ namespace
             "Lines NPCs say to each other (floating subtitles) are shown from this close.");
         Toggle(v, "captureNotifications", "The game's notifications", "The messages at the top left of the screen.");
         Toggle(v, "hideInMenus", "Hide in menus", "Inventory, map, journal and other full-screen menus hide the box.");
+        Toggle(v, "othersOnTop", "Let other UI draw over the box",
+            "Other mods' Magelight and PrismaUI pages are drawn over the box, and it steps aside while another mod's menu "
+            "(a SkyUI or UIExtensions menu, a mod's own menu, a message box), a SKSE Menu Framework window or another "
+            "page that takes input is open. Takes effect at once.");
         Toggle(v, "prefillHistory", "Fill it with recent history after a load",
             "SkyrimNet's recent events, so the box is not empty when a save loads.");
         BeginDisabled(!v.value("prefillHistory", true));
@@ -166,12 +170,20 @@ namespace
 
 namespace Menu
 {
+    namespace
+    {
+        std::atomic_bool g_installed{ false };
+    }
+
+    bool WindowOpen() { return g_installed.load() && SKSEMenuFramework::IsAnyBlockingWindowOpened(); }
+
     void Register()
     {
         if (!SKSEMenuFramework::IsInstalled()) {
             logger::info("SKSE Menu Framework is not installed: no in-game settings menu (settings stay in SNChatbox_Settings.json)");
             return;
         }
+        g_installed = true;
         SKSEMenuFramework::SetSection("SNChatbox");
         SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
         SKSEMenuFramework::AddInputEvent(OnInput);
