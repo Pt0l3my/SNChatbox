@@ -196,13 +196,23 @@ namespace
             "The chance that, after a few messages, someone answers or chimes in again (lower each time).");
         Slider(v, "wcMaxLines", "Messages at a time, at most", 1.0f, 6.0f, "%.0f", true,
             "One LLM call writes this many messages at most, posted a few seconds apart.");
-        Toggle(v, "wcAds", "Merchants and trainers advertise",
-            "Skyrim's merchants post WTS ads for an item from their actual stock at its value, and trainers offer their "
-            "skill and level (Faendal: Adept level Archery in Riverwood). Anyone ignored or dead is left out; whisper "
-            "a trader to talk to them.");
+        Toggle(v, "wcAds", "Ads and requests",
+            "Skyrim's merchants, trainers, services and quest givers post in World. Anyone ignored or dead is left out; "
+            "whisper one of them to talk to them.");
         BeginDisabled(!v.value("wcAds", true));
-        Slider(v, "wcAdMinutes", "An ad about every", 0.0f, 30.0f, "%.1f min", false,
-            "About this often a merchant or trainer advertises (0 = never). Waits while the game is paused.", true);
+        Slider(v, "wcAdMinutes", "One about every", 0.0f, 30.0f, "%.1f min", false,
+            "About this often someone advertises or asks for help (0 = never). Waits while the game is paused.", true);
+        Toggle(v, "wcAdsTrade", "Merchants and trainers",
+            "WTS ads for an item from a merchant's actual stock at its value; trainers offer their skill and level "
+            "(Faendal: Adept level Archery in Riverwood).");
+        Toggle(v, "wcAdsServices", "Services",
+            "Bards, innkeepers (rooms 10 gold), carriage drivers, horses (1000 gold), the boat to Solstheim, swords for "
+            "hire (500 gold), stewards' houses until you own them, weddings at the Temple of Mara, fences and mills "
+            "buying firewood.");
+        Toggle(v, "wcAdsQuests", "Quest givers",
+            "People of the hold you are in who have a quest you have not begun ask for help, from SkyrimNet's quest "
+            "leads (their dialogue as the game offers it now; main quests left out). Each quest at most twice a save. "
+            "Needs SkyrimNet's Dialogue Actions on.");
         EndDisabled();
 
         SeparatorText("How they write");

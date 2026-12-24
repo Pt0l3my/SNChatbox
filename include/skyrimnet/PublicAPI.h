@@ -59,7 +59,7 @@ extern "C" {
 // =============================================================================
 
 /**
- * Returns the runtime API version (currently 19).
+ * Returns the runtime API version (currently 22).
  * Version history: 2 = action registration, 3 = data queries + UUID + config,
  *                  4 = diary queries,
  *                  5 = decorator registration + event callbacks + memory creation,
@@ -81,6 +81,13 @@ extern "C" {
  *                 18 = event schemas registered with behaviour flags (audience-strict, ephemeral, short-lived,
  *                      NPC reactions), decorators with several arguments.
  *                 19 = quest leads: the NPCs of a place who would start a quest the player has not begun.
+ *                 20 = directed event types: the schema flag `directed` ("speak" or "think",
+ *                      PublicRegisterEventSchema) makes an event's originator speak or think at once.
+ *                 21 = turn owners: a plugin decides each of a speaker's turns (speak, silent, pass) and hears
+ *                      whether it was heard, claims the player's unnamed lines for it, and may close SkyrimNet's own
+ *                      picks of it; the player's input state; the schema flag `staleOnPlayerSpeech`.
+ *                 22 = native action handlers: bind C++ eligibility and execution callbacks to `nativeHandler:` in
+ *                      Actions v2.0 YAML files (with automatic rebind regardless of plugin load order).
  */
 inline int (*PublicGetVersion)() = nullptr;
 
@@ -103,7 +110,20 @@ inline int (*PublicGetVersion)() = nullptr;
  *                              is a reasonable default.
  * @param parameterSchemaJSON   JSON Schema describing parameters your action
  *                              accepts. The LLM uses this to generate params.
- *                              Pass "{}" if no parameters.
+ *                              Pass "{}" if no parameters. Two shorter forms
+ *                              are read too: {"name": "type or text"} and
+ *                              {"name": {"type": "...", "description": "..."}}.
+ *                              A parameter is required only if the schema's
+ *                              "required" list names it, or its object in the
+ *                              last form has "required": true or
+ *                              "optional": false. Any other may be left
+ *                              empty, and its key is then missing from the
+ *                              params string: read each with a default. A
+ *                              bool nobody mentioned is missing or false. An
+ *                              actor arrives as its UUID (a number, see
+ *                              PublicUUIDToFormID), an int or integer as an
+ *                              integer, a float or number as a number, and
+ *                              anything else as text, even "5".
  * @param customCategory        For "CPP_NESTED_ACTION": the category it belongs to (the
  *                              customCategory a PublicRegisterCPPSubCategory call used).
  *                              Empty for a top-level action.
@@ -847,8 +867,12 @@ inline std::string (*PublicSearchActors)(const char* nameContains, int maxCount)
  *     virtual NPCs, and not the player unless listed. A `direct_narration` originator still speaks; its
  *     spoken reply is ordinary dialogue that bystanders hear. To name virtual NPCs, use
  *     PublicRegisterEventByUUID (v17).
+ *   - Telepathy (`dialogue_player_telepathy`, `dialogue_npc_telepathy`) is one-to-one whatever is passed: the
+ *     originator, the target and the player perceive it, and the list is not used.
  *   Only each character's own history, memories and dialogue context are limited to the audience. The
  *   GameMaster agent, speaker/target selection and combined history views still see the event.
+ * An event of a type registered with the `directed` flag (v20, PublicRegisterEventSchema) makes its originator speak
+ * or think at once; an audience of just the originator is fine.
  *
  * @param eventType        A registered event type (`direct_narration`, `persistent_generic`, `custom`, ...).
  * @param content          The type's JSON payload. Plain text is wrapped: `{"narration": ...}` for
@@ -1192,6 +1216,7 @@ inline bool (*PublicSetDecoratorVolatile)(const char* name) = nullptr;
  * entities keep their UUIDs across loads); one that resolves to no one is ignored (logged). The audience rules
  * are v11's: audienceCount 0 is everyone near the originator plus the player; otherwise exactly the listed
  * entities plus originator and target, never widened, and an audience that resolves to nobody registers nothing.
+ * Telepathy is one-to-one whatever is passed, as there.
  * A `direct_narration` whose originator is a virtual NPC that may be addressed (speech mode free or addressed)
  * makes it speak, on its private channel when its conversation mode is private.
  *
@@ -1199,9 +1224,9 @@ inline bool (*PublicSetDecoratorVolatile)(const char* name) = nullptr;
  *
  * @code
  *   // The virtual teacher asks the player, and only the class hears it.
- *   uint64_t teacher = PublicGetVirtualNPCUUID("Ling");
+ *   uint64_t teacher = PublicGetVirtualNPCUUID("Mirri");
  *   uint64_t audience[] = {lydiaUuid, PublicFormIDToUUID(0x14)};
- *   PublicRegisterEventByUUID("direct_narration", "Ling asks the player for the word for 'fire'.",
+ *   PublicRegisterEventByUUID("direct_narration", "Mirri asks the player for the word for 'fire'.",
  *                             teacher, PublicFormIDToUUID(0x14), audience, 2);
  * @endcode
  */
@@ -1237,7 +1262,7 @@ inline uint64_t (*PublicGetVirtualNPCUUID)(const char* registrationName) = nullp
 
 /**
  * The registered virtual NPCs (system entities excluded), as Papyrus GetVirtualNPCList plus the speech mode:
- *   [{"name": "Ling", "displayName": "Ling the Scholar", "uuid": 1234..., "voiceId": "femaleeventoned",
+ *   [{"name": "Mirri", "displayName": "Mirri the Scholar", "uuid": 1234..., "voiceId": "femaleeventoned",
  *     "conversationMode": "public", "speech": 1}, ...]
  * `uuid` is a number here (Papyrus gives hex text); `speech` is PublicGetVirtualNPCSpeech's value.
  */
@@ -1294,11 +1319,50 @@ inline bool (*PublicSetSubtitleReading)(uint64_t entityUuid, const char* subtitl
  *                       "shortLived": true       false = no short-lived scene-context entry for an ephemeral event
  *                       "interrupt": false       true = an event of the type may interrupt speech
  *                       "allowReaction": false   true = NPCs may react to it on their own
+ *                       "directed": (none)       v20; "speak" or "think" (any letter case). Check PublicGetVersion() >= 20
+ *                                                first: an older SkyrimNet ignores the key and treats the type as
+ *                                                an ordinary one. What an event of the type makes its originator do
+ *                                                at once, whatever the reaction rules say:
+ *                                                  "speak": the originating NPC (or virtual NPC) says a line, to the
+ *                                                  event's target (the player or an NPC), else to everyone, as a
+ *                                                  direct_narration that names its speaker does. No reaction cooldown
+ *                                                  holds it or starts for it, no speaker is selected, and having spoken
+ *                                                  last does not stop it. It waits behind speech already playing or
+ *                                                  queued, at direct narration's priority, and interrupts nothing
+ *                                                  unless "interrupt" says so. A speaker who is gone, dead,
+ *                                                  unconscious, excluded by the actor filter, muted or out of the
+ *                                                  player's hearing says nothing (logged).
+ *                                                  "think": the originator has a thought: an NPC as GenerateNPCThought
+ *                                                  does, the player as TriggerPlayerThought does. Not held by the NPC
+ *                                                  thought cooldown or the player's reaction settings and cooldowns,
+ *                                                  and starts none. Refused (logged) when the AI is off, NPC or
+ *                                                  player thoughts are turned off, an NPC is dead, unconscious or
+ *                                                  asleep, or the player is recording or typing an input. Nothing is spoken
+ *                                                  and nobody reacts; the thought is voiced, shown and stored as any
+ *                                                  thought is. Each event is its own thought (one LLM call), never
+ *                                                  merged or paced: send one when you want a thought.
+ *                                                Either way the turn's or thought's prompt has the event as
+ *                                                `triggeringEvent` (dialogue_response and npc_thoughts /
+ *                                                player_thoughts, and their user_final_instructions submodules), for
+ *                                                your prompt fragment to print. Use it with "ephemeral": true and
+ *                                                "shortLived": false for a private instruction: the event is then
+ *                                                never stored and in no other prompt, whatever an Events.yaml row
+ *                                                says. An event with no originator its kind can use ("speak" needs an
+ *                                                NPC, "think" an NPC or the player) is an ordinary event of its type
+ *                                                (logged). The type's Events.yaml `enabled: false` still turns it off.
+ *                       "staleOnPlayerSpeech": false  v21; true on a "directed": "speak" type: a line of the type not
+ *                                                yet heard when the player speaks is dropped, never put back (without
+ *                                                it, the line waits again and plays after the player's turn). Check
+ *                                                PublicGetVersion() >= 21 first: an older SkyrimNet ignores the key.
+ *                                                On any other type it is ignored (logged), and the type registers.
  *                     Other keys are ignored. nullptr or "" = all defaults. Once a row for the type is saved in
  *                     Events.yaml (the player's Events settings), that row wins for ephemeral, shortLived,
- *                     interrupt and allowReaction; audienceStrict has no row.
+ *                     interrupt and allowReaction, except that a directed type registered "ephemeral": true is
+ *                     never stored, and one registered "shortLived": false never makes a scene-context entry;
+ *                     audienceStrict, directed and staleOnPlayerSpeech have no row.
  * @return true if registered; false (logged) for an empty or SkyrimNet type, JSON that does not parse, flags that
- *         are not an object, a flag of the wrong type, or audienceStrict with ephemeral.
+ *         are not an object, a flag of the wrong type, a `directed` other than "speak" or "think", or audienceStrict
+ *         with ephemeral.
  *
  * @code
  *   // A stored type that stays with its audience and draws no reactions.
@@ -1306,6 +1370,18 @@ inline bool (*PublicSetSubtitleReading)(uint64_t entityUuid, const char* subtitl
  *       R"json([{"name":"data","type":0,"required":true,"description":"What the listener heard"}])json",
  *       R"json({"recent_events":"{{data}} ({{time_desc}})","raw":"{{data}}","compact":"{{data}}","verbose":"{{data}}"})json",
  *       R"json({"audienceStrict":true})json");
+ *
+ *   // v20: a scene partner says something now; the cue reaches that one prompt only.
+ *   if (PublicGetVersion() >= 20) {
+ *       PublicRegisterEventSchema("mymod_cue", "My Mod Cue", "A private cue for one character",
+ *           R"json([{"name":"data","type":0,"required":true,"description":"The cue"}])json",
+ *           R"json({"recent_events":"{{data}}","raw":"{{data}}","compact":"{{data}}","verbose":"{{data}}"})json",
+ *           R"json({"ephemeral":true,"shortLived":false,"directed":"speak"})json");
+ *       uint32_t audience[] = {partnerFormId};
+ *       PublicRegisterEvent("mymod_cue", "Say a few words to the player now.", partnerFormId, 0x14, audience, 1);
+ *   }
+ *   //   in your user_final_instructions fragment:
+ *   //   {% if triggeringEvent and triggeringEvent.type == "mymod_cue" %}{{ format_event(triggeringEvent, "verbose") }}{% endif %}
  * @endcode
  */
 inline bool (*PublicRegisterEventSchema)(const char* eventType, const char* displayName, const char* description,
@@ -1398,6 +1474,167 @@ inline std::string (*PublicGetQuestLeads)(uint32_t locationFormId, int maxCount)
  * @return true when a scan is queued or already running; false when leads are unavailable or there is no such place.
  */
 inline bool (*PublicRefreshQuestLeads)(uint32_t locationFormId) = nullptr;
+
+// =============================================================================
+// Turn owners (v21+)
+// =============================================================================
+//
+// A plugin can own a speaker's turns: a real NPC or a virtual one. Every turn of that speaker then waits, after
+// SkyrimNet chose the speaker and before the prompt is built, for the owner's verdict, and the owner hears how the
+// turn's line went. You may also claim the player's unnamed lines for the speaker, and keep SkyrimNet from picking it
+// on its own. A speaker nobody owns is untouched. Owners, claims and reactions last for the process (set them once,
+// not per save); a load ends the turns held at the time.
+
+/** The owner's answer to a held turn (PublicResolveTurn). */
+enum PublicTurnVerdict : int {
+    kTurnSpeak = 0,    // the turn goes on: the prompt is built and the line said
+    kTurnSilent = 1,   // the turn ends now, without a line
+    kTurnPass = 2,     // someone else: SkyrimNet asks again without the speaker. Honoured for a player line not named
+                       // to the speaker, and for a turn of cause "other" whose speaker SkyrimNet chose; any other pass
+                       // is kTurnSilent
+};
+
+/** A held turn's progress (onTurnProgress): kTurnStarted when its audio starts, then exactly one of the others. */
+enum PublicTurnProgress : int {
+    kTurnStarted = 0,   // its line started playing (at most once, always before its end)
+    kTurnPlayed = 1,    // its line played to its end
+    kTurnCut = 2,       // its line started, and was cut (a purge, a takeover, a load) before its end
+    kTurnUnheard = 3,   // nothing of it was heard: silenced, cancelled before its audio, or failed
+    kTurnPassed = 4,    // you passed it (an honoured kTurnPass)
+};
+
+/**
+ * Own `speakerUUID`'s turns, from the next one SkyrimNet selects (a turn already past its selection is not held).
+ * Another owner's speaker is refused; the same owner may call again to change the hold time or the callbacks.
+ * Callable from any thread.
+ *
+ * @param speakerUUID     The speaker: an NPC's or a virtual NPC's UUID.
+ * @param owner           Your plugin's name; it must match in the calls below.
+ * @param holdMs          How long a turn waits for your verdict, 100-3000 ms (clamped). With no verdict in time
+ *                        the turn speaks (logged).
+ * @param onTurn          Required. A turn of the speaker waits for your verdict, as JSON:
+ *   {"turnId": 42, "speakerUUID": 123,
+ *    "cause": "player_line" | "directed" | "other",   // the player's own line, your directed event, anything else
+ *    "fixedSpeaker": false,                            // true: the line named its speaker, or came with it
+ *    "routedBy": "named" | "claimed" | "selection" | "none",  // named by the line, claimed by you, chosen by
+ *                                                      // SkyrimNet, or came with it
+ *    "event": {"type", "data", "originatingActorUUID", "targetActorUUID", "id", "originatingActorFormId",
+ *              "targetActorFormId",                    // as the event callbacks (PublicRegisterEventCallback) pass it
+ *              "input": {...}},                        // a player line (or one heard unseen): the player's own words (v17)
+ *    "deadlineMs": 1500}                               // the hold time it was given
+ *                        For a player's line, "event" already names who answers it ("targetActorUUID", and
+ *                        "listener" in "data"). For any turn, SkyrimNet writes its choice down only once the hold
+ *                        ends: the stored player line's target and listener, and the exchange it remembers as the
+ *                        last (who spoke, to whom: its own later picks, such as the GameMaster's, read it). Nothing
+ *                        while the turn is held, and nothing at all when it is passed (an honoured kTurnPass) or
+ *                        cancelled.
+ *                        Called on a SkyrimNet worker, one callback at a time: return at once and answer with
+ *                        PublicResolveTurn from your own thread.
+ * @param onTurnProgress  Optional. (turnId, PublicTurnProgress) for each turn onTurn was given.
+ * @param claimLine       Optional. The player typed or spoke a line naming no one (never a narration), and the
+ *                        speaker may answer it: return true to give the line to the speaker ("routedBy": "claimed").
+ *                        Called with the player's own words (input.raw), on the selection's worker, before SkyrimNet
+ *                        picks who answers: decide from exact code, at once (over 5 ms is logged); a throw is a no. Of
+ *                        two claims, the speaker heard last wins. No claim: SkyrimNet picks as for anyone. Never
+ *                        called for a line with none of the player's words (a generated line, a whisper).
+ * @return true when the speaker is yours.
+ */
+inline bool (*PublicSetTurnOwner)(uint64_t speakerUUID, const char* owner, int holdMs,
+                                  std::function<void(const std::string& turnJson)> onTurn,
+                                  std::function<void(uint64_t turnId, int progress)> onTurnProgress,
+                                  std::function<bool(const std::string& rawLine)> claimLine) = nullptr;
+
+/**
+ * Give the speaker up. Its turns held now speak. False when it is not `owner`'s. Callbacks owed before this call (an
+ * onTurn already queued, the progress of turns onTurn was given) may still arrive after it returns, on a SkyrimNet
+ * worker: keep what your callbacks capture alive for the process.
+ */
+inline bool (*PublicClearTurnOwner)(uint64_t speakerUUID, const char* owner) = nullptr;
+
+/**
+ * Answer a held turn with a PublicTurnVerdict. False, nothing changed, for a turn not held now (unknown, already
+ * answered, its hold ran out, cancelled) or a number that is no verdict. Callable from any thread.
+ */
+inline bool (*PublicResolveTurn)(uint64_t turnId, int verdict) = nullptr;
+
+/**
+ * Open (the default) or close SkyrimNet's own picks of the speaker: closed, it is left out of event reactions, the
+ * scene's continuation (Continue Narration), the GameMaster's roster and cues, and the thoughts SkyrimNet starts on its
+ * own. The player's lines, your directed events and explicit thought requests still reach it. False when it is not
+ * `owner`'s.
+ */
+inline bool (*PublicSetOwnerReactions)(uint64_t speakerUUID, const char* owner, bool open) = nullptr;
+
+/** The player's input state (PublicGetPlayerInputState), as bits. Open mic alone sets none. */
+enum PublicPlayerInputBits : int {
+    kPlayerInputChatOpen = 1,          // the chat overlay is open
+    kPlayerInputVoiceInProgress = 2,   // voice input in progress: push-to-talk held, or a recording without open mic
+    kPlayerInputPushToTalk = 4,        // push-to-talk held
+};
+
+/**
+ * The player's input now: PublicPlayerInputBits or'd together. Callable from any thread.
+ */
+inline int (*PublicGetPlayerInputState)() = nullptr;
+
+// =============================================================================
+// Native action handlers (v22+)
+// =============================================================================
+
+/**
+ * Register a C++ handler addressable by `nativeHandler: <handlerId>` in Actions v2.0 YAML files
+ * (`plugins/<author>/<slug>/actions/*.yaml`). This keeps all LLM-facing metadata (label, summary, category,
+ * parameter slots, `choicesFrom`, `eligibilityRules`, `eventString`, confirmation prompt) in YAML
+ * while executing directly in your SKSE plugin without a Papyrus quest/script hop.
+ *
+ * Safe to call at any point during plugin startup (`kPostLoad`, `kDataLoaded`, or later):
+ * - If registered before SkyrimNet loads YAML actions, the handler is bound automatically when actions load.
+ * - If registered after SkyrimNet has already loaded YAML actions, any active cached YAML actions referencing
+ *   @p handlerId (ASCII case-insensitive) are rebound immediately — no manual reload is needed.
+ * - Registering the same @p handlerId again replaces your previous callbacks and rebinds matching actions.
+ * - Built-in SkyrimNet handlers (such as `BardSinging.*`) cannot be overwritten.
+ * - Suppressed (user-disabled) actions stay disabled until re-enabled.
+ *
+ * @param handlerId        Non-empty identifier with no whitespace or control characters (e.g. "MyMod.CastRitual"),
+ *                         matched ASCII case-insensitively against `nativeHandler:` in YAML.
+ * @param eligibleCallback Optional extra eligibility predicate receiving the acting entity's UUID (works for
+ *                         physical actors and Virtual NPCs when `availableForVirtualNpc: true`). Pass nullptr / `{}`
+ *                         to rely solely on YAML `eligibilityRules`. Runs on worker threads: must be thread-safe
+ *                         and avoid mutating `RE::` state. Evaluated before YAML `eligibilityRules`; both must pass.
+ * @param executeCallback  Required execution callback receiving the acting entity's UUID and a JSON object of
+ *                         resolved parameters (dynamic slots, static values, speaker UUID, optional defaults; note
+ *                         `kind: actor` slots bound via `get_nearby_actor_choices` carry JSON `uint64_t` UUIDs while
+ *                         `type: speaker` carries an uppercase hex UUID string). The
+ *                         `paramsJson` pointer is valid for the duration of the call only; copy if needed. Runs on
+ *                         the main game thread (dispatched by ActionQueue); resolve a physical `RE::Actor*` via
+ *                         `PublicUUIDToFormID(entityUuid)` + `RE::TESForm::LookupByID<RE::Actor>(formId)`.
+ *                         Return true on success (renders and registers YAML `eventString` asynchronously on a
+ *                         worker thread if configured) or false if execution was aborted (skips `eventString`).
+ *                         Exceptions are caught and treated as false.
+ * @return true if registered; false for a null/invalid @p handlerId, a null @p executeCallback, or a built-in ID.
+ *
+ * @code
+ *   // In kPostLoad or kDataLoaded after FindFunctions():
+ *   if (PublicRegisterNativeActionHandler) {
+ *       PublicRegisterNativeActionHandler(
+ *           "MyMod.CastRitual",
+ *           [](uint64_t entityUuid) -> bool {
+ *               return MyMod::CanCastRitual(entityUuid);
+ *           },
+ *           [](uint64_t entityUuid, const char* paramsJson) -> bool {
+ *               auto params = nlohmann::json::parse(paramsJson);
+ *               uint32_t formId = PublicUUIDToFormID(entityUuid);
+ *               auto* actor = formId ? RE::TESForm::LookupByID<RE::Actor>(formId) : nullptr;
+ *               if (!actor) return false;
+ *               return MyMod::StartRitual(actor, params.value("ritual", ""));
+ *           });
+ *   }
+ * @endcode
+ */
+inline bool (*PublicRegisterNativeActionHandler)(
+    const char* handlerId,
+    std::function<bool(uint64_t entityUuid)> eligibleCallback,
+    std::function<bool(uint64_t entityUuid, const char* paramsJson)> executeCallback) = nullptr;
 
 // =============================================================================
 // Initialization
@@ -1639,6 +1876,26 @@ inline bool FindFunctions() {
                     GetProcAddress(hDLL, "PublicGetQuestLeads"));
                 PublicRefreshQuestLeads = reinterpret_cast<bool(*)(uint32_t)>(
                     GetProcAddress(hDLL, "PublicRefreshQuestLeads"));
+            }
+            // v21+ functions: turn owners
+            if (version >= 21) {
+                PublicSetTurnOwner = reinterpret_cast<bool(*)(uint64_t, const char*, int,
+                    std::function<void(const std::string&)>, std::function<void(uint64_t, int)>,
+                    std::function<bool(const std::string&)>)>(GetProcAddress(hDLL, "PublicSetTurnOwner"));
+                PublicClearTurnOwner = reinterpret_cast<bool(*)(uint64_t, const char*)>(
+                    GetProcAddress(hDLL, "PublicClearTurnOwner"));
+                PublicResolveTurn = reinterpret_cast<bool(*)(uint64_t, int)>(GetProcAddress(hDLL, "PublicResolveTurn"));
+                PublicSetOwnerReactions = reinterpret_cast<bool(*)(uint64_t, const char*, bool)>(
+                    GetProcAddress(hDLL, "PublicSetOwnerReactions"));
+                PublicGetPlayerInputState = reinterpret_cast<int(*)()>(GetProcAddress(hDLL, "PublicGetPlayerInputState"));
+            }
+            // v22+ functions: native action handlers
+            if (version >= 22) {
+                PublicRegisterNativeActionHandler = reinterpret_cast<bool(*)(
+                    const char*,
+                    std::function<bool(uint64_t)>,
+                    std::function<bool(uint64_t, const char*)>)>(
+                    GetProcAddress(hDLL, "PublicRegisterNativeActionHandler"));
             }
         }
         return true;

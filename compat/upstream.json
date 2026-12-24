@@ -3,12 +3,12 @@
   "upstreams": {
     "skyrimnet": {
       "name": "SkyrimNet (game plugin)",
-      "version": "1.4.2",
+      "version": "1.5.0-rc1",
       "where": "The SkyrimNet game plugin archive (SKSE/Plugins/SkyrimNet.dll)."
     },
     "skyrimnet-devkit": {
       "name": "SkyrimNet developer kit",
-      "version": "1.4.2-rc1",
+      "version": "1.5.0-rc1",
       "where": "The SkyrimNet developer kit (CppAPI/ headers)."
     },
     "magelight": {
@@ -89,7 +89,7 @@
       "label": "SN-WORLD-API",
       "upstream": "skyrimnet",
       "kind": "api",
-      "summary": "World chat's SkyrimNet calls: custom prompt, actor search, memories, world knowledge (API v8+)",
+      "summary": "World chat's SkyrimNet calls: custom prompt, actor search, memories, world knowledge (API v8+), quest leads (v19+)",
       "checks": [
         {
           "type": "binary-symbols",
@@ -100,7 +100,8 @@
             "PublicAddMemory",
             "PublicAddWorldKnowledge",
             "PublicRemoveWorldKnowledge",
-            "PublicGetWorldKnowledge"
+            "PublicGetWorldKnowledge",
+            "PublicGetQuestLeads"
           ]
         }
       ]
@@ -168,7 +169,7 @@
         {
           "type": "sha256",
           "glob": "**/CppAPI/PublicAPI.h",
-          "sha256": "4d72372b8d46abc292789d7a18ef5cece82ed3c93327641d3c985a0b3ee6ee10"
+          "sha256": "ce1b33942018b07ac39ffdfe7abd15fdbc7f78890b0324ef3ead5e368f321691"
         },
         {
           "type": "sha256",

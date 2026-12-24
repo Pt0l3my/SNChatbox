@@ -7,7 +7,7 @@ With Magelight, the box you see while playing is a click-through HUD view that h
 ## Requirements
 
 - SKSE and Address Library
-- SkyrimNet (built against 1.4.2's plugin API, v19; its lines need API v5 or later, World chat API v8 or later)
+- SkyrimNet (built against 1.5.0-rc1's plugin API, v22, and works with 1.4.2; its lines need API v5 or later, World chat API v8 or later, quest givers v19)
 - Magelight UI 0.30.1 or later (recommended), or PrismaUI
 - Optional: SKSE Menu Framework (Nexus 120352), for the settings in its in-game menu
 
@@ -114,7 +114,29 @@ follow the game's skill tiers: up to 50 is Adept, up to 75 Expert, 90 Master. Th
 trader's voice and chat style. If it gets the item, the price or the skill wrong, the plugin posts a plain ad
 instead. Nobody dead or ignored advertises, and nobody twice in a row. Traders are not in the list the model gets, so
 whisper them to talk to them. Recent ones show in the name menu (Who Is: "merchant at Riverwood Trader, Riverwood")
-and can be ignored. Settings: **Merchants and trainers advertise** and **An ad about every** (default 6 minutes).
+and can be ignored.
+
+**Services** advertise too:
+- bards (Sven, Mikael, Lisette, Karita, Lurbuk, Talsgar the Wanderer) offering songs at their inn
+- every innkeeper, found from the inn's location: rooms for 10 gold a night
+- carriage drivers' rides to every hold
+- stable masters' horses for 1000 gold
+- Gjalund's boat to Solstheim for 250 gold
+- swords for hire (Jenassa, Marcurio, Belrand, Vorstag, Stenvar) for 500 gold, unless already following you
+- stewards' houses (Breezehome 5,000 to Proudspire Manor 25,000), until the house is yours
+- Maramal's Amulets of Mara and weddings
+- fences: any vendor that buys stolen goods, without saying where
+- mill owners buying firewood
+
+**Quest givers** of the hold you are in ask for help: "some lowlife broke into the Riverwood Trader and took our golden
+claw...". They come from SkyrimNet's quest leads, which read each NPC's dialogue as the game would offer it now. So a
+lead is only someone with a line that opens a quest you have not begun (no objective in your journal, not
+completed), and whose dialogue conditions hold in your game; main quests are left out. SNChatbox checks the quest
+itself too before it is announced. Each quest is announced at most twice a save and not twice within half an hour, and the count
+is kept in your save. This needs SkyrimNet's Dialogue Actions on.
+
+Settings: **Ads and requests** with **One about every** (default 6 minutes), and switches for **Merchants and
+trainers**, **Services** and **Quest givers**.
 
 **The name menu.** Right-click a name (or Shift+click it) for Whisper, Who Is (their role and group), Mention (the name
 into your line) and Ignore or Unignore. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
@@ -178,8 +200,9 @@ switched off.
 | `wcEventCooldown` | 2 | Minutes between event turns (0.5 to 15) |
 | `wcMomentum` | 40 | Chance in % that a conversation goes on after a turn, lower each time |
 | `wcMaxLines` | 3 | Messages one turn writes at most (1 to 6) |
-| `wcAds` | true | Merchants and trainers advertise |
-| `wcAdMinutes` | 6 | About how often one does (0 = never) |
+| `wcAds` | true | Ads and requests in World |
+| `wcAdMinutes` | 6 | About how often one is posted (0 = never) |
+| `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
 | `wcWow`, `wcBrainrot`, `wcEmoji` | true, false, true | How they write |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet` | true | Who is in it |

@@ -35,7 +35,10 @@ namespace
             { "wcMomentum", 40 },             // % chance a conversation goes on after a turn
             { "wcMaxLines", 3 },
             { "wcAds", true },                // merchants and trainers advertise in World
-            { "wcAdMinutes", 6.0 },           // about every so many minutes (0 = never)              // messages per turn, at most
+            { "wcAdMinutes", 6.0 },           // about every so many minutes (0 = never)
+            { "wcAdsTrade", true },           // merchants (an item from their stock) and trainers
+            { "wcAdsServices", true },        // bards, innkeepers, carriages, horses, the ferry, hirelings, houses, weddings, fences, odd jobs
+            { "wcAdsQuests", true },          // quest givers (SkyrimNet's quest leads)              // messages per turn, at most
             { "wcVariant", "" },              // another SkyrimNet LLM row ("" = World chat's own, snchatbox_world_chat)
             { "wcWow", true },
             { "wcBrainrot", false },

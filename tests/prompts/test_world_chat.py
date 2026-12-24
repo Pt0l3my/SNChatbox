@@ -67,9 +67,9 @@ check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannere
       whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
       want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
             "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nNobody else writes."], absent=["just wrote in World"])
-SELL = {"type": "sell", "name": "Lucan Valerius", "item": "Steel Battleaxe", "price": 150, "skill": "", "tier": "",
+SELL = {"service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": "", "type": "sell", "name": "Lucan Valerius", "item": "Steel Battleaxe", "price": 150, "skill": "", "tier": "",
         "place": "Riverwood Trader", "area": "Riverwood", "where": "Riverwood"}
-TRAIN = {"type": "train", "name": "Faendal", "item": "", "price": 0, "skill": "Archery", "tier": "Adept",
+TRAIN = {"service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": "", "type": "train", "name": "Faendal", "item": "", "price": 0, "skill": "Archery", "tier": "Adept",
          "place": "Faendal's House", "area": "Riverwood", "where": "Riverwood"}
 check("merchant ad", ctx(trigger={"kind": "ad", "text": "", "to": "Lucan Valerius", "ad": SELL}),
       want=["Lucan Valerius advertises in World", "They sell Steel Battleaxe for 150 gold at Riverwood Trader, Riverwood.",
@@ -80,6 +80,22 @@ check("trainer ad", ctx(trigger={"kind": "ad", "text": "", "to": "Faendal", "ad"
       absent=["They sell", "WTS Steel"])
 check("trainer ad, nowhere known", ctx(trigger={"kind": "ad", "text": "", "to": "Faendal", "ad": dict(TRAIN, place="", area="", where="")}),
       want=["They train Archery up to Adept level.", "Faendal: Adept level Archery for reasonable fees! <"], absent=[" in !"])
+def ad(**kw):
+    base = {"type": "sell", "name": "", "item": "", "price": 0, "skill": "", "tier": "", "place": "", "area": "", "where": "",
+            "service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": ""}
+    base.update(kw)
+    return base
+check("service ad", ctx(trigger={"kind": "ad", "text": "", "to": "Sven", "ad": ad(type="service", name="Sven", service="bard",
+      facts="plays and sings at Sleeping Giant Inn: songs on request", place="Sleeping Giant Inn", area="Riverwood", where="Riverwood")}),
+      want=["Sven advertises in World", "\nSven plays and sings at Sleeping Giant Inn: songs on request.\n", "\nSven: <a short, catchy ad",
+            "Keep every price and name exactly as given."], absent=["They sell", "They train", "looking for help"])
+check("quest ad", ctx(trigger={"kind": "ad", "text": "", "to": "Lucan Valerius", "ad": ad(type="quest", name="Lucan Valerius", quest="The Golden Claw",
+      pitch="We had a break-in. They only took the golden claw.", line="Maybe I can help.", reply="Bleak Falls Barrow, they went.", place="Riverwood", where="Riverwood")}),
+      want=["Lucan Valerius of Riverwood posts in World looking for help", 'what the journal calls "The Golden Claw"',
+            '"We had a break-in. They only took the golden claw." The offer of help: "Maybe I can help." Their answer: "Bleak Falls Barrow, they went."',
+            "find them in Riverwood>", "no quest names"], absent=["They sell", "advertises in World"])
+check("misc quest ad", ctx(trigger={"kind": "ad", "text": "", "to": "Ysolda", "ad": ad(type="quest", name="Ysolda", misc=True, pitch="I want a mammoth tusk.")}),
+      want=['they would say: "I want a mammoth tusk."\n', "Ysolda: <their request"], absent=["journal calls", "The offer of help", " in >"])
 check("first whisper", ctx(trigger={"kind": "whisper", "text": "hi", "to": "Sheogorath"}), want=["Only Sheogorath answers"],
       absent=["Their whispers so far"])
 check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died.", "to": ""}),

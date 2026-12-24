@@ -5,7 +5,7 @@
 # turn and whisper answer on this row (SKSE Menu Framework > SNChatbox > World chat > Advanced can point it at another row instead).
 plugin:
   name: SNChatbox
-  version: "1.5.0"
+  version: "1.6.0"
   description: "SNChatbox: the chatbox and its World chat, where Skyrim's notable people talk like a World of Warcraft world channel."
   icon: "\U0001F30D"
 
@@ -13,7 +13,7 @@ plugin:
 # from SkyrimNet's base model where they are empty; after that the row's own settings win.
 variants:
   - name: snchatbox_world_chat
-    description: "SNChatbox World chat: a few short chat messages per turn (1 to 6 lines of \"Name: message\"), written when you post in World (/1), when something happens in the world, now and then on their own and as follow-ups, the answer when you whisper someone (/w, one person, 1 or 2 lines), and merchants' and trainers' one-line ads. Plain text, no reasoning needed."
+    description: "SNChatbox World chat: a few short chat messages per turn (1 to 6 lines of \"Name: message\"), written when you post in World (/1), when something happens in the world, now and then on their own and as follow-ups, the answer when you whisper someone (/w, one person, 1 or 2 lines), and one-line ads and requests from merchants, trainers, services and quest givers. Plain text, no reasoning needed."
 
 schema:
   fields:

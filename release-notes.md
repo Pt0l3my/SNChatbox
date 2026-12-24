@@ -22,6 +22,23 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat, `/w Name text` whispers, `/r` answers the last whisper; `/1` alone switches the box to World and `/s` back to Say
 
+### New in 1.6.0: services and quest givers
+
+- **Services advertise in World chat**:
+  - bards (Sven, Mikael, Lisette, Karita, Lurbuk, Talsgar) offering songs at their inn
+  - every innkeeper: rooms for 10 gold a night
+  - carriage drivers' rides
+  - stable masters' horses for 1000 gold
+  - the boat to Solstheim for 250 gold
+  - swords for hire for 500 gold, unless already following you
+  - stewards' houses until the house is yours
+  - Maramal's Amulets of Mara and weddings
+  - fences (any vendor that buys stolen goods)
+  - mill owners buying firewood
+- **Quest givers ask for help**: people of the hold you are in who have a quest you have not begun ("some lowlife broke into the Riverwood Trader and took our golden claw..."). They come from SkyrimNet's quest leads: their dialogue as the game would offer it now, so done, begun or no longer available quests are not announced; main quests are left out. Each quest at most twice a save, and the count is kept in your save. Needs SkyrimNet's Dialogue Actions on
+- Settings: **Ads and requests** (One about every, default 6 minutes) with switches for **Merchants and trainers**, **Services** and **Quest givers**
+- **SkyrimNet 1.5.0-rc1**: checked; nothing changes for SNChatbox. The plugin API headers are updated to its v22 (no calls changed), and World chat's prompt and LLM row work as before
+
 ### New in 1.5.0: merchants and trainers advertise
 
 - **WTS ads in World chat**: Skyrim's merchants advertise an item from their actual stock at its value (`[Lucan Valerius]: WTS Steel Battleaxe for 150 gold! ...`), and trainers their skill and level (`[Faendal]: Adept level Archery for reasonable fees in Riverwood!`). Every unique NPC with a vendor faction and a merchant chest can advertise, and every NPC whose class trains a skill. The merchant chest is read as SeverActions and SkyrimNet read it, and one of the ten most valuable items is picked

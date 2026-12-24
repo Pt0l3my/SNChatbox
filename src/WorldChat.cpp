@@ -263,6 +263,33 @@ namespace
 
     // Merchants and trainers who advertise in World (wcAds): every unique NPC with a vendor faction that has a merchant
     // chest, or whose class trains a skill. Found once at data load; their references once per game load.
+    // Services the game offers by dialogue rather than barter, by the vanilla NPC who offers them. kind: bard,
+    // carriage, horse, ferry, hireling, house, wedding, job. detail: the house, the ferry's goal or what a job buys.
+    // Innkeepers (a merchant in an inn) and fences (a vendor faction that buys stolen goods) are found from game data.
+    struct ServiceSeed
+    {
+        const char* name;
+        const char* kind;
+        const char* detail;
+        int price;
+    };
+    constexpr ServiceSeed kServices[] = {
+        { "Sven", "bard", "", 0 }, { "Mikael", "bard", "", 0 }, { "Lisette", "bard", "", 0 }, { "Karita", "bard", "", 0 },
+        { "Lurbuk", "bard", "", 0 }, { "Talsgar the Wanderer", "bard", "", 0 },
+        { "Bjorlam", "carriage", "", 0 }, { "Thaer", "carriage", "", 0 }, { "Alfarinn", "carriage", "", 0 },
+        { "Sigaar", "carriage", "", 0 }, { "Kibell", "carriage", "", 0 },
+        { "Skulvar Sable-Hilt", "horse", "", 1000 }, { "Geimund", "horse", "", 1000 }, { "Hofgrir Horse-Crusher", "horse", "", 1000 },
+        { "Ulundil", "horse", "", 1000 }, { "Cedran", "horse", "", 1000 },
+        { "Gjalund Salt-Sage", "ferry", "Raven Rock on Solstheim", 250 },
+        { "Jenassa", "hireling", "", 500 }, { "Marcurio", "hireling", "", 500 }, { "Belrand", "hireling", "", 500 },
+        { "Vorstag", "hireling", "", 500 }, { "Stenvar", "hireling", "", 500 },
+        { "Proventus Avenicci", "house", "Breezehome", 5000 }, { "Anuriel", "house", "Honeyside", 8000 },
+        { "Raerek", "house", "Vlindrel Hall", 8000 }, { "Jorleif", "house", "Hjerim", 12000 },
+        { "Falk Firebeard", "house", "Proudspire Manor", 25000 },
+        { "Maramal", "wedding", "", 200 },
+        { "Hod", "job", "firewood", 5 }, { "Hert", "job", "firewood", 5 }, { "Grosta", "job", "firewood", 5 }, { "Gilfre", "job", "firewood", 5 },
+    };
+
     struct Vendor
     {
         std::string name;
@@ -270,7 +297,17 @@ namespace
         RE::TESFaction* faction = nullptr;   // the first vendor faction with a merchant chest (as SeverActions does)
         int skill = -1;                      // RE::CLASS_DATA::Skill the class teaches
         int maxLevel = 0;                    // the class's maximum training level
+        const ServiceSeed* service = nullptr;
+        bool fence = false;                  // a vendor faction that buys stolen goods
     };
+    std::unordered_map<std::string, RE::TESObjectCELL*> g_houseCells;   // house name -> its interior cell
+    struct QuestAd
+    {
+        int count = 0;
+        Clock::time_point last{};
+    };
+    std::unordered_map<RE::FormID, QuestAd> g_questAds;   // quests announced (counts saved)
+    Clock::time_point g_lastLeadsPoll{};
     std::vector<Vendor> g_vendors;
     std::unordered_map<RE::FormID, RE::FormID> g_vendorRefs;   // base -> actor reference
     bool g_vendorRefsBuilt = false;
@@ -683,7 +720,8 @@ namespace
                     if (ad) {   // the item, price or skill as offered, else a plain ad
                         const auto checked = CheckAd(adInfo, lines.empty() ? std::string{} : lines.front().text);
                         if (lines.empty() || checked != lines.front().text) logger::info("World chat: {}'s ad was rewritten plainly", to);
-                        lines = { Line{ to, checked, false, "trader" } };
+                        lines.clear();
+                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, "trader" });
                     }
                     logger::info("World chat: {} turn answered, {} message(s)", kind, lines.size());
                     if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
@@ -946,7 +984,7 @@ namespace
     {
         auto* handler = RE::TESDataHandler::GetSingleton();
         if (!handler) return;
-        int merchants = 0, trainers = 0;
+        int merchants = 0, trainers = 0, services = 0;
         for (auto* npc : handler->GetFormArray<RE::TESNPC>()) {
             if (!npc || !npc->IsUnique() || npc->GetFormID() == 0x7) continue;
             const char* name = npc->GetName();
@@ -955,8 +993,12 @@ namespace
             for (const auto& fr : npc->factions) {
                 if (fr.faction && fr.rank >= 0 && fr.faction->IsVendor() && fr.faction->vendorData.merchantContainer) {
                     v.faction = fr.faction;
+                    v.fence = fr.faction->vendorData.vendorValues.buysStolen;
                     break;
                 }
+            }
+            for (const auto& seed : kServices) {
+                if (Util::Lower(seed.name) == Util::Lower(name)) v.service = &seed;
             }
             if (const auto* cls = npc->npcClass; cls && cls->data.maximumTrainingLevel > 0) {
                 const auto skill = static_cast<int>(cls->data.teaches.get());
@@ -965,12 +1007,21 @@ namespace
                     v.maxLevel = cls->data.maximumTrainingLevel;
                 }
             }
-            if (!v.faction && v.skill < 0) continue;
+            if (!v.faction && v.skill < 0 && !v.service) continue;
             merchants += v.faction ? 1 : 0;
             trainers += v.skill >= 0 ? 1 : 0;
+            services += v.service ? 1 : 0;
             g_vendors.push_back(std::move(v));
         }
-        logger::info("World chat: {} merchant(s) and {} trainer(s) can advertise", merchants, trainers);
+        for (auto* cell : handler->interiorCells) {   // the houses stewards sell, to know when the player owns one
+            const char* n = cell ? cell->GetName() : nullptr;
+            if (!n || !*n) continue;
+            for (const auto& seed : kServices) {
+                if (std::string_view(seed.kind) == "house" && Util::Lower(seed.detail) == Util::Lower(n)) g_houseCells.try_emplace(seed.detail, cell);
+            }
+        }
+        logger::info("World chat: {} merchant(s), {} trainer(s) and {} service(s) can advertise ({} house(s) found)", merchants,
+            trainers, services, g_houseCells.size());
     }
 
     // Game thread, once per game load: the actor reference of each merchant and trainer.
@@ -1002,9 +1053,34 @@ namespace
         return role;
     }
 
-    // Game thread: someone to advertise and what. A merchant offers one item from their merchant chest (the most
-    // valuable ten, one at random) at its value; a trainer their skill and level. Nobody dead, ignored or recent.
-    std::optional<json> PickAd()
+    // Where an actor is: its location (current, else where it was placed) and the one around it.
+    std::pair<std::string, std::string> PlaceOf(RE::Actor* a_actor, RE::BGSLocation** a_loc = nullptr)
+    {
+        auto* loc = a_actor->GetCurrentLocation();
+        if (!loc) loc = a_actor->GetEditorLocation1();
+        if (a_loc) *a_loc = loc;
+        std::string place = loc && loc->GetName() ? loc->GetName() : "";
+        std::string area = loc && loc->parentLoc && loc->parentLoc->GetName() ? loc->parentLoc->GetName() : "";
+        if (place.empty()) std::swap(place, area);
+        return { place, area };
+    }
+
+    void NoteTrader(const std::string& a_name, const std::string& a_role)
+    {
+        {
+            std::scoped_lock lock(g_lock);
+            g_recentAds.push_back(Util::Lower(a_name));
+            while (g_recentAds.size() > 8) g_recentAds.pop_front();
+            std::erase_if(g_traders, [&](const Trader& t) { return Util::Lower(t.name) == Util::Lower(a_name); });
+            g_traders.push_back({ a_name, a_role });
+            while (g_traders.size() > 20) g_traders.pop_front();
+        }
+        PushPageNow();
+    }
+
+    // The vendors who may advertise now, shuffled: alive, enabled, not ignored, not recent, and matching a_want.
+    template <class F>
+    std::vector<std::pair<const Vendor*, RE::Actor*>> Candidates(F a_want)
     {
         if (!g_vendorRefsBuilt) FindVendorRefs();
         const auto removed = NameSet("wcRemoved");
@@ -1013,26 +1089,39 @@ namespace
             std::scoped_lock lock(g_lock);
             for (const auto& v : g_vendors) {
                 const auto key = Util::Lower(v.name);
-                if (g_dead.contains(key) || removed.contains(key) || !g_vendorRefs.contains(v.base)) continue;
+                if (!a_want(v) || g_dead.contains(key) || removed.contains(key) || !g_vendorRefs.contains(v.base)) continue;
                 if (std::find(g_recentAds.begin(), g_recentAds.end(), key) != g_recentAds.end()) continue;
                 pool.push_back(&v);
             }
         }
         thread_local std::mt19937 rng{ std::random_device{}() };
         std::shuffle(pool.begin(), pool.end(), rng);
-        int tries = 0;
+        std::vector<std::pair<const Vendor*, RE::Actor*>> out;
         for (const auto* v : pool) {
-            if (++tries > 12) break;
+            if (out.size() >= 12) break;
             auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_vendorRefs[v->base]);
-            if (!actor || actor->IsDead() || actor->IsDisabled()) continue;
-            auto* loc = actor->GetCurrentLocation();
-            if (!loc) loc = actor->GetEditorLocation1();
-            std::string place = loc && loc->GetName() ? loc->GetName() : "";
-            std::string area = loc && loc->parentLoc && loc->parentLoc->GetName() ? loc->parentLoc->GetName() : "";
-            if (place.empty()) std::swap(place, area);
-            json ad{ { "name", v->name }, { "place", place }, { "area", area }, { "where", area.empty() ? place : area },
-                { "item", "" }, { "price", 0 }, { "skill", "" }, { "tier", "" } };
-            bool sell = v->faction && (v->skill < 0 || Rand(0.0f, 1.0f) < 0.6f);
+            if (actor && !actor->IsDead() && !actor->IsDisabled()) out.emplace_back(v, actor);
+        }
+        return out;
+    }
+
+    json BaseAd(const std::string& a_type, const std::string& a_name, const std::string& a_place, const std::string& a_area)
+    {
+        return json{ { "type", a_type }, { "name", a_name }, { "place", a_place }, { "area", a_area },
+            { "where", a_area.empty() ? a_place : a_area }, { "item", "" }, { "price", 0 }, { "skill", "" }, { "tier", "" },
+            { "service", "" }, { "facts", "" }, { "fallback", "" }, { "must", "" }, { "quest", "" }, { "misc", false },
+            { "pitch", "" }, { "line", "" }, { "reply", "" } };
+    }
+
+    // A merchant offers one item from their merchant chest (the most valuable ten, one at random) at its value; a
+    // trainer their skill and level.
+    std::optional<json> PickTrade()
+    {
+        if (!Flag("wcAdsTrade")) return std::nullopt;
+        for (auto [v, actor] : Candidates([](const Vendor& a_v) { return (a_v.faction && !a_v.fence) || a_v.skill >= 0; })) {
+            const auto [place, area] = PlaceOf(actor);
+            json ad = BaseAd("sell", v->name, place, area);
+            bool sell = v->faction && !v->fence && (v->skill < 0 || Rand(0.0f, 1.0f) < 0.6f);
             if (sell) {
                 auto* chest = v->faction->vendorData.merchantContainer;
                 std::vector<std::pair<std::int32_t, std::string>> stock;
@@ -1054,7 +1143,6 @@ namespace
                 } else {
                     std::sort(stock.begin(), stock.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
                     const auto& pick = stock[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(std::min<std::size_t>(stock.size(), 10)) - 0.001f))];
-                    ad["type"] = "sell";
                     ad["item"] = pick.second;
                     ad["price"] = pick.first;
                 }
@@ -1064,17 +1152,168 @@ namespace
                 ad["skill"] = kSkillNames[v->skill];
                 ad["tier"] = TrainingTier(v->maxLevel);
             }
-            const auto role = VendorRole(*v, place, area);
+            NoteTrader(v->name, VendorRole(*v, place, area));
+            return ad;
+        }
+        return std::nullopt;
+    }
+
+    std::string Fill(std::string a_text, const json& a_ad)
+    {
+        for (const char* key : { "place", "detail", "price", "where" }) {
+            const std::string token = std::string("{") + key + "}";
+            std::string value;
+            if (std::string_view(key) == "price") value = std::to_string(a_ad.value("price", 0));
+            else value = a_ad.value(key, std::string{});
+            for (std::size_t i; (i = a_text.find(token)) != std::string::npos;) a_text.replace(i, token.size(), value);
+        }
+        return a_text;
+    }
+
+    // A service: one of kServices, an innkeeper (a merchant in an inn) or a fence. Facts for the model, a plain line
+    // if it gets them wrong, and the price or house it must name.
+    std::optional<json> PickService()
+    {
+        if (!Flag("wcAdsServices")) return std::nullopt;
+        for (auto [v, actor] : Candidates([](const Vendor& a_v) { return a_v.service || a_v.faction; })) {
+            RE::BGSLocation* loc = nullptr;
+            const auto [place, area] = PlaceOf(actor, &loc);
+            std::string kind = v->service ? v->service->kind : "";
+            if (kind.empty() && v->fence) kind = "fence";
+            if (kind.empty() && loc && loc->HasKeywordString("LocTypeInn")) kind = "inn";
+            if (kind.empty()) continue;
+            if (kind == "hireling" && actor->IsPlayerTeammate()) continue;
+            if (kind == "house") {
+                const auto it = g_houseCells.find(v->service->detail);
+                if (it == g_houseCells.end()) continue;   // the house is not in this game
+                if (auto* owner = it->second->GetActorOwner(); owner && owner->GetFormID() == 0x7) continue;   // the player's already
+            }
+            json ad = BaseAd("service", v->name, place, area);
+            ad["service"] = kind;
+            ad["detail"] = v->service ? v->service->detail : "";
+            ad["price"] = v->service ? v->service->price : (kind == "inn" ? 10 : 0);
+            static const std::unordered_map<std::string, std::pair<const char*, const char*>> kText = {
+                { "bard", { "plays and sings at {place}: songs on request, such as Ragnar the Red, The Dragonborn Comes, The Age of Oppression or The Age of Aggression; tips welcome",
+                            "Live music at {place} tonight! Songs on request, tips welcome." } },
+                { "inn", { "rents rooms at {place} for 10 gold a night, with food, mead and the latest rumours",
+                           "Rooms for rent at {place}, 10 gold a night! Food, mead and rumours." } },
+                { "carriage", { "drives a carriage from {place} to every hold of Skyrim for a fare",
+                                "Carriage rides from {place} to every hold! Fair fares." } },
+                { "horse", { "sells horses at {place} for {price} gold", "WTS horses for {price} gold at {place}!" } },
+                { "ferry", { "sails from {place} to {detail} for {price} gold", "Boat to {detail}, {price} gold, from {place}!" } },
+                { "hireling", { "is a sword for hire for {price} gold and can be found at {place}", "Sword for hire, {price} gold. Find me at {place}." } },
+                { "house", { "sells the house {detail} for {price} gold on behalf of the Jarl, to someone the Jarl trusts",
+                             "WTS {detail} for {price} gold! Ask me at {place}." } },
+                { "wedding", { "sells Amulets of Mara for {price} gold and performs weddings at the Temple of Mara in Riften",
+                               "Amulets of Mara for {price} gold, and weddings at the Temple of Mara in Riften!" } },
+                { "job", { "buys {detail} at {place} for {price} gold a bundle; anyone with an axe can chop it there",
+                           "WTB {detail}, {price} gold a bundle, at {place}!" } },
+                { "fence", { "quietly buys stolen goods, no questions asked (keep it shady and never say where)",
+                             "WTB 'found' goods, no questions asked ;)" } },
+            };
+            const auto& text = kText.at(kind);
+            ad["facts"] = Fill(text.first, ad);
+            ad["fallback"] = Fill(text.second, ad);
+            const int price = ad["price"].get<int>();
+            ad["must"] = kind == "house" ? std::string(v->service->detail) : price >= 100 ? std::to_string(price) : std::string{};
+            static const std::unordered_map<std::string, const char*> kRole = { { "bard", "bard" }, { "inn", "innkeeper" },
+                { "carriage", "carriage driver" }, { "horse", "sells horses" }, { "ferry", "boatman" }, { "hireling", "sword for hire" },
+                { "house", "steward selling a house" }, { "wedding", "priest of Mara" }, { "job", "buys firewood" }, { "fence", "a shady buyer" } };
+            NoteTrader(v->name, std::string(kRole.at(kind)) + (kind == "fence" || place.empty() ? "" : " at " + place + (area.empty() ? "" : ", " + area)));
+            return ad;
+        }
+        return std::nullopt;
+    }
+
+    // Whether the player has begun a quest: an objective of it shown (or done) in the journal, or completed.
+    bool QuestBegun(RE::TESQuest* a_quest)
+    {
+        if (!a_quest || a_quest->IsCompleted()) return true;
+        for (auto* o : a_quest->objectives) {
+            if (o && o->state.get() != RE::QUEST_OBJECTIVE_STATE::kDormant) return true;
+        }
+        return false;
+    }
+
+    std::string JoinText(const json& a_lines)
+    {
+        std::string out;
+        if (a_lines.is_array()) {
+            for (const auto& l : a_lines) {
+                if (l.is_string()) out += (out.empty() ? "" : " ") + l.get<std::string>();
+            }
+        } else if (a_lines.is_string()) {
+            out = a_lines.get<std::string>();
+        }
+        return out;
+    }
+
+    // A quest giver of the hold the player is in, from SkyrimNet's quest leads: NPCs with a line that opens a quest the
+    // player has not begun, read from their dialogue as the game would offer it now (main quests left out). Each quest
+    // at most twice a save, and not again within half an hour.
+    std::optional<json> PickQuest()
+    {
+        if (!Flag("wcAdsQuests") || !PublicGetQuestLeads) return std::nullopt;
+        json res;
+        try {
+            res = json::parse(PublicGetQuestLeads(0, 0));
+        } catch (...) {
+            return std::nullopt;
+        }
+        if (res.value("state", std::string{}) != "ready") {
+            logger::debug("World chat: quest leads {} {}", res.value("state", std::string{}), res.value("reason", std::string{}));
+            return std::nullopt;
+        }
+        const auto removed = NameSet("wcRemoved");
+        std::vector<json> leads;
+        for (const auto& l : res.value("leads", json::array())) leads.push_back(l);
+        thread_local std::mt19937 rng{ std::random_device{}() };
+        std::shuffle(leads.begin(), leads.end(), rng);
+        const auto now = Clock::now();
+        for (const auto& l : leads) {
+            const auto name = l.value("npcName", std::string{});
+            const auto questId = static_cast<RE::FormID>(l.value("questFormId", 0u));
+            const auto key = Util::Lower(name);
+            if (name.empty() || !questId || removed.contains(key)) continue;
             {
                 std::scoped_lock lock(g_lock);
-                g_recentAds.push_back(Util::Lower(v->name));
-                while (g_recentAds.size() > 8) g_recentAds.pop_front();
-                std::erase_if(g_traders, [&](const Trader& t) { return Util::Lower(t.name) == Util::Lower(v->name); });
-                g_traders.push_back({ v->name, role });
-                while (g_traders.size() > 20) g_traders.pop_front();
+                if (g_dead.contains(key)) continue;
+                if (std::find(g_recentAds.begin(), g_recentAds.end(), key) != g_recentAds.end()) continue;
+                if (const auto it = g_questAds.find(questId); it != g_questAds.end() && (it->second.count >= 2 || now - it->second.last < 30min)) continue;
             }
-            PushPageNow();
+            if (QuestBegun(RE::TESForm::LookupByID<RE::TESQuest>(questId))) continue;   // check the quest ourselves too
+            if (auto* form = RE::TESForm::LookupByID(static_cast<RE::FormID>(l.value("npcFormId", 0u)))) {
+                if (auto* actor = form->As<RE::Actor>(); actor && (actor->IsDead() || actor->IsDisabled())) continue;
+            }
+            const auto area = l.value("locationName", std::string{});
+            json ad = BaseAd("quest", name, area, "");
+            const auto quest = l.value("questName", std::string{});
+            ad["quest"] = quest;
+            ad["misc"] = l.value("questIsMisc", false);
+            ad["pitch"] = JoinText(l.value("pitch", json::array()));
+            ad["line"] = l.value("line", std::string{});
+            ad["reply"] = JoinText(l.value("reply", json::array()));
+            {
+                std::scoped_lock lock(g_lock);
+                auto& qa = g_questAds[questId];
+                ++qa.count;
+                qa.last = now;
+            }
+            NoteTrader(name, "looking for help" + (quest.empty() ? std::string{} : " (" + quest + ")") + (area.empty() ? "" : " in " + area));
             return ad;
+        }
+        return std::nullopt;
+    }
+
+    // Game thread: someone to advertise and what: a quest giver, a service or a merchant or trainer, in random order.
+    std::optional<json> PickAd()
+    {
+        std::vector<int> order = { 0, 1, 2 };   // 0 trade, 1 service, 2 quest
+        thread_local std::mt19937 rng{ std::random_device{}() };
+        std::shuffle(order.begin(), order.end(), rng);
+        for (const int c : order) {
+            auto ad = c == 0 ? PickTrade() : c == 1 ? PickService() : PickQuest();
+            if (ad) return ad;
         }
         return std::nullopt;
     }
@@ -1083,6 +1322,13 @@ namespace
     std::string CheckAd(const json& a_ad, const std::string& a_text)
     {
         const auto lower = Util::Lower(a_text);
+        const auto type = a_ad.value("type", std::string{});
+        if (type == "service") {
+            const auto must = a_ad.value("must", std::string{});
+            if (!a_text.empty() && (must.empty() || lower.find(Util::Lower(must)) != std::string::npos)) return a_text;
+            return a_ad.value("fallback", std::string{});
+        }
+        if (type == "quest") return a_text;   // nothing to check it against; an empty answer posts nothing
         if (a_ad.value("type", std::string{}) == "sell") {
             const auto item = a_ad.value("item", std::string{});
             const auto price = std::to_string(a_ad.value("price", 0));
@@ -1145,6 +1391,12 @@ namespace
         }
 
         FlushBurst(false);
+
+        // SkyrimNet scans a hold's quest leads in the background on first ask: keep the player's hold scanned.
+        if (On() && Flag("wcAds") && Flag("wcAdsQuests") && PublicGetQuestLeads && now - g_lastLeadsPoll > 120s) {
+            g_lastLeadsPoll = now;
+            PublicGetQuestLeads(0, 1);
+        }
 
         if (!On() || !Available() || g_busy.load()) return;
         {
@@ -1592,8 +1844,10 @@ namespace WorldChat
             for (const auto& w : g_whispers) {
                 whispers.push_back({ { "who", w.who }, { "text", w.text }, { "player", w.player }, { "group", w.group }, { "with", w.with } });
             }
+            json questAds = json::array();
+            for (const auto& [id, qa] : g_questAds) questAds.push_back({ { "quest", id }, { "count", qa.count } });
             j = { { "log", log }, { "events", events }, { "met", met }, { "dead", json(g_dead) }, { "whispers", whispers },
-                { "lastWhisperFrom", g_lastWhisperFrom } };
+                { "lastWhisperFrom", g_lastWhisperFrom }, { "questAds", questAds } };
         }
         const auto text = Util::Dump(j);
         if (!a_intfc->OpenRecord(kRecord, kRecordVersion)) return;
@@ -1639,6 +1893,11 @@ namespace WorldChat
                     if (!l.with.empty()) g_whispers.push_back(std::move(l));
                 }
                 g_lastWhisperFrom = j.value("lastWhisperFrom", std::string{});
+                g_questAds.clear();
+                for (const auto& q : j.value("questAds", json::array())) {
+                    RE::FormID id = q.value("quest", 0u), resolved = 0;
+                    if (id && a_intfc->ResolveFormID(id, resolved) && resolved) g_questAds[resolved].count = q.value("count", 0);
+                }
                 logger::info("World chat: {} line(s), {} NPC(s) met and {} dead read from the save", g_log.size(), g_met.size(), g_dead.size());
             } catch (const std::exception& e) {
                 logger::warn("World chat: the saved chat could not be read: {}", e.what());
@@ -1659,5 +1918,6 @@ namespace WorldChat
         g_whispers.clear();
         g_whisperQueue.clear();
         g_lastWhisperFrom.clear();
+        g_questAds.clear();
     }
 }
