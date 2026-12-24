@@ -169,20 +169,25 @@ namespace
         { "nirnroot", "a glowing nirnroot" },
     };
 
-    // wcLore: why the network exists, in Elder Scrolls terms (the prompt, and the world knowledge entry).
+    // wcLore: why the network exists, in Elder Scrolls terms (the prompt, and the world knowledge entry). It is
+    // already there in a new game: nothing the player does wakes it.
     constexpr auto kLore =
-        "The world chat runs through the Tonal Lattice: a web of Dwemer resonance stones tuned with aetherium. "
-        "Calcelmo of Markarth and the mages of the College of Winterhold woke it after the Eye of Magnus stirred "
-        "the old Dwemer tonal works beneath Skyrim. Each member carries a small attuned stone; what is written or "
-        "spoken into it reaches every other stone at once. The Daedric Princes and the Divines can whisper into "
-        "the Lattice when they please, as they reach mortals through shrines and dreams. Only those trusted with a "
-        "stone can use it; common folk have heard of it as a rumour.";
+        "The world chat runs on the Dwemer machinery beneath Skyrim, which never stopped when the Dwemer vanished. "
+        "Blackreach and the tonal works between the old Dwemer cities still hum with a resonance that carries sound "
+        "across the whole province. Dwemer resonators, small brass devices found in the ruins, catch that hum and "
+        "send words through it: what is spoken or written into one reaches every other at once, and a resonator can "
+        "also be tuned to a single other for a private whisper. The notable people of Skyrim each keep one, "
+        "scavenged from the ruins, bought from treasure hunters or handed down in their families; scholars such as "
+        "Calcelmo of Markarth and the mages of the College of Winterhold study them without fully understanding "
+        "them. The Daedric Princes and the Divines can speak into the hum when they please, as they reach mortals "
+        "through shrines and dreams. Common folk know of resonators only as a rumour, and few have ever seen "
+        "Blackreach.";
     // wcAware: that the network exists, for every NPC's prompts (SkyrimNet world knowledge).
     constexpr auto kAware =
         "Across Skyrim, its notable people (the jarls and their courts, the leaders of the guilds and factions, "
         "famous heroes and villains, even some Daedric Princes and gods) and a few adventurers share a world chat: "
-        "anything written in it is read at once by everyone in it, wherever they are. Common folk have heard of it "
-        "but are not part of it.";
+        "anything written in it is read at once by everyone in it, wherever they are, and two of them can also "
+        "whisper privately. Common folk have heard of it but are not part of it.";
     constexpr auto kAwareName = "SNChatbox: World chat";
     constexpr auto kLoreName = "SNChatbox: World chat lore";
     constexpr auto kPrompt = "snchatbox_world_chat";
@@ -206,6 +211,7 @@ namespace
         std::string text;
         bool player = false;
         std::string group;
+        std::string with;     // whispers only: the other person (the player's whisper and the answer both carry it)
     };
 
     std::mutex g_lock;
@@ -241,6 +247,19 @@ namespace
     };
     std::deque<Pending> g_posting;
     bool g_turnPosting = false;   // the lines of a turn are being posted (follow-up decided when they are done)
+
+    // Whispers: private, never in g_log or the World chat memories. One pending whisper turn per person.
+    std::deque<Line> g_whispers;                        // both ways, the last 60 (saved)
+    struct PendingWhisper
+    {
+        std::string to;
+        std::string text;
+        Clock::time_point at;
+    };
+    std::vector<PendingWhisper> g_whisperQueue;
+    std::string g_lastWhisperFrom;                      // for /r
+    std::string g_postingKind;                          // the kind of turn whose lines are being posted
+    std::string g_rosterSig;                            // what the page last got (roster, ignored, dead)
 
     std::vector<Line> g_burst;    // lines since the last memory write
     Clock::time_point g_burstLast{};
@@ -310,6 +329,8 @@ namespace
     // ---- roster ---------------------------------------------------------------------------------------------
     // Game thread (followers come from loaded actors). Category switches, removals, the dead and duplicates
     // applied; g_roster is replaced.
+    void PushPageNow();
+
     void RebuildRoster()
     {
         const auto removed = NameSet("wcRemoved");
@@ -318,6 +339,8 @@ namespace
                    divines = Flag("wcDivines"), followers = Flag("wcFollowers"), met = Flag("wcMet");
         std::vector<Member> out;
         std::set<std::string> seen;
+        bool changed = false;
+        {
         std::scoped_lock lock(g_lock);
         const auto take = [&](const Member& m) {
             const auto key = Util::Lower(m.name);
@@ -346,6 +369,16 @@ namespace
             for (const auto& m : g_met) take(m);
         }
         g_roster = std::move(out);
+        std::string sig;
+        for (const auto& m : g_roster) sig += m.name + "\x1f" + m.role + "\x1e";
+        sig += "\x1d";
+        for (const auto& r : removed) sig += r + "\x1e";
+        sig += "\x1d";
+        for (const auto& d : g_dead) sig += d + "\x1e";
+        changed = sig != g_rosterSig;
+        g_rosterSig = std::move(sig);
+        }
+        if (changed) PushPageNow();
     }
 
     void RefreshFollowers()
@@ -384,15 +417,29 @@ namespace
         g_burstLast = Clock::now();
     }
 
+    std::string WhisperTarget(const Line& a_line)
+    {
+        return std::string(a_line.player ? "to" : "from") + (a_line.group == "divine" ? ":divine" : "");
+    }
+
     void Post(const Line& a_line)
     {
+        if (!a_line.with.empty()) {
+            Chat::Add(Chat::kWhisper, a_line.with, a_line.text, WhisperTarget(a_line));
+            std::scoped_lock lock(g_lock);
+            g_whispers.push_back(a_line);
+            while (g_whispers.size() > 60) g_whispers.pop_front();
+            if (!a_line.player) g_lastWhisperFrom = a_line.with;
+            return;
+        }
         Chat::Add(Chat::kWorld, a_line.who, a_line.text, a_line.player ? "you" : a_line.group == "divine" ? "divine" : "");
         std::scoped_lock lock(g_lock);
         Remember(a_line);
     }
 
-    // "Name: message" lines from the model; only names in the roster, never the player's.
-    std::vector<Line> Parse(const std::string& a_text, int a_max)
+    // "Name: message" lines from the model; only names in the roster, never the player's. a_only (a whisper's
+    // answer): only that person, in the channel or not.
+    std::vector<Line> Parse(const std::string& a_text, int a_max, const std::string& a_only = {})
     {
         std::vector<Line> out;
         std::vector<Member> roster;
@@ -421,6 +468,20 @@ namespace
             if (who.empty() || text.empty() || Util::Lower(who) == player) continue;
             const Member* match = nullptr;
             const auto key = Util::Lower(who);
+            if (!a_only.empty()) {
+                const auto only = Util::Lower(a_only);
+                if (key != only && !key.starts_with(only + " ") && !only.starts_with(key + " ")) {
+                    logger::debug("World chat: dropped a whisper answer from '{}', not {}", who, a_only);
+                    continue;
+                }
+                std::string group;
+                for (const auto& m : roster) {
+                    if (Util::Lower(m.name) == only) group = m.group;
+                }
+                if (text.size() > 400) text = text.substr(0, 400);
+                out.push_back({ a_only, text, false, group, a_only });
+                continue;
+            }
             for (const auto& m : roster) {
                 if (Util::Lower(m.name) == key) { match = &m; break; }
             }
@@ -452,7 +513,7 @@ namespace
     }
 
     // Game thread: what the template needs, from the game and the chat as they are now.
-    json BuildContext(const std::string& a_kind, const std::string& a_text)
+    json BuildContext(const std::string& a_kind, const std::string& a_text, const std::string& a_to)
     {
         json ctx;
         ctx["player_name"] = Util::PlayerName();
@@ -470,7 +531,7 @@ namespace
         json emojis = json::array();
         for (const auto& [code, meaning] : kSkyrimEmojis) emojis.push_back({ { "code", code }, { "meaning", meaning } });
         ctx["skyrim_emojis"] = emojis;
-        ctx["trigger"] = { { "kind", a_kind }, { "text", a_text } };
+        ctx["trigger"] = { { "kind", a_kind }, { "text", a_text }, { "to", a_to } };
 
         std::scoped_lock lock(g_lock);
         json roster = json::array(), followers = json::array();
@@ -488,6 +549,16 @@ namespace
         json events = json::array();
         for (const auto& e : g_events) events.push_back(e);
         ctx["events"] = events;
+        json whispers = json::array();
+        if (!a_to.empty()) {
+            std::vector<const Line*> with;
+            for (const auto& w : g_whispers) {
+                if (Util::Lower(w.with) == Util::Lower(a_to)) with.push_back(&w);
+            }
+            const auto first = with.size() > 12 ? with.size() - 12 : 0;
+            for (std::size_t i = first; i < with.size(); ++i) whispers.push_back({ { "who", with[i]->who }, { "text", with[i]->text } });
+        }
+        ctx["whispers"] = whispers;
         return ctx;
     }
 
@@ -495,6 +566,7 @@ namespace
     std::vector<std::string> FocusNames(const json& a_ctx)
     {
         std::vector<std::string> out;
+        if (a_ctx["trigger"].value("kind", std::string{}) == "whisper") return { a_ctx["trigger"].value("to", std::string{}) };
         const auto trigger = Util::Lower(a_ctx["trigger"].value("text", std::string{}));
         for (const auto& m : a_ctx["roster"]) {
             const auto name = m.value("name", std::string{});
@@ -535,6 +607,22 @@ namespace
         return std::nullopt;
     }
 
+    // A whisper exchange becomes a SkyrimNet memory for the person whispered to (wcRemember). Own thread.
+    void RememberWhisper(const std::string& a_to, const std::string& a_asked, const std::vector<Line>& a_lines)
+    {
+        if (!Flag("wcRemember") || !PublicAddMemory) return;
+        std::string answer;
+        for (const auto& l : a_lines) answer += (answer.empty() ? "" : " ") + l.text;
+        std::thread([to = a_to, asked = a_asked, answer = std::move(answer)]() {
+            const auto found = FindActor(to);
+            if (!found || !found->second) return;
+            const auto text = Util::PlayerName() + " whispered to me through the world chat: \"" + asked +
+                              "\"\nI whispered back: \"" + answer + "\"";
+            const auto id = PublicAddMemory(found->second, text.c_str(), 0.35f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]");
+            logger::info("World chat: the whisper with {} {}", to, id > 0 ? "is remembered" : "was not stored");
+        }).detach();
+    }
+
     void Send(json a_ctx, std::string a_kind)
     {
         std::thread([ctx = std::move(a_ctx), kind = std::move(a_kind)]() mutable {
@@ -548,18 +636,21 @@ namespace
             const auto variantValue = Config::Get("wcVariant");   // another row instead of World chat's own
             auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
             if (variant.empty()) variant = kVariant;
-            const int maxLines = ctx.value("max_lines", 3);
+            const bool whisper = kind == "whisper";
+            const int maxLines = whisper ? 2 : ctx.value("max_lines", 3);
+            const auto to = ctx["trigger"].value("to", std::string{});
+            const auto asked = ctx["trigger"].value("text", std::string{});
             logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
                 ctx["roster"].size(), ctx["chat"].size(), ctx["events"].size(), variant);
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
-                [maxLines, kind](const char* a_response, int a_success) {
+                [maxLines, kind, whisper, to, asked](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
                         Finish(false);
                         return;
                     }
-                    auto lines = Parse(text, maxLines);
+                    auto lines = Parse(text, maxLines, whisper ? to : std::string{});
                     logger::info("World chat: {} turn answered, {} message(s)", kind, lines.size());
                     if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
                     {
@@ -570,8 +661,10 @@ namespace
                             at += Seconds(std::min(6.0f, 1.2f + 0.035f * static_cast<float>(l.text.size())) + Rand(0.5f, 3.5f));
                         }
                         g_turnPosting = !lines.empty();
-                        g_lastKind = kind;
+                        g_postingKind = kind;
+                        if (!whisper) g_lastKind = kind;
                     }
+                    if (whisper && !lines.empty()) RememberWhisper(to, asked, lines);
                     Finish(true);
                 });
             if (!queued) {
@@ -581,7 +674,7 @@ namespace
         }).detach();
     }
 
-    void StartTurn(const std::string& a_kind, const std::string& a_text)
+    void StartTurn(const std::string& a_kind, const std::string& a_text, const std::string& a_to = {})
     {
         RebuildRoster();
         {
@@ -592,7 +685,7 @@ namespace
             }
         }
         g_busy = true;
-        Send(BuildContext(a_kind, a_text), a_kind);
+        Send(BuildContext(a_kind, a_text, a_to), a_kind);
     }
 
     // ---- memories and world knowledge --------------------------------------------------------------------------
@@ -829,7 +922,7 @@ namespace
             }
             if (g_turnPosting && g_posting.empty()) {
                 g_turnPosting = false;
-                turnDone = true;
+                turnDone = g_postingKind != "whisper";   // a whisper answer leads to nothing more
             }
         }
         for (const auto& l : due) Post(l);
@@ -854,10 +947,16 @@ namespace
             if (!g_posting.empty()) return;
         }
 
-        std::string kind, text;
+        std::string kind, text, to;
         {
             std::scoped_lock lock(g_lock);
-            if (g_playerTurnAt && *g_playerTurnAt <= now) {
+            auto due = std::find_if(g_whisperQueue.begin(), g_whisperQueue.end(), [&](const PendingWhisper& w) { return w.at <= now; });
+            if (due != g_whisperQueue.end()) {
+                kind = "whisper";
+                text = due->text;
+                to = due->to;
+                g_whisperQueue.erase(due);
+            } else if (g_playerTurnAt && *g_playerTurnAt <= now) {
                 kind = "player";
                 text = g_playerText;
                 g_playerText.clear();
@@ -885,7 +984,39 @@ namespace
             std::scoped_lock lock(g_lock);
             ScheduleAmbient();
         }
-        StartTurn(kind, text);
+        StartTurn(kind, text, to);
+    }
+
+    // The page's view of World chat: on or off, who is in it (for the name menu, /who and Tab completion), who is
+    // ignored and who has died.
+    void PushPageNow()
+    {
+        json roster = json::array(), dead = json::array();
+        {
+            std::scoped_lock lock(g_lock);
+            for (const auto& m : g_roster) roster.push_back({ { "name", m.name }, { "role", m.role }, { "group", m.group } });
+            for (const auto& d : g_dead) dead.push_back(d);
+        }
+        auto ignored = Config::Get("wcRemoved");
+        if (!ignored.is_array()) ignored = json::array();
+        if (auto* host = Hosts::Get()) {
+            host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead } }));
+        }
+    }
+
+    // A name as typed after /w, made into the channel's spelling: the exact name, else the only name starting with
+    // it (first name, or the start of a longer name). Otherwise as typed: anyone can be whispered.
+    std::string ResolveName(const std::string& a_typed)
+    {
+        const auto key = Util::Lower(a_typed);
+        std::vector<std::string> starts;
+        std::scoped_lock lock(g_lock);
+        for (const auto& m : g_roster) {
+            const auto n = Util::Lower(m.name);
+            if (n == key) return m.name;
+            if (n.starts_with(key + " ") || n.starts_with(key)) starts.push_back(m.name);
+        }
+        return starts.size() == 1 ? starts.front() : a_typed;
     }
 
     // Saved with the game: the chat, recent events, NPCs met and the dead.
@@ -947,19 +1078,24 @@ namespace WorldChat
             g_playerTurnAt.reset();
             g_followupAt.reset();
             g_snEvents.clear();
+            g_whisperQueue.clear();
+            g_rosterSig.clear();   // the page hears the roster again after the load
             return;
         }
-        std::vector<Line> back;
+        std::vector<Line> back, whispers;
         {
             std::scoped_lock lock(g_lock);
             const auto start = g_log.size() > 20 ? g_log.size() - 20 : 0;
             back.assign(g_log.begin() + static_cast<std::ptrdiff_t>(start), g_log.end());
+            const auto wstart = g_whispers.size() > 10 ? g_whispers.size() - 10 : 0;
+            whispers.assign(g_whispers.begin() + static_cast<std::ptrdiff_t>(wstart), g_whispers.end());
             g_nextAmbient = Clock::now() + Seconds(Rand(60.0f, 150.0f));
             g_lastEventTurn = Clock::now();
         }
         for (const auto& l : back) {
             Chat::Add(Chat::kWorld, l.who, l.text, l.player ? "you" : l.group == "divine" ? "divine" : "", true);
         }
+        for (const auto& l : whispers) Chat::Add(Chat::kWhisper, l.with, l.text, WhisperTarget(l), true);
         EnsureKnowledge();
         CheckDead();
         PushPage();
@@ -988,9 +1124,110 @@ namespace WorldChat
 
     bool Enabled() { return On(); }
 
-    void PushPage()
+    void PushPage() { PushPageNow(); }
+
+    // ---- whispers ------------------------------------------------------------------------------------------------
+    void PlayerWhispers(const std::string& a_to, const std::string& a_text)
     {
-        if (auto* host = Hosts::Get()) host->Call("cbWorld", Util::Dump(json{ { "enabled", On() } }));
+        auto to = Util::Trim(a_to);
+        const auto text = Util::Trim(a_text);
+        if (to.empty() || text.empty()) return;
+        if (!On()) {
+            Chat::System("World chat is off (SKSE Menu Framework: SNChatbox > World chat).");
+            return;
+        }
+        to = ResolveName(to);
+        const auto key = Util::Lower(to);
+        if (key == Util::Lower(Util::PlayerName())) {
+            Chat::System("You can't whisper yourself.");
+            return;
+        }
+        bool dead = false;
+        {
+            std::scoped_lock lock(g_lock);
+            dead = g_dead.contains(key);
+        }
+        if (dead) {   // WoW's answer for a name that is not online
+            Chat::System("No player named '" + to + "' is currently playing.");
+            return;
+        }
+        if (NameSet("wcRemoved").contains(key)) {
+            Chat::System("You are ignoring " + to + ". Unignore them to whisper.");
+            return;
+        }
+        Post({ Util::PlayerName(), text, true, GroupOf(to), to });
+        logger::debug("World chat: you whispered {} ({} chars)", to, text.size());
+        if (!Available()) {
+            Chat::System("World chat needs SkyrimNet: nobody can answer.");
+            return;
+        }
+        std::scoped_lock lock(g_lock);
+        for (auto& w : g_whisperQueue) {
+            if (Util::Lower(w.to) == key) {   // quick lines to the same person are answered together
+                w.text += "\n" + text;
+                w.at = Clock::now() + 2s;
+                return;
+            }
+        }
+        g_whisperQueue.push_back({ to, text, Clock::now() + 2s });
+    }
+
+    void WhisperCommand(const std::string& a_rest)
+    {
+        const auto rest = Util::Trim(a_rest);
+        const auto lower = Util::Lower(rest);
+        std::string best;
+        {
+            std::scoped_lock lock(g_lock);
+            for (const auto& m : g_roster) {
+                const auto n = Util::Lower(m.name);
+                if (n.size() > best.size() && lower.starts_with(n) && (lower.size() == n.size() || lower[n.size()] == ' ')) best = m.name;
+            }
+        }
+        if (best.empty()) best = rest.substr(0, rest.find(' '));
+        const auto text = rest.size() > best.size() ? rest.substr(best.size()) : std::string{};
+        if (Util::Trim(text).empty()) {
+            Chat::System("Whisper whom? /w Name message");
+            return;
+        }
+        PlayerWhispers(best, text);
+    }
+
+    void Reply(const std::string& a_text)
+    {
+        std::string to;
+        {
+            std::scoped_lock lock(g_lock);
+            to = g_lastWhisperFrom;
+        }
+        if (to.empty()) {
+            Chat::System("Nobody has whispered to you yet.");
+            return;
+        }
+        PlayerWhispers(to, a_text);
+    }
+
+    void Ignore(const std::string& a_name)
+    {
+        const auto name = Util::Trim(a_name);
+        if (name.empty()) return;
+        auto removed = Config::Get("wcRemoved");
+        if (!removed.is_array()) removed = json::array();
+        for (const auto& r : removed) {
+            if (r.is_string() && Util::Lower(r.get<std::string>()) == Util::Lower(name)) return;
+        }
+        removed.push_back(name);
+        Config::Set("wcRemoved", removed);
+        Chat::System(name + " is now being ignored.");
+        Util::RunOnGameThread([]() { RebuildRoster(); });
+    }
+
+    void Unignore(const std::string& a_name)
+    {
+        const auto name = Util::Trim(a_name);
+        if (name.empty()) return;
+        Restore(name);
+        Chat::System(name + " is no longer being ignored.");
     }
 
     void OnSetting(const std::string& a_key)
@@ -1117,7 +1354,12 @@ namespace WorldChat
             for (const auto& l : g_log) log.push_back({ { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group } });
             for (const auto& e : g_events) events.push_back(e);
             for (const auto& m : g_met) met.push_back({ { "name", m.name }, { "base", m.base } });
-            j = { { "log", log }, { "events", events }, { "met", met }, { "dead", json(g_dead) } };
+            json whispers = json::array();
+            for (const auto& w : g_whispers) {
+                whispers.push_back({ { "who", w.who }, { "text", w.text }, { "player", w.player }, { "group", w.group }, { "with", w.with } });
+            }
+            j = { { "log", log }, { "events", events }, { "met", met }, { "dead", json(g_dead) }, { "whispers", whispers },
+                { "lastWhisperFrom", g_lastWhisperFrom } };
         }
         const auto text = Util::Dump(j);
         if (!a_intfc->OpenRecord(kRecord, kRecordVersion)) return;
@@ -1156,6 +1398,13 @@ namespace WorldChat
                 for (const auto& d : j.value("dead", json::array())) {
                     if (d.is_string()) g_dead.insert(d.get<std::string>());
                 }
+                g_whispers.clear();
+                for (const auto& w : j.value("whispers", json::array())) {
+                    Line l{ w.value("who", std::string{}), w.value("text", std::string{}), w.value("player", false), w.value("group", std::string{}),
+                        w.value("with", std::string{}) };
+                    if (!l.with.empty()) g_whispers.push_back(std::move(l));
+                }
+                g_lastWhisperFrom = j.value("lastWhisperFrom", std::string{});
                 logger::info("World chat: {} line(s), {} NPC(s) met and {} dead read from the save", g_log.size(), g_met.size(), g_dead.size());
             } catch (const std::exception& e) {
                 logger::warn("World chat: the saved chat could not be read: {}", e.what());
@@ -1173,5 +1422,8 @@ namespace WorldChat
         g_dead.clear();
         g_burst.clear();
         g_questSeen.clear();
+        g_whispers.clear();
+        g_whisperQueue.clear();
+        g_lastWhisperFrom.clear();
     }
 }

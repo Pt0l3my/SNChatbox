@@ -165,6 +165,7 @@ namespace UIState
             if (role != "feed") g_pageReady = true;   // the view that takes input decides whether Enter can open
             host->CallRole(role, "cbInit", Util::Dump(InitPayload(host, role)));
             if (FMR::Detected()) host->CallRole(role, "cbFmr", FMR::Snapshot());
+            WorldChat::PushPage();   // the channel's list, for the name menu, /who and Tab completion
             ApplyVisibility();
             return;
         }
@@ -177,23 +178,52 @@ namespace UIState
                 logger::debug("Ignored a send that arrived after the box closed");
                 return;
             }
-            // The World channel: the page's channel, or WoW's /w, /1 and /world in front of the line.
+            // The World channel: the page's channel, or WoW's /1 and /world in front of the line; /w, /whisper,
+            // /t and /tell whisper (the page sends those as "whisper" when World chat is on), /r replies.
             std::string text = arg;
             bool world = command == "world";
             const auto lower = Util::Lower(text);
-            for (const char* prefix : { "/world ", "/w ", "/1 " }) {
+            for (const char* prefix : { "/world ", "/1 " }) {
                 if (lower.starts_with(prefix)) {
                     world = true;
                     text = text.substr(std::strlen(prefix));
                     break;
                 }
             }
-            if (world) {
+            bool done = false;
+            if (!world) {
+                for (const char* prefix : { "/w ", "/whisper ", "/t ", "/tell " }) {
+                    if (lower.starts_with(prefix)) {
+                        WorldChat::WhisperCommand(text.substr(std::strlen(prefix)));
+                        done = true;
+                        break;
+                    }
+                }
+                if (!done && lower.starts_with("/r ")) {
+                    WorldChat::Reply(text.substr(3));
+                    done = true;
+                }
+            }
+            if (done) {
+            } else if (world) {
                 WorldChat::PlayerSays(text);
             } else {
                 SkyNet::HandleInput(text);
             }
             if (Config::CloseAfterSend()) Close();
+        } else if (command == "whisper") {
+            if (!g_open.load()) return;
+            try {
+                const auto j = json::parse(arg);
+                WorldChat::PlayerWhispers(j.value("to", std::string{}), j.value("text", std::string{}));
+            } catch (...) {
+                logger::warn("page sent a whisper that is not JSON");
+            }
+            if (Config::CloseAfterSend()) Close();
+        } else if (command == "wcignore") {
+            WorldChat::Ignore(arg);
+        } else if (command == "wcunignore") {
+            WorldChat::Unignore(arg);
         } else if (command == "close") {
             Close();
         } else if (command == "settings") {

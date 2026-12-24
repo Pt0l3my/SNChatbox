@@ -76,7 +76,10 @@ namespace Chat
             while (!g_recent.empty() && now - g_recent.front().when > kDupWindow) g_recent.pop_front();
 
             // The player's line is echoed when sent and again when SN reports it, under whatever name SN uses.
-            const std::string speakerKey = category == kSnPlayer ? "\x01player" : Util::Lower(Util::Trim(speaker));
+            // A whisper and its answer have the same speaker (the other person); the direction tells them apart.
+            const std::string speakerKey = category == kSnPlayer ? "\x01player" :
+                                           category == kWhisper  ? Util::Lower(Util::Trim(speaker)) + "\x01" + std::string(target) :
+                                                                   Util::Lower(Util::Trim(speaker));
             const std::string textKey = TextKey(clean);
             if (!old) {
                 for (const auto& r : g_recent) {

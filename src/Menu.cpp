@@ -176,8 +176,9 @@ namespace
 
         Toggle(v, "worldChat", "World chat",
             "Skyrim's notable people talk in a World channel of the chatbox, like a World of Warcraft world chat. Write "
-            "to it with /w (or /1) in front of a line, or switch the box to World with its World tab or by clicking "
-            "Say. Needs SkyrimNet.");
+            "to it with /1 or /world in front of a line, or switch the box to World with its World tab or by clicking "
+            "Say. /w Name whispers to one of them, /r answers the last whisper; click a name to whisper, right-click it "
+            "for more. Needs SkyrimNet.");
         BeginDisabled(!v.value("worldChat", true));
 
         SeparatorText("How much they talk");
@@ -203,14 +204,15 @@ namespace
 
         SeparatorText("The network in the world");
         Toggle(v, "wcRemember", "They remember the chat",
-            "Each conversation becomes a SkyrimNet memory for those who wrote in it and for your followers, so they can "
-            "bring it up face to face.");
+            "Each conversation becomes a SkyrimNet memory for those who wrote in it and for your followers, and each "
+            "whisper for the one you whispered, so they can bring it up face to face.");
         Toggle(v, "wcAware", "Everyone knows the network exists",
             "SkyrimNet world knowledge: NPCs know Skyrim's notable people share this chat (common folk are not in it).");
         BeginDisabled(!v.value("wcAware", true));
         Toggle(v, "wcLore", "With a lore reason for it",
-            "The Tonal Lattice: Dwemer resonance stones tuned with aetherium, woken by Calcelmo and the College after "
-            "the Eye of Magnus. Also told to those in the chat.");
+            "The Dwemer machinery beneath Skyrim never stopped: Blackreach and the old tonal works still hum, and Dwemer "
+            "resonators found in the ruins send words through that hum. Already there in a new game; nothing to unlock. "
+            "Also told to those in the chat.");
         EndDisabled();
 
         SeparatorText("Who is in it");
@@ -246,7 +248,7 @@ namespace
             }
         }
         const auto removed = v.value("wcRemoved", json::array());
-        if (removed.is_array() && !removed.empty() && CollapsingHeader(std::format("Taken out ({})###wcRemoved", removed.size()).c_str())) {
+        if (removed.is_array() && !removed.empty() && CollapsingHeader(std::format("Taken out or ignored ({})###wcRemoved", removed.size()).c_str())) {
             for (const auto& r : removed) {
                 if (!r.is_string()) continue;
                 const auto name = r.get<std::string>();

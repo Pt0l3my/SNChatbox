@@ -70,6 +70,8 @@ namespace Chat
     inline constexpr auto kNotification = "notification";
     inline constexpr auto kSystem = "system";
     inline constexpr auto kWorld = "world";   // the World channel (WorldChat); target "you" or "divine" marks the poster
+    inline constexpr auto kWhisper = "whisper";   // World chat whispers; speaker = the other person, target "to" (yours)
+                                                  // or "from" (theirs), ":divine" added for a Prince or a Divine
 
     // Thread-safe. Drops a line the same speaker said within the last few seconds (SN and the game can both
     // report one line; the player's own line is echoed locally and comes back as an SN event).
@@ -172,8 +174,13 @@ namespace WorldChat
     void Init();                                     // kDataLoaded, after SkyNet::Init
     void SetWorldReady(bool ready);                  // load events (game thread)
     void PlayerSays(const std::string& text);        // game thread: a line the player wrote to World
+    void PlayerWhispers(const std::string& to, const std::string& text);   // a whisper to one person (WoW's /w)
+    void WhisperCommand(const std::string& rest);    // "Name text" after /w: the longest name in the channel first
+    void Reply(const std::string& text);             // WoW's /r: to whoever whispered last
+    void Ignore(const std::string& name);            // out of the channel (wcRemoved), with WoW's notice
+    void Unignore(const std::string& name);
     bool Enabled();
-    void PushPage();                                 // window.cbWorld({enabled})
+    void PushPage();                                 // window.cbWorld({enabled, roster, ignored, dead})
     void OnSetting(const std::string& key);          // after Config::Set of a World chat setting; any thread
     struct RosterRow
     {

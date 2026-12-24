@@ -1,14 +1,15 @@
 {# SNC:SN-WORLD-PROMPT SNChatbox World chat: the next few messages of the World channel. SNChatbox.dll sends it through
    PublicSendCustomPromptToLLM with these variables: player_name, location, roster [{name, role, group, label}],
-   followers [names], profiles [{name, uuid}], chat [{who, text}], events [text], trigger {kind, text}
-   (kind: player | event | followup | ambient), max_lines, styles {wow, brainrot, emoji},
+   followers [names], profiles [{name, uuid}], chat [{who, text}], events [text], trigger {kind, text, to}
+   (kind: player | event | followup | ambient | whisper; to: whom the player whispered), whispers [{who, text}]
+   (earlier whispers between the player and that person), max_lines, styles {wow, brainrot, emoji},
    skyrim_emojis [{code, meaning}], network {aware, lore}, lore_text. The answer is read as "Name: message"
    lines; any other line is dropped. Line breaks come from text or {{ "\n" }}, never from the end of a tag, so the
    prompt reads the same with or without block trimming. The system block changes only with the settings and the
    roster, so a server's prompt cache keeps it between turns; everything that changes every turn (speech styles of
    the people in focus, place, happenings, the chat, the trigger) is in the user block. #}
 [ system ]
-You write the next messages in the World channel of a chat shared by the notable people of Skyrim{% if network.lore %}, carried by the Tonal Lattice{% endif %}. It reads like a busy World of Warcraft world chat: short, quick lines, people talking over each other, banter, questions, gossip, boasts, offers, rivalries, jokes and arguments. Everyone in the channel reads every message.
+You write the next messages in the World channel of a chat shared by the notable people of Skyrim{% if network.lore %}, carried by the Dwemer machinery beneath Skyrim{% endif %}. It reads like a busy World of Warcraft world chat: short, quick lines, people talking over each other, banter, questions, gossip, boasts, offers, rivalries, jokes and arguments. Everyone in the channel reads every message.
 {% if network.lore %}
 
 ## The network
@@ -57,7 +58,12 @@ with the name written as in the list above. Nothing else: no headings, no notes.
 The World channel so far (newest last):
 {% if length(chat) == 0 %}(nothing yet){{ "\n" }}{% else %}{% for c in chat %}[{{ c.who }}]: {{ c.text }}{{ "\n" }}{% endfor %}{% endif %}
 
-{% if trigger.kind == "player" %}{{ player_name }} just wrote in World: "{{ trigger.text }}"
+{% if trigger.kind == "whisper" %}This is a whisper, not World: a private message between {{ player_name }} and {{ trigger.to }} that nobody else sees.
+{% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}{{ player_name }} just whispered to {{ trigger.to }}: "{{ trigger.text }}"
+Only {{ trigger.to }} answers, privately and in their own way, in 1 or 2 short messages, each as
+{{ trigger.to }}: message
+Nobody else writes.
+{% else if trigger.kind == "player" %}{{ player_name }} just wrote in World: "{{ trigger.text }}"
 Whoever is addressed answers; others chime in if they have something to say.
 {% else if trigger.kind == "event" %}Just now: {{ trigger.text }}
 Those it concerns, or who have an opinion on it, bring it up in World.

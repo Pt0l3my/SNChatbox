@@ -42,7 +42,12 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
 | `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
 | `/transform text` | Let SkyrimNet rewrite it as your character's speech (TransformDialogue) |
-| `/w text`, `/1 text` or `/world text` | Write in World chat. `/w` alone switches the box to World, `/s` alone back to Say (`/s text` sends one line to SkyrimNet from World). Clicking the channel name (Say / [World]) left of the input switches too, and the World tab types in World |
+| `/1 text` or `/world text` | Write in World chat. Alone, `/1` switches the box to World; `/s` alone goes back to Say (`/s text` sends one line to SkyrimNet from World). Clicking the channel name left of the input switches between Say and World, and the World tab types in World |
+| `/w Name text` (or `/whisper`, `/t`, `/tell`) | Whisper to one person in World chat, as in WoW. A first name or the start of a name is enough (`/w balg hi`); Tab completes it. The box then stays on "Tell Name:" until you switch. `/w Name` alone opens the whisper |
+| `/r text` | Answer whoever whispered to you last |
+| `/who Name` | Who someone in World chat is: their role and group |
+| Click a name | Whisper to that person (names in World chat, whispers and NPC lines) |
+| Right-click a name (or Shift+click) | WoW's name menu: Whisper, Who Is, Mention (puts the name in your line), Ignore / Unignore |
 
 A plain line goes to the NPC under your crosshair. With nobody there, it goes to the last NPC who spoke to you within the last 3 minutes, if they are still close. Otherwise SkyrimNet picks who answers.
 
@@ -72,19 +77,31 @@ the settings are edited in the file:
 | `captureNotifications` | true | Log corner notifications |
 | `host` | auto | `auto`, `magelight` or `prismaui` |
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
-| `page` | | Layout, tabs, filters and styles. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
+| `page` | | Layout, tabs, filters, colours (`palette`: `wow` or `classic`) and styles. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
 
 ## World chat
 
 Skyrim's notable people share a World channel in the box and use it like a World of Warcraft world chat: short lines,
 banter, gossip, boasts, offers, questions and feuds. You can join in, and your followers read it and take part too.
 
-**Where it shows.** World chat lines show in the General tab (the **World chat** filter on the gear page hides them
-there) and on their own in the **World** tab. Each line reads `[World] [Name]: text`. Every name keeps one WoW class
-colour, yours is in your colour, and the Daedric Princes and the Divines are in legendary orange.
+**Where it shows.** World chat lines and whispers show in the General tab (the **World chat** and **Whispers** filters
+on the gear page hide them there) and on their own in the **World** tab. A World line reads `[World] [Name]: text`.
+Every name keeps one WoW class colour, yours is in your colour, and the Daedric Princes and the Divines are in
+legendary orange.
 
-**Writing in it.** Put `/w`, `/1` or `/world` in front of a line, or switch the box to World: open the World tab, type
-`/w` alone, or click the channel name left of the input. `/s` goes back to Say (SkyrimNet as usual).
+**Writing in it.** Put `/1` or `/world` in front of a line, or switch the box to World: open the World tab, type `/1`
+alone, or click the channel name left of the input. `/s` goes back to Say (SkyrimNet as usual).
+
+**Whispers.** `/w Name text` (or click the name) whispers to one person, as in WoW: `To [Name]: text` and
+`[Name] whispers: text` in whisper pink. Only that person sees it and answers, privately, in a line or two. The box
+stays on "Tell Name:" after a whisper, so you can go on; `/r` answers whoever whispered last. Anyone can be whispered,
+also someone not in the channel. Whispering the dead gets WoW's "No player named ... is currently playing", and
+whispering someone you ignore is refused. Whispers never reach World chat, and with "They remember the chat" on each
+whisper becomes a memory for the one you whispered.
+
+**The name menu.** Right-click a name (or Shift+click it) for Whisper, Who Is (their role and group), Mention (the name
+into your line) and Ignore or Unignore. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
+them on the Taken out or ignored list in the in-game menu.
 
 **Who is in it.** By default:
 - jarls and their courts (stewards, housecarls, court wizards, the great families)
@@ -119,12 +136,16 @@ messages.
 
 **The network in the world.**
 - **They remember the chat**: each conversation (after a minute of quiet, or 12 lines) becomes a SkyrimNet memory for
-  those who wrote in it and for your followers, so they can bring it up face to face.
+  those who wrote in it and for your followers, and each whisper a memory for the one you whispered, so they can bring
+  it up face to face.
 - **Everyone knows the network exists**: a SkyrimNet world knowledge entry tells every NPC that Skyrim's notable people
   share this chat.
-- **With a lore reason for it**: the Tonal Lattice, Dwemer resonance stones tuned with aetherium, woken by Calcelmo and
-  the College of Winterhold after the Eye of Magnus stirred the old tonal works. Told to every NPC and to those in the
-  chat.
+- **With a lore reason for it**: the Dwemer machinery beneath Skyrim never stopped when the Dwemer vanished.
+  Blackreach and the tonal works between the old Dwemer cities still hum, and Dwemer resonators, small brass devices
+  found in the ruins, send words through that hum to every other resonator, or to a single one for a whisper. The
+  notable people each keep one; scholars like Calcelmo and the College study them without fully understanding them.
+  It is already there in a new game: nothing has to be found or done first. Told to every NPC and to those in the chat.
+  (Resonators and the hum are this mod's invention, built from Skyrim's Dwemer lore.)
 
 The world knowledge entries are named "SNChatbox: World chat" and "SNChatbox: World chat lore" and are removed when
 switched off.
@@ -165,6 +186,26 @@ config.
 **Limits.** Roles are fixed: a jarl replaced in the civil war keeps the title until you take them out. The Princes and
 Divines are names only, with no actor behind them. Every turn is an LLM call, so the interval and the follow-up chance
 set how much World chat costs.
+
+## Colours
+
+By default every line takes the colour of its World of Warcraft chat type, name and text alike, as WoW's chat frame
+shows them. **Colours** on the gear page switches back to SkyrimNet's colours (**SkyrimNet**).
+
+| Line | WoW chat type | Colour |
+|---|---|---|
+| NPC speaking, game dialogue, overheard lines | NPC say | light yellow `#FFFF9F` |
+| You | say | white `#FFFFFF` |
+| Narration | emote | orange `#FF8040` |
+| Thoughts | NPC whisper | light pink `#FFB5EB` |
+| Notifications, the box's own lines | system | yellow `#FFFF00` |
+| Skill gains ("... increased to 34") | skill | blue `#5555FF` |
+| Items added or removed | loot | green `#00AA00` |
+| World chat | channel | peach `#FFC0C0` |
+| Whispers | whisper | pink `#FF80FF` |
+| Daedric Princes and the Divines | legendary | orange `#FF8000` |
+
+Names in World chat and whispers keep their class colours in both.
 
 ## Emojis
 

@@ -19,7 +19,11 @@
   --text: rgb(218, 210, 192);
   --muted: rgba(175, 162, 138, 0.75);
   --world: #ffc0c0;               /* World chat: the peach of WoW's world/general channels */
-  --legendary: #ff8000;           /* Daedric Princes and the Divines in World chat */
+  --whisper: #ff80ff;             /* WoW's whisper pink */
+  --legendary: #ff8000;           /* Daedric Princes and the Divines in World chat (WoW's legendary orange) */
+  --skill: #5555ff;               /* WoW's skill-up blue */
+  --loot: #00aa00;                /* WoW's loot green */
+  --money: #ffff00;               /* WoW's money and system yellow */
   --font-serif: Georgia, 'Times New Roman', serif;
   --font-sans: 'Bahnschrift', 'Segoe UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif;
   --font-ui: system-ui, 'Segoe UI', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', sans-serif;
@@ -199,6 +203,19 @@ body.noemo-ambient .lem.e-ambient, body.noemo-notification .lem.e-notification, 
 .cat-sn_thought { --c: var(--thought); }
 .cat-notification { --c: var(--notice); }
 .cat-system { --c: var(--system); }
+/* WoW palette (the default; "Colours" on the gear page): each line in its WoW chat type's colour, name and text
+   alike, as WoW's chat frame shows them. NPC speech = monster say, your lines = say, narration = emote, thoughts =
+   monster whisper, notifications and the box's own lines = system (skill gains blue, items loot green). */
+body.pal-wow {
+  --npc: #ffff9f; --player: #ffffff; --narration: #ff8040; --thought: #ffb5eb;
+  --system: #ffff00; --notice: #ffff00; --text: #ffff9f;
+}
+body.pal-wow .msg .txt { color: var(--c); }
+body.pal-wow .msg.cat-notification.n-skill { --c: var(--skill); }
+body.pal-wow .msg.cat-notification.n-loot { --c: var(--loot); }
+body.pal-wow .msg.cat-notification.n-money { --c: var(--money); }
+body.pal-wow .msg .to { color: var(--player); }
+body.pal-wow #mode { color: var(--player); }
 /* World chat, WoW style: [World] [Name]: text. NPC names take a class colour picked from the name. */
 .cat-world { --c: var(--world); }
 .msg.cat-world .txt { color: var(--world); }
@@ -207,6 +224,23 @@ body.noemo-ambient .lem.e-ambient, body.noemo-notification .lem.e-notification, 
 .msg .wname.you { color: var(--player); }
 .msg .wname.divine { color: var(--legendary); }
 .msg .wsep { color: var(--world); margin-right: 0.25em; }
+.msg .wsep.pre { margin-right: 0.3em; }
+.cat-whisper { --c: var(--whisper); }
+.msg.cat-whisper .txt, .msg.cat-whisper .wsep { color: var(--whisper); }
+.msg .name { cursor: pointer; }
+body.open .msg .name:hover { text-decoration: underline; }
+/* The name menu: WoW's dropdown, a dark box with a light border, the name in its colour on top. */
+#nameMenu {
+  position: absolute; z-index: 20; min-width: calc(110px * var(--s)); padding: calc(4px * var(--s)) 0;
+  background: rgba(8, 8, 12, 0.94); border: 1px solid rgba(190, 190, 205, 0.55); border-radius: calc(4px * var(--s));
+  box-shadow: 0 calc(2px * var(--s)) calc(10px * var(--s)) rgba(0, 0, 0, 0.6);
+  font-family: var(--font-ui); font-size: calc(12px * var(--s)); user-select: none;
+}
+#nameMenu .nmTitle { display: block; padding: calc(2px * var(--s)) calc(12px * var(--s)) calc(4px * var(--s)); font-weight: 700; }
+#nameMenu .nmTitle.divine { color: var(--legendary); }
+#nameMenu .nmItem { padding: calc(2px * var(--s)) calc(12px * var(--s)) calc(2px * var(--s)) calc(16px * var(--s)); color: #ffffff; cursor: pointer; }
+#nameMenu .nmItem:hover { background: linear-gradient(90deg, rgba(80, 130, 255, 0.45), rgba(80, 130, 255, 0.1)); }
+#nameMenu .nmItem:last-child { color: #ffd100; }
 .semo { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin: 0 0.05em; }
 .semo svg { display: block; width: 100%; height: 100%; }
 /* Notifications and the box's own system lines: the UI font, upright, a little heavier, never dimmed. */
@@ -223,7 +257,9 @@ body.open #inputRow { display: flex; }
 }
 #mode.narrate { color: var(--narration); }
 #mode.transform { color: #c9964c; }
-#mode.world { color: var(--world); }
+#mode.world, body.pal-wow #mode.world { color: var(--world); }
+#mode.whisper, body.pal-wow #mode.whisper { color: var(--whisper); }
+body.pal-wow #mode.narrate { color: var(--narration); }
 body.hasworld #mode { cursor: pointer; }
 #input {
   flex: 1 1 auto; min-width: 0; background: transparent; color: var(--text);
@@ -320,6 +356,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         <div class="section">Show</div>
         <div id="filterRows"></div>
         <div class="row"><span>Timestamps</span><span class="toggle" id="timesToggle"></span></div>
+        <div class="row"><span>Colours</span><span class="seg" id="palSeg"><button data-pal="wow">WoW</button><button data-pal="classic">SkyrimNet</button></span></div>
         <div class="row"><span>Fade lines after</span><span class="seg" id="fadeSeg"></span></div>
         <div class="row"><span>Log</span><button class="btn" id="clearBtn">Clear</button></div>
         <div class="section">Emojis</div>
@@ -353,7 +390,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
 
   var CATS = [
     ['sn_npc', 'NPC'], ['sn_player', 'You'], ['sn_narration', 'Narration'], ['sn_thought', 'Thoughts'],
-    ['game_dialogue', 'Game'], ['game_floating', 'Ambient'], ['notification', 'Notices'], ['system', 'System'], ['world', 'World chat']
+    ['game_dialogue', 'Game'], ['game_floating', 'Ambient'], ['notification', 'Notices'], ['system', 'System'], ['world', 'World chat'], ['whisper', 'Whispers']
   ];
   var FADES = [0, 15, 30, 60, 120];
   var MAX_LINES = 400;
@@ -370,6 +407,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       // style: the log's own options (fade, timestamps). Its text and backdrop values only seed styles/backdrops once.
       style: { fontSize: 11, font: 'serif', textOpacity: 1, textOutline: 0.7, bgIdle: 0.30, bgFocus: 0.80, fadeAfter: 0, showTimestamps: false },
       tab: 'general',            // 'general' | 'world' | 'fmr' | 'split'
+      palette: 'wow',            // line colours: 'wow' (World of Warcraft's chat colours) or 'classic' (SkyrimNet's)
       split: 0.5,                // the chat half's share of the Split tab
       splitSwap: false,          // Split: FMR on the left, chat on the right
       styles: null,              // text per scope: general, fmr, splitGeneral, splitFmr
@@ -381,7 +419,12 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     fmrDetected: false,
     uitDetected: false,
     worldEnabled: false,       // World chat is on in the plugin
-    channel: 'say',            // where Enter sends: 'say' (SkyrimNet) or 'world'
+    worldRoster: [],           // [{name, role, group}] in the World channel (the plugin's cbWorld)
+    worldIgnored: [],          // names taken out or ignored
+    worldDead: [],             // lowercase names that died in this game
+    lastWhisperFrom: '',       // for /r
+    whisperTo: '',             // the whisper channel's person
+    channel: 'say',            // where Enter sends: 'say' (SkyrimNet), 'world' or 'whisper'
     fmrData: null,
     editScope: 'general',
     history: [],
@@ -499,6 +542,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     st.split = clamp(num(st.split, 0.5), 0.15, 0.85);
     st.splitSwap = st.splitSwap === true;
     if (VIEW_TABS.indexOf(st.tab) < 0) st.tab = 'general';
+    if (st.palette !== 'classic') st.palette = 'wow';
   }
   function fmrAvailable() { return state.fmrDetected && state.settings.fmr && state.settings.fmr.enabled !== false; }
   function worldAvailable() { return state.worldEnabled === true; }
@@ -539,6 +583,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var st = state.settings, tab = currentTab(), body = document.body;
     body.classList.toggle('hasfmr', fmrAvailable());
     body.classList.toggle('hasworld', worldAvailable());
+    body.classList.toggle('pal-wow', st.palette !== 'classic');
     body.classList.toggle('swap', st.splitSwap === true);
     EMOJI_TOGGLES.forEach(function (t) { body.classList.toggle('noemo-' + t[0], st.emoji[t[0]] === false); });
     VIEW_TABS.forEach(function (t) { body.classList.toggle('tab-' + t, t === tab); });
@@ -583,6 +628,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     $('fmrToggle').classList.toggle('on', st.fmr.enabled !== false);
     $('uitRow').classList.toggle('hide', !state.uitDetected);
     $('uitToggle').classList.toggle('on', st.uit.hide !== false);
+    var palBtns = $('palSeg').children;
+    for (var pb = 0; pb < palBtns.length; pb++) palBtns[pb].classList.toggle('on', palBtns[pb].getAttribute('data-pal') === st.palette);
     var labelBtns = $('fmrLabelSeg').children;
     for (var lb = 0; lb < labelBtns.length; lb++) labelBtns[lb].classList.toggle('on', labelBtns[lb].getAttribute('data-labels') === st.fmr.labels);
     var emoRows = $('emojiRows').querySelectorAll('.toggle');
@@ -600,7 +647,9 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   // Sample rows on the settings page, so the text settings can be judged while the panes are hidden.
   var PREVIEW = [
     { cat: 'sn_npc', speaker: 'Lydia', text: '[emotion-amusement]I am sworn to carry your burdens. [sighs]' },
-    { cat: 'notification', speaker: '', text: 'Quest started: The Golden Claw' }
+    { cat: 'notification', speaker: '', text: 'Quest started: The Golden Claw' },
+    { cat: 'world', speaker: 'Balgruuf the Greater', text: 'anyone seen a dragon near whiterun?? :dragon:' },
+    { cat: 'whisper', speaker: 'Lydia', target: 'from', text: 'i can carry that cheese wheel for u' }
   ];
   var PREVIEW_FMR = [
     { name: 'Lydia', loaded: true, dist: 300, cycleDay: 3, egg: 0, conceived: 12.4, insem: 15, father: 'Farkas', fatherPlayer: false },
@@ -786,14 +835,14 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   }
 
   function filterOn(cat) { return state.settings.filters[cat] !== false; }
-  // The World tab shows the World chat lines only, whatever the filters say; the other tabs follow the filters.
-  function lineVisible(cat) { return currentTab() === 'world' ? cat === 'world' : filterOn(cat); }
+  // The World tab shows World chat and whispers only, whatever the filters say; the other tabs follow the filters.
+  function lineVisible(cat) { return currentTab() === 'world' ? (cat === 'world' || cat === 'whisper') : filterOn(cat); }
 
   function renderChips() {
     var host = $('filterRows');
     host.innerHTML = '';
     CATS.forEach(function (c) {
-      if (c[0] === 'world' && !worldAvailable()) return;
+      if ((c[0] === 'world' || c[0] === 'whisper') && !worldAvailable()) return;
       var row = document.createElement('div');
       row.className = 'row';
       var label = document.createElement('span');
@@ -989,13 +1038,16 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     if (!state.settings.style.showTimestamps) t.style.display = 'none';
     el.appendChild(t);
     if (m.cat === 'world') return worldLine(el, m);
+    if (m.cat === 'whisper') return whisperLine(el, m);
+    if (m.cat === 'notification') el.className += ' ' + noticeKind(String(m.text));
     var le = LINE_EMOJI[m.cat];
     if (le) el.appendChild(emoSpan('lem e-' + le[0], le[1], le[2]));
 
     if (showWho) {
       var w = document.createElement('span');
-      w.className = 'who';
+      w.className = 'who' + (m.cat !== 'sn_player' ? ' name' : '');
       w.textContent = who;
+      w.dataset.name = who;
       el.appendChild(w);
       if (m.cat === 'sn_player' && m.target) {
         var to = document.createElement('span');
@@ -1035,8 +1087,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var who = m.speaker || '?';
     el.dataset.who = 'world:';   // a World chat run reads as one block, set apart from the lines around it
     el.appendChild(span('chan', '[World]'));
-    var nm = span('wname' + (m.target === 'you' ? ' you' : m.target === 'divine' ? ' divine' : ''), '[' + who + ']');
-    if (m.target !== 'you' && m.target !== 'divine') nm.style.color = classColor(who);
+    var nm = m.target === 'you' ? span('wname you', '[' + who + ']') : nameSpan(who, m.target === 'divine');
     el.appendChild(nm);
     el.appendChild(span('wsep', ':'));
     var txt = span('txt', '');
@@ -1045,6 +1096,116 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     if (!lineVisible(m.cat)) el.style.display = 'none';
     return el;
   }
+
+  // Whispers, WoW style: "[Name] whispers: text" (theirs) and "To [Name]: text" (yours), all in whisper pink.
+  function whisperLine(el, m) {
+    var who = m.speaker || '?', t = String(m.target || ''), mine = t.indexOf('to') === 0, divine = /:divine$/.test(t);
+    el.dataset.who = 'world:';
+    if (!mine) state.lastWhisperFrom = who;
+    if (mine) el.appendChild(span('wsep pre', 'To'));
+    var nm = nameSpan(who, divine);
+    el.appendChild(nm);
+    el.appendChild(span('wsep', mine ? ':' : ' whispers:'));
+    var txt = span('txt', '');
+    appendWorldText(txt, String(m.text));
+    el.appendChild(txt);
+    if (!lineVisible(m.cat)) el.style.display = 'none';
+    return el;
+  }
+  // A clickable name in brackets: left-click whispers, right-click (or Shift+click) opens the name menu.
+  function nameSpan(who, divine) {
+    var nm = span('wname name' + (divine ? ' divine' : ''), '[' + who + ']');
+    if (!divine) nm.style.color = classColor(who);
+    nm.dataset.name = who;
+    return nm;
+  }
+
+  // Skyrim notifications, sorted into WoW's message colours: skill gains (blue), items (loot green), the rest system.
+  function noticeKind(text) {
+    if (/\b(increased to|has increased)\b/i.test(text)) return 'n-skill';
+    if (/\b(gold|septims?)\b.*\b(added|removed)\b/i.test(text)) return 'n-money';
+    if (/\b(added|removed)\s*$/i.test(text)) return 'n-loot';
+    return 'n-system';
+  }
+
+  // ---- the name menu (WoW's unit popup) ---------------------------------------------------------------------------
+  var GROUP_NAMES = { court: 'Jarls and courts', faction: 'Guild and faction leaders', legend: 'Legends',
+                      divine: 'Daedric Princes and the Divines', follower: 'Your followers', met: 'Met on your travels',
+                      added: 'Added by you' };
+  function rosterEntry(name) {
+    var nl = String(name).toLowerCase();
+    for (var i = 0; i < (state.worldRoster || []).length; i++) if (state.worldRoster[i].name.toLowerCase() === nl) return state.worldRoster[i];
+    return null;
+  }
+  function isIgnored(name) {
+    var nl = String(name).toLowerCase();
+    return (state.worldIgnored || []).some(function (n) { return String(n).toLowerCase() === nl; });
+  }
+  function localSystem(text) { addLine({ cat: 'system', speaker: '', text: text, time: Date.now() }); }
+  // WoW's /who, from the channel's list: "[Name]: role - group".
+  function whoIs(name) {
+    var e = rosterEntry(name);
+    if (e) { localSystem('[' + e.name + ']: ' + (e.role ? e.role + ' - ' : '') + (GROUP_NAMES[e.group] || e.group)); return; }
+    var nl = String(name).toLowerCase(), dead = (state.worldDead || []).filter(function (d) { return d === nl || d.indexOf(nl + ' ') === 0; });
+    if (dead.length) { localSystem("No player named '" + (dead.length === 1 ? dead[0] : name) + "' is currently playing."); return; }
+    localSystem(isIgnored(name) ? name + ' is on your ignore list.' : name + ' is not in the World channel.');
+  }
+  function startWhisper(name) {
+    if (!worldAvailable() || !name || name === state.player) return;
+    setChannel('whisper', name);
+    input.focus();
+  }
+  function insertName(name) {
+    var a = input.selectionStart || input.value.length, b = input.selectionEnd || a;
+    input.value = input.value.slice(0, a) + name + ' ' + input.value.slice(b);
+    input.focus();
+    input.selectionStart = input.selectionEnd = a + name.length + 1;
+    updateMode();
+  }
+  var nameMenu = null;
+  function closeNameMenu() { if (nameMenu) { nameMenu.remove(); nameMenu = null; } }
+  function openNameMenu(name, x, y) {
+    closeNameMenu();
+    if (!worldAvailable() || !name || name === state.player) return;
+    var e = rosterEntry(name), ign = isIgnored(name);
+    var items = [['Whisper', function () { startWhisper(name); }], ['Who Is', function () { whoIs(name); }],
+                 ['Mention', function () { insertName(name); }]];
+    if (e || ign) items.push([ign ? 'Unignore' : 'Ignore', function () { send(ign ? 'wcunignore' : 'wcignore', name); }]);
+    items.push(['Cancel', function () {}]);
+    nameMenu = document.createElement('div');
+    nameMenu.id = 'nameMenu';
+    var title = span('nmTitle', name);
+    if (!(e && e.group === 'divine')) title.style.color = classColor(name); else title.className += ' divine';
+    nameMenu.appendChild(title);
+    items.forEach(function (it) {
+      var d = document.createElement('div');
+      d.className = 'nmItem';
+      d.textContent = it[0];
+      d.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+      d.addEventListener('click', function (ev) { ev.stopPropagation(); closeNameMenu(); it[1](); if (it[0] !== 'Whisper' && it[0] !== 'Mention') input.focus(); });
+      nameMenu.appendChild(d);
+    });
+    box.appendChild(nameMenu);
+    var r = box.getBoundingClientRect(), w = nameMenu.offsetWidth, h = nameMenu.offsetHeight;
+    nameMenu.style.left = Math.max(0, Math.min(x - r.left, r.width - w - 2)) + 'px';
+    nameMenu.style.top = Math.max(0, Math.min(y - r.top, r.height - h - 2)) + 'px';
+  }
+  var lastMenuAt = 0;
+  log.addEventListener('mousedown', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('.name') : null;
+    if (!t) { closeNameMenu(); return; }
+    if (!state.open || !worldAvailable()) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.button === 2 || (ev.button === 0 && ev.shiftKey)) { lastMenuAt = Date.now(); openNameMenu(t.dataset.name, ev.clientX, ev.clientY); }
+    else if (ev.button === 0) { closeNameMenu(); startWhisper(t.dataset.name); }
+  });
+  log.addEventListener('contextmenu', function (ev) {
+    ev.preventDefault();
+    var t = ev.target && ev.target.closest ? ev.target.closest('.name') : null;
+    if (t && state.open && worldAvailable() && Date.now() - lastMenuAt > 300) openNameMenu(t.dataset.name, ev.clientX, ev.clientY);
+  });
+  document.addEventListener('mousedown', function (ev) { if (nameMenu && !nameMenu.contains(ev.target)) closeNameMenu(); }, true);
 
   // Skyrim emojis, written :code: in World chat (the plugin gives the model the same list). 16 x 16 drawings.
   var SKYRIM_EMOJI = {
@@ -1133,17 +1294,42 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   setInterval(fadeTick, 1000);
 
   // ---- input --------------------------------------------------------------------------------------------------
-  // Where a line goes: "/w", "/1" or "/world" in front sends it to World chat, "/s" or "/say" to SkyrimNet; alone,
-  // they switch the channel. Without a prefix it goes to the current channel (World in the World tab).
+  // Where a line goes, as in WoW: "/1" or "/world" in front sends it to World chat, "/s" or "/say" to SkyrimNet,
+  // "/w Name" (or /whisper, /t, /tell) whispers to one person, "/r" answers the last whisper. Alone, they switch the
+  // channel ("/w Name" alone too). Without a prefix a line goes to the current channel (World in the World tab).
+  // The whisper channel sticks while the box is open, as WoW's does.
+  function rosterNames() { return (state.worldRoster || []).map(function (m) { return m.name; }); }
+  // "Name text" after /w: the longest channel name at the start, else the only name starting with the first word,
+  // else the first word as typed (anyone can be whispered).
+  function splitWhisper(rest) {
+    var lower = rest.toLowerCase(), best = '';
+    rosterNames().forEach(function (n) {
+      var nl = n.toLowerCase();
+      if (nl.length > best.length && lower.indexOf(nl) === 0 && (lower.length === nl.length || lower.charAt(nl.length) === ' ')) best = n;
+    });
+    if (best) return { to: best, text: rest.slice(best.length).replace(/^\s+/, '') };
+    var word = rest.split(/\s+/)[0] || '', wl = word.toLowerCase();
+    var starts = wl ? rosterNames().filter(function (n) { return n.toLowerCase().indexOf(wl) === 0; }) : [];
+    return { to: starts.length === 1 ? starts[0] : word, text: rest.slice(word.length).replace(/^\s+/, '') };
+  }
   function channelOf(v) {
     if (!worldAvailable()) return { ch: 'say', text: v, bare: false };
-    var m = /^\/(w|1|world|s|say)(\s+|$)/i.exec(v);
-    if (!m) return { ch: state.channel, text: v, bare: false };
+    var m = /^\/(w|whisper|t|tell)(\s+|$)/i.exec(v);
+    if (m) {
+      var w = splitWhisper(v.slice(m[0].length));
+      return { ch: 'whisper', to: w.to, text: w.text, bare: !w.text.trim() };
+    }
+    m = /^\/r(\s+|$)/i.exec(v);
+    if (m) return { ch: 'whisper', to: state.lastWhisperFrom, text: v.slice(m[0].length), bare: !v.slice(m[0].length).trim(), reply: true };
+    m = /^\/(1|world|s|say)(\s+|$)/i.exec(v);
+    if (!m) return { ch: state.channel, to: state.whisperTo, text: v, bare: false };
     return { ch: /^(s|say)$/i.test(m[1]) ? 'say' : 'world', text: v.slice(m[0].length), bare: !v.slice(m[0].length).trim() };
   }
-  function setChannel(ch) {
-    state.channel = ch === 'world' && worldAvailable() ? 'world' : 'say';
-    input.placeholder = state.channel === 'world' ? 'Message World chat...' : 'Say something...';
+  function setChannel(ch, to) {
+    state.channel = worldAvailable() && (ch === 'world' || (ch === 'whisper' && to)) ? ch : 'say';
+    state.whisperTo = state.channel === 'whisper' ? to : '';
+    input.placeholder = state.channel === 'world' ? 'Message World chat...' :
+      state.channel === 'whisper' ? 'Whisper to ' + state.whisperTo + '...' : 'Say something...';
     modeEl.title = worldAvailable() ? 'Click: Say / World chat' : '';
     updateMode();
   }
@@ -1153,6 +1339,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var v = c.ch === 'say' ? c.text : input.value, lower = v.toLowerCase();
     var label = 'Say', cls = '';
     if (c.ch === 'world') { label = '[World]'; cls = 'world'; }
+    else if (c.ch === 'whisper') { label = 'Tell ' + (c.to || '?') + ':'; cls = 'whisper'; }
     else if (v.charAt(0) === '!' || lower.indexOf('/narrate ') === 0) { label = 'Narrate'; cls = 'narrate'; }
     else if (lower.indexOf('/transform ') === 0) { label = 'Transform'; cls = 'transform'; }
     else if (v.charAt(0) === '@') { label = '→ ' + (matchName(v.slice(1)) || '?'); }
@@ -1174,11 +1361,17 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     return '';
   }
 
-  var suggestSel = 0, suggestList = [];
+  var suggestSel = 0, suggestList = [], suggestPrefix = '@';
   function updateSuggest() {
     var v = input.value;
     suggestList = [];
-    if (v.charAt(0) === '@' && v.indexOf(' ') < 0 && channelOf(v).ch === 'say') {
+    var wm = worldAvailable() && /^\/(w|whisper|t|tell)\s+(.*)$/i.exec(v);
+    if (wm && rosterNames().every(function (n) { return wm[2].toLowerCase().indexOf(n.toLowerCase() + ' ') !== 0; })) {
+      var wp = wm[2].toLowerCase();
+      suggestPrefix = '/' + wm[1] + ' ';
+      suggestList = wp ? rosterNames().filter(function (n) { return n.toLowerCase().indexOf(wp) === 0 && n.toLowerCase() !== wp; }).slice(0, 8) : [];
+    } else if (v.charAt(0) === '@' && v.indexOf(' ') < 0 && channelOf(v).ch === 'say') {
+      suggestPrefix = '@';
       var part = v.slice(1).toLowerCase();
       suggestList = state.names.filter(function (n) { return n.toLowerCase().indexOf(part) === 0; }).slice(0, 8);
     }
@@ -1197,7 +1390,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
 
   function pickSuggest(i) {
     if (!suggestList[i]) return;
-    input.value = '@' + suggestList[i] + ' ';
+    input.value = suggestPrefix + suggestList[i] + ' ';
     suggestSel = 0;
     updateMode();
     input.focus();
@@ -1208,7 +1401,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   modeEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
   modeEl.addEventListener('click', function () {
     if (!worldAvailable()) return;
-    setChannel(state.channel === 'world' ? 'say' : 'world');
+    setChannel(state.channel === 'say' ? 'world' : 'say');
     input.focus();
   });
 
@@ -1216,7 +1409,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   input.addEventListener('keydown', function (e) {
     // The key that opened the box, its auto-repeat, and anything in the first 200 ms are not typing.
     if (e.key === 'Enter' && (e.repeat || Date.now() - state.openedAt < 200)) { e.preventDefault(); return; }
-    if (suggestList.length && (e.key === 'Tab' || (e.key === 'Enter' && input.value.indexOf(' ') < 0))) {
+    if (suggestList.length && (e.key === 'Tab' || (e.key === 'Enter' && suggestPrefix === '@' && input.value.indexOf(' ') < 0))) {
       e.preventDefault(); pickSuggest(suggestSel); return;
     }
     if (suggestList.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -1229,18 +1422,29 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       e.preventDefault();
       var text = input.value.trim();
       if (!text) { close(); return; }
+      var who = worldAvailable() && /^\/who\s+(.+)$/i.exec(text);
+      if (who) { input.value = ''; whoIs(splitWhisper(who[1].trim()).to || who[1].trim()); return; }
       var c = channelOf(text);
-      if (c.bare) { input.value = ''; setChannel(c.ch); return; }   // "/w" or "/s" alone: switch channel
+      if (c.ch === 'whisper' && !c.to) {
+        localSystem(c.reply ? 'Nobody has whispered to you yet.' : 'Whisper whom? /w Name message');
+        return;
+      }
+      if (c.bare) { input.value = ''; setChannel(c.ch, c.to); return; }   // "/1", "/s", "/w Name" or "/r" alone: switch
       state.history.push(text);
       if (state.history.length > 50) state.history.shift();
       state.historyPos = -1;
       input.value = '';
-      updateMode();
-      if (c.ch === 'world') send('world', c.text.trim());
-      else send('send', c.text.trim());
+      if (c.ch === 'whisper') {
+        send('whisper', JSON.stringify({ to: c.to, text: c.text.trim() }));
+        setChannel('whisper', c.to);   // WoW keeps the edit box on the whisper
+      } else {
+        updateMode();
+        if (c.ch === 'world') send('world', c.text.trim());
+        else send('send', c.text.trim());
+      }
       return;
     }
-    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (nameMenu) { closeNameMenu(); return; } close(); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       if (!state.history.length) return;
       e.preventDefault();
@@ -1414,6 +1618,13 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     state.settings.uit.hide = state.settings.uit.hide === false;
     saveStyle();
   });
+  $('palSeg').addEventListener('click', function (e) {
+    var v = e.target.getAttribute && e.target.getAttribute('data-pal');
+    if (!v) return;
+    state.settings.palette = v;
+    saveStyle();
+    renderPreview();
+  });
   $('fmrLabelSeg').addEventListener('click', function (e) {
     var v = e.target.getAttribute && e.target.getAttribute('data-labels');
     if (!v) return;
@@ -1519,6 +1730,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   window.cbWorld = guarded('cbWorld', function (arg) {
     var d = parse(arg);
     state.worldEnabled = !!d.enabled;
+    if (Array.isArray(d.roster)) state.worldRoster = d.roster;
+    if (Array.isArray(d.ignored)) state.worldIgnored = d.ignored;
+    if (Array.isArray(d.dead)) state.worldDead = d.dead;
+    if (!state.worldEnabled) closeNameMenu();
     renderChips();
     applyStyle();
     applyFilters();
@@ -1544,6 +1759,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
 
   window.cbBlur = guarded('cbBlur', function () {
     state.open = false;
+    closeNameMenu();
     document.body.classList.remove('open');
     setSettings(false);
     suggest.style.display = 'none';
@@ -1575,6 +1791,12 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       { name: 'Ragnhild', loaded: false, dist: null, cycleDay: 5, egg: 0, conceived: null, insem: null },
       { name: 'Ysolda', loaded: false, dist: null, cycleDay: 11, egg: 0, conceived: null, insem: 1.2, father: 'Mikael', fertility: true }
     ] };
+  var DEMO_ROSTER = [
+    { name: 'Balgruuf the Greater', role: 'Jarl of Whiterun', group: 'court' }, { name: 'Ulfric Stormcloak', role: 'Jarl of Windhelm', group: 'court' },
+    { name: 'Elisif the Fair', role: 'Jarl of Solitude', group: 'court' }, { name: 'Lydia', role: 'follower of Dragonborn', group: 'follower' },
+    { name: 'Sheogorath', role: 'Daedric Prince of madness', group: 'divine' }, { name: 'Azura', role: 'Daedric Prince of dusk and dawn', group: 'divine' },
+    { name: "M'aiq the Liar", role: 'a Khajiit wanderer who tells tall tales', group: 'legend' }];
+  var DEMO_WORLD = { enabled: true, roster: DEMO_ROSTER.slice(), ignored: [], dead: ['kodlak whitemane'] };
   if (typeof window.sncb !== 'function' && /[?&]demo\b/.test(location.search)) {
     window.sncb = function (raw) {
       var parts = raw.split('\u001f'), cmd = parts[0], data = parts[1];
@@ -1582,6 +1804,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         var withFmr = /[?&]fmr\b/.test(location.search);
         if (withFmr) setTimeout(function () { window.cbFmr(JSON.stringify(DEMO_FMR)); }, 30);
         var noWorld = /[?&]noworld\b/.test(location.search);
+        if (!noWorld) setTimeout(function () { window.cbWorld(JSON.stringify(DEMO_WORLD)); }, 20);
         window.cbInit(JSON.stringify({ player: 'Dragonborn', fmr: withFmr, world: !noWorld, messages: [
           { cat: 'sn_npc', speaker: 'Lydia', text: 'I am sworn to carry your burdens. Though I would rather not carry that cheese wheel.', time: Date.now() - 60000 },
           { cat: 'sn_player', speaker: 'Dragonborn', target: 'Lydia', text: 'It is a very good cheese wheel.', time: Date.now() - 50000 },
@@ -1594,11 +1817,29 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
           { cat: 'world', speaker: 'Elisif the Fair', text: '@Ulfric u killed my husband with a shout. ratio + L', time: Date.now() - 7000 },
           { cat: 'world', speaker: 'Sheogorath', target: 'divine', text: 'Cheese for everyone! :cheese::cheese::cheese: 🧀', time: Date.now() - 6000 },
           { cat: 'world', speaker: 'Dragonborn', target: 'you', text: 'wts sweetrolls :sweetroll: pst', time: Date.now() - 5000 },
-          { cat: 'world', speaker: "M'aiq the Liar", text: ':sweetroll: :cheese: :fusrodah: :dragon: :skooma: :septim: :arrow_knee: :mudcrab: :horker: :dwemer: :mead: :nordhelm: :elderscroll: :soulgem: :daedra: :nirnroot: :notacode:', time: Date.now() - 4000 }
+          { cat: 'world', speaker: "M'aiq the Liar", text: ':sweetroll: :cheese: :fusrodah: :dragon: :skooma: :septim: :arrow_knee: :mudcrab: :horker: :dwemer: :mead: :nordhelm: :elderscroll: :soulgem: :daedra: :nirnroot: :notacode:', time: Date.now() - 4000 },
+          { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'to', text: 'u up?', time: Date.now() - 3500 },
+          { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'from', text: 'for skyrim? always', time: Date.now() - 3000 },
+          { cat: 'whisper', speaker: 'Azura', target: 'from:divine', text: 'the stars have seen your path, mortal', time: Date.now() - 2500 },
+          { cat: 'notification', speaker: '', text: 'Iron Sword added', time: Date.now() - 2000 },
+          { cat: 'notification', speaker: '', text: '125 Gold added', time: Date.now() - 1500 }
         ] }));
       }, 50);
       if (cmd === 'close') window.cbBlur();
       if (cmd === 'send') window.cbAdd(JSON.stringify({ cat: 'sn_player', speaker: 'Dragonborn', text: data, time: Date.now() }));
+      if (cmd === 'whisper') {
+        var wd = JSON.parse(data);
+        window.cbAdd(JSON.stringify({ cat: 'whisper', speaker: wd.to, target: 'to', text: wd.text, time: Date.now() }));
+        setTimeout(function () {
+          window.cbAdd(JSON.stringify({ cat: 'whisper', speaker: wd.to, target: 'from', text: 'shh not here', time: Date.now() }));
+        }, 1000);
+      }
+      if (cmd === 'wcignore' || cmd === 'wcunignore') {
+        DEMO_WORLD.ignored = cmd === 'wcignore' ? DEMO_WORLD.ignored.concat([data]) : DEMO_WORLD.ignored.filter(function (n) { return n !== data; });
+        DEMO_WORLD.roster = DEMO_ROSTER.filter(function (m) { return DEMO_WORLD.ignored.indexOf(m.name) < 0; });
+        window.cbAdd(JSON.stringify({ cat: 'system', speaker: '', text: data + (cmd === 'wcignore' ? ' is now being ignored.' : ' is no longer being ignored.'), time: Date.now() }));
+        window.cbWorld(JSON.stringify(DEMO_WORLD));
+      }
       if (cmd === 'world') {
         window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: 'you', text: data, time: Date.now() }));
         setTimeout(function () {

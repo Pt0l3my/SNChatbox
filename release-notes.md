@@ -20,7 +20,15 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - Game notifications are bright, upright and in the UI font, so they stay readable on their own; colours set by mods still show
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
-- `/w text` writes in World chat; `/w` alone switches the box to World and `/s` back to Say
+- `/1 text` writes in World chat, `/w Name text` whispers, `/r` answers the last whisper; `/1` alone switches the box to World and `/s` back to Say
+
+### New in 1.4.0: WoW chat
+
+- **Whispers**, as in WoW: `/w Name text` (or `/whisper`, `/t`, `/tell`; a first name or the start of a name is enough, Tab completes it) whispers to one person, who answers privately in a line or two. `To [Name]: text` and `[Name] whispers: text` in WoW's whisper pink. The box stays on "Tell Name:" so you can go on, and `/r` answers whoever whispered last. Anyone can be whispered; the dead get "No player named ... is currently playing". Whispers stay out of World chat, and each one becomes a SkyrimNet memory for the one you whispered (with "They remember the chat" on). **`/w` now whispers** (as in WoW): write in World chat with `/1` or `/world`
+- **Clickable names**: click a name in World chat, a whisper or an NPC line to whisper them; right-click it (or Shift+click) for WoW's name menu: Whisper, Who Is, Mention, Ignore / Unignore. `/who Name` too
+- **WoW's chat colours for every line**: NPC speech in NPC-say yellow, your lines white, narration in emote orange, thoughts in NPC-whisper pink, notifications and the box's own lines in system yellow, skill gains blue, items in loot green, World chat peach, whispers pink. **Colours** on the gear page switches back to SkyrimNet's
+- **A lore reason that needs no quest**: World chat now runs on the Dwemer machinery beneath Skyrim. Blackreach and the old tonal works never stopped humming, and Dwemer resonators from the ruins send words through that hum. It is there from the start of a new game. The world knowledge entry updates itself on the next load
+- The page gets the channel's list from the plugin (for the name menu, `/who` and Tab completion)
 
 ### New in 1.3.1: World chat's own LLM row
 
@@ -32,7 +40,7 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 
 - **A World channel in the box**, like a World of Warcraft world chat. Jarls and their courts, guild and faction leaders, main quest and DLC figures (Alduin, Paarthurnax, Miraak, Harkon, Valerica, Serana...), the Daedric Princes and the Divines, your followers and the unique NPCs you have talked to write short lines, banter, gossip, boast, trade and feud with each other
 - **They react to the world**: quests you take up, move on or end, notable deaths and dragon souls get talked about by those they concern. They answer you when you write, start topics on their own every few minutes, and keep conversations going
-- **Join in** with `/w` in front of a line, the new **World** tab, or by clicking the channel name left of the input. Lines read `[World] [Name]: text`, names in WoW class colours, the Princes and Divines in legendary orange. Your followers read the channel and take part
+- **Join in** with `/1` in front of a line, the new **World** tab, or by clicking the channel name left of the input. Lines read `[World] [Name]: text`, names in WoW class colours, the Princes and Divines in legendary orange. Your followers read the channel and take part
 - **How they write**: switches for WoW chat speak (lol, gg, glhf, nm, brb, wts, lfg...), Brainrot (skibidi, rizz, gigachad, no cap, fr fr...), both or neither, and emojis, including sixteen Skyrim emojis the box draws (:sweetroll:, :fusrodah:, :arrowknee:, :mudcrab:, :skooma:, :elderscroll:...)
 - **The network in the world**: switches for SkyrimNet memories of each conversation (for those who wrote and your followers), for every NPC knowing the network exists (SkyrimNet world knowledge), and for a lore reason for it (the Tonal Lattice: Dwemer resonance stones woken by Calcelmo and the College after the Eye of Magnus)
 - **Settings** in SKSE Menu Framework's menu, **SNChatbox > World chat**: how often they start topics, answering you, reacting to events and its cooldown, how likely conversations go on, messages per turn, languages, emojis, the network switches, who is in the channel (groups on or off, add the NPC under your crosshair or any name, take out and restore), and the SkyrimNet LLM variant

@@ -23,7 +23,7 @@ BASE = {
     "followers": ["Lydia"], "profiles": [{"name": "Ulfric Stormcloak", "uuid": 12345678901234567}],
     "chat": [{"who": "Ulfric Stormcloak", "text": "skyrim belongs to the nords"}, {"who": "Dragonborn", "text": "lol"}],
     "events": ["Dragonborn absorbed the soul of a dragon."],
-    "trigger": {"kind": "player", "text": "who wants to buy cheese"}, "max_lines": 3,
+    "trigger": {"kind": "player", "text": "who wants to buy cheese", "to": ""}, "max_lines": 3, "whispers": [],
     "styles": {"wow": True, "brainrot": False, "emoji": True},
     "skyrim_emojis": [{"code": c, "meaning": m} for c, m in emojis],
     "network": {"aware": True, "lore": True}, "lore_text": lore,
@@ -61,19 +61,25 @@ check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf th
       "\n## Output\n", "\nThe World channel so far (newest last):\n", "[ user ]\n## How some of them speak\n", "never write for Dragonborn",
       'Dragonborn just wrote in World: "who wants to buy cheese"', "[Ulfric Stormcloak]: skyrim belongs to the nords",
       "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
-      "<speech_style profile of 12345678901234567>", "Tonal Lattice", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
+      "<speech_style profile of 12345678901234567>", "Dwemer resonators", "carried by the Dwemer machinery beneath Skyrim", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
       absent=["brainrot", "No modern slang", "No emojis."])
-check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died."}),
+check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannered Mare", "to": "Ulfric Stormcloak"},
+      whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
+      want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
+            "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nNobody else writes."], absent=["just wrote in World"])
+check("first whisper", ctx(trigger={"kind": "whisper", "text": "hi", "to": "Sheogorath"}), want=["Only Sheogorath answers"],
+      absent=["Their whispers so far"])
+check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died.", "to": ""}),
       want=["Just now: Kodlak Whitemane died.", "Those it concerns"], absent=["just wrote in World"])
-check("ambient turn, quiet channel", ctx(trigger={"kind": "ambient", "text": ""}, chat=[], events=[], location=""),
+check("ambient turn, quiet channel", ctx(trigger={"kind": "ambient", "text": "", "to": ""}, chat=[], events=[], location=""),
       want=["World has been quiet", "(nothing yet)"], absent=["is at", "Recent happenings"])
-check("followup", ctx(trigger={"kind": "followup", "text": ""}), want=["The conversation goes on"])
+check("followup", ctx(trigger={"kind": "followup", "text": "", "to": ""}), want=["The conversation goes on"])
 check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi"],
       absent=["## Chat language: WoW", "No modern slang"])
 check("both languages", ctx(styles={"wow": True, "brainrot": True}), want=["## Chat language: WoW", "## Chat language: brainrot"])
 check("plain language, no emojis", ctx(styles={"wow": False, "brainrot": False, "emoji": False}),
       want=["No modern slang", "No emojis."], absent=[":sweetroll:", "lol, lmao", "skibidi"])
-check("no lore", ctx(network={"aware": True, "lore": False}), absent=["Tonal Lattice", "## The network"])
+check("no lore", ctx(network={"aware": True, "lore": False}), absent=["Dwemer resonators", "Dwemer machinery", "## The network"])
 check("no profiles, no followers", ctx(profiles=[], followers=[]), absent=["## How some of them speak"], want=["none right now"])
 
 # The Skyrim emojis the prompt offers are the ones the page draws.

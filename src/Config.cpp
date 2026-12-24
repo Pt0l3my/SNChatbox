@@ -40,7 +40,7 @@ namespace
             { "wcEmoji", true },
             { "wcRemember", true },           // SkyrimNet memories of the chat for those who wrote and followers
             { "wcAware", true },              // world knowledge: the network exists
-            { "wcLore", true },               // world knowledge: why it exists (the Tonal Lattice)
+            { "wcLore", true },               // world knowledge: why it exists (the Dwemer machinery under Skyrim)
             { "wcCourts", true },
             { "wcFactions", true },
             { "wcLegends", true },
@@ -61,7 +61,7 @@ namespace
                   { "filters",
                       { { "sn_npc", true }, { "sn_player", true }, { "sn_narration", true }, { "sn_thought", true },
                         { "game_dialogue", true }, { "game_floating", true }, { "notification", true },
-                        { "system", true }, { "world", true } } },
+                        { "system", true }, { "world", true }, { "whisper", true } } },
                   { "style",
                       { { "fontSize", 11 }, { "font", "serif" }, { "textOpacity", 1.0 }, { "textOutline", 0.7 },
                         { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
@@ -170,6 +170,10 @@ namespace Config
         if (page.contains("tab") && page["tab"].is_string()) {
             const auto tab = page["tab"].get<std::string>();
             if (tab == "general" || tab == "world" || tab == "fmr" || tab == "split") allowed["tab"] = tab;
+        }
+        if (page.contains("palette") && page["palette"].is_string()) {
+            const auto pal = page["palette"].get<std::string>();
+            if (pal == "wow" || pal == "classic") allowed["palette"] = pal;
         }
         if (page.contains("splitSwap") && page["splitSwap"].is_boolean()) allowed["splitSwap"] = page["splitSwap"];
         if (page.contains("split") && page["split"].is_number()) {
