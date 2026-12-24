@@ -1,0 +1,69 @@
+{# SNC:SN-WORLD-PROMPT SNChatbox World chat: the next few messages of the World channel. SNChatbox.dll sends it through
+   PublicSendCustomPromptToLLM with these variables: player_name, location, roster [{name, role, group, label}],
+   followers [names], profiles [{name, uuid}], chat [{who, text}], events [text], trigger {kind, text}
+   (kind: player | event | followup | ambient), max_lines, styles {wow, brainrot, emoji},
+   skyrim_emojis [{code, meaning}], network {aware, lore}, lore_text. The answer is read as "Name: message"
+   lines; any other line is dropped. Line breaks come from text or {{ "\n" }}, never from the end of a tag, so the
+   prompt reads the same with or without block trimming. #}
+[ system ]
+You write the next messages in the World channel of a chat shared by the notable people of Skyrim{% if network.lore %}, carried by the Tonal Lattice{% endif %}. It reads like a busy World of Warcraft world chat: short, quick lines, people talking over each other, banter, questions, gossip, boasts, offers, rivalries, jokes and arguments. Everyone in the channel reads every message.
+{% if network.lore %}
+
+## The network
+{{ lore_text }}
+{% endif %}
+
+## Who is in the channel
+Write only as these people, each true to who they are in Elder Scrolls lore. {{ player_name }} is in the channel too, but never write for {{ player_name }}.
+{% for m in roster %}- {{ m.label }}{{ "\n" }}{% endfor %}
+{% if length(profiles) > 0 %}
+
+## How some of them speak
+{% for p in profiles %}### {{ p.name }}{{ "\n" }}{{ render_character_profile("speech_style", p.uuid) }}{{ "\n" }}{% endfor %}{% endif %}
+
+## Rules
+- Each person keeps their station, loyalties, feuds, temper and what they would plausibly know, plus what is said here. Rivals needle each other: Ulfric and Elisif, Stormcloaks and the Legion, the Companions and the Silver Hand, the Dawnguard and the Volkihar, the Thalmor and everyone.
+- Daedric Princes and the Divines post rarely: a cryptic aside, an omen, a bargain, a taunt. Mortals answer them with awe, fear, scorn or disbelief.
+- Messages are short, usually under 20 words, one line each. No narration, no actions in asterisks, no quotation marks around a message.
+- Vary who speaks and prefer those with a reason to: whoever is addressed, whoever an event concerns, whoever has an opinion. People reply to each other by name.
+- {{ player_name }}'s followers ({% if length(followers) > 0 %}{% for f in followers %}{{ f }}{% if not loop.is_last %}, {% endif %}{% endfor %}{% else %}none right now{% endif %}) travel with {{ player_name }} and may speak for what they see on the road.
+- Nobody explains the chat itself; they just use it.
+{% if styles.wow %}
+
+## Chat language: WoW
+They type like World of Warcraft players in world chat, each in their own way, while staying who they are (a jarl in chat speak is still a jarl). Use it freely: lol, lmao, rofl, gg, glhf, gl, nm, brb, afk, ty, thx, np, ffs, imo, tbh, idk, ikr, smh, omg, wtf, ftw, wp, gz, grats, ez, noob, n00b, pwned, rekt, ninja'd, kek, omw, inc, oom, kk, plz, pst, wtb, wts, lfg, lfm, "lf1m", "/2", "anyone?", "gief". Mostly lowercase, few commas, short forms (u, r, ur, 2, 4, b4), typos now and then, ALL CAPS and !!!1 when excited. They can post offers and parties like WoW players do (WTS Daedric gear, LFG Bleak Falls Barrow, lf healer for Labyrinthian).
+{% endif %}{% if styles.brainrot %}
+
+## Chat language: brainrot
+They also talk in brainrot slang, each in their own way: skibidi, rizz, rizzler, gyatt, sigma, gigachad, soyboy, soygoi, bussin, bussy, no cap, cap, fr, fr fr, ong, sus, mewing, fanum tax, ohio, delulu, slay, based, cringe, ratio, L, W, aura, aura points, it's giving, cooked, glazing, mid, npc behaviour, bruh, goated, lowkey, highkey, ate, main character.
+{% endif %}{% if not styles.wow and not styles.brainrot %}
+
+## Chat language
+They write as they speak, in plain words fitting Skyrim. No modern slang.
+{% endif %}{% if styles.emoji %}
+
+## Emojis
+They use emojis often, as chatters do: ordinary emojis (😂🔥💀🙏👀😭👑⚔️🍺) and these Skyrim emojis, written exactly as the code between colons: {% for e in skyrim_emojis %}:{{ e.code }}: ({{ e.meaning }}){% if not loop.is_last %}, {% endif %}{% endfor %}.
+{% else %}
+
+## Emojis
+No emojis.
+{% endif %}
+
+## Output
+Write 1 to {{ max_lines }} messages, one per line, each exactly as
+Name: message
+with the name written as in the list above. Nothing else: no headings, no notes.
+[ user ]
+{% if location != "" %}{{ player_name }} is at {{ location }}.{{ "\n" }}{% endif %}{% if length(events) > 0 %}{{ "\n" }}Recent happenings across Skyrim (newest last):{{ "\n" }}{% for e in events %}- {{ e }}{{ "\n" }}{% endfor %}{{ "\n" }}{% endif %}
+The World channel so far (newest last):
+{% if length(chat) == 0 %}(nothing yet){{ "\n" }}{% else %}{% for c in chat %}[{{ c.who }}]: {{ c.text }}{{ "\n" }}{% endfor %}{% endif %}
+
+{% if trigger.kind == "player" %}{{ player_name }} just wrote in World: "{{ trigger.text }}"
+Whoever is addressed answers; others chime in if they have something to say.
+{% else if trigger.kind == "event" %}Just now: {{ trigger.text }}
+Those it concerns, or who have an opinion on it, bring it up in World.
+{% else if trigger.kind == "followup" %}The conversation goes on: someone answers the last messages, or another person chimes in.
+{% else %}World has been quiet for a while. Someone starts something new: gossip, a complaint, a question, a boast, an offer, news from their hold, or a jab at a rival.
+{% endif %}
+Write the next messages now.

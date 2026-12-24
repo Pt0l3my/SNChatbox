@@ -1,0 +1,84 @@
+"""Render tests for SNChatbox's World chat prompt (and the Skyrim emoji list shared by the DLL and the page).
+Usage: python3 -I tests/prompts/test_world_chat.py PATH/TO/render   (build render.cpp as its header says)"""
+import copy, json, os, re, subprocess, sys, tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+H = os.path.abspath(sys.argv[1])
+TPL = os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external", "community.snchatbox", "prompts",
+                   "snchatbox_world_chat.prompt")
+SRC = open(os.path.join(ROOT, "src", "WorldChat.cpp"), encoding="utf-8").read()
+PAGE = open(os.path.join(ROOT, "dist", "PrismaUI", "views", "SNChatbox", "index.html"), encoding="utf-8").read()
+tmp = tempfile.mkdtemp()
+
+emojis = re.findall(r'\{ "([a-z]+)", "([^"]+)" \}', SRC[SRC.index("kSkyrimEmojis"):SRC.index("// wcLore")])
+lore = re.search(r'kLore =\s*((?:"[^"]*"\s*)+);', SRC).group(1)
+lore = "".join(re.findall(r'"([^"]*)"', lore))
+
+BASE = {
+    "player_name": "Dragonborn", "location": "Whiterun",
+    "roster": [{"name": "Balgruuf the Greater", "role": "Jarl of Whiterun", "group": "court"},
+               {"name": "Ulfric Stormcloak", "role": "Jarl of Windhelm", "group": "court"},
+               {"name": "Lydia", "role": "follower of Dragonborn", "group": "follower"},
+               {"name": "Sheogorath", "role": "Daedric Prince of madness", "group": "divine"}],
+    "followers": ["Lydia"], "profiles": [{"name": "Ulfric Stormcloak", "uuid": 12345678901234567}],
+    "chat": [{"who": "Ulfric Stormcloak", "text": "skyrim belongs to the nords"}, {"who": "Dragonborn", "text": "lol"}],
+    "events": ["Dragonborn absorbed the soul of a dragon."],
+    "trigger": {"kind": "player", "text": "who wants to buy cheese"}, "max_lines": 3,
+    "styles": {"wow": True, "brainrot": False, "emoji": True},
+    "skyrim_emojis": [{"code": c, "meaning": m} for c, m in emojis],
+    "network": {"aware": True, "lore": True}, "lore_text": lore,
+}
+
+for m in BASE["roster"]:
+    m["label"] = m["name"] + (" (" + m["role"] + ")" if m["role"] else "")
+
+def ctx(**kw):
+    c = copy.deepcopy(BASE)
+    for k, v in kw.items():
+        if isinstance(v, dict) and isinstance(c.get(k), dict): c[k].update(v)
+        else: c[k] = v
+    return c
+
+passed = failed = 0
+def check(name, c, want=(), absent=()):
+    global passed, failed
+    p = os.path.join(tmp, "v.json"); json.dump(c, open(p, "w"))
+    for trim in (False, True):
+        r = subprocess.run([H, TPL, p] + (["trim"] if trim else []), capture_output=True, text=True, timeout=10)
+        out = r.stdout
+        bad = [s for s in want if s not in out] + [s for s in absent if s in out]
+        if r.returncode == 0 and not bad: passed += 1
+        else:
+            failed += 1
+            print(f"FAIL {name} (trim={trim}) rc={r.returncode} missing/present: {bad}\n---\n{out[:3000]}\n---")
+
+check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf the Greater (Jarl of Whiterun)\n- Ulfric Stormcloak (Jarl of Windhelm)\n",
+      "(Daedric Prince of madness)\n", "\n## How some of them speak\n### Ulfric Stormcloak\n", "\n## Rules\n", "\n## Emojis\n",
+      "\n## Output\n", "\nThe World channel so far (newest last):\n", "never write for Dragonborn",
+      'Dragonborn just wrote in World: "who wants to buy cheese"', "[Ulfric Stormcloak]: skyrim belongs to the nords",
+      "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
+      "<speech_style profile of 12345678901234567>", "Tonal Lattice", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
+      absent=["brainrot", "No modern slang", "No emojis."])
+check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died."}),
+      want=["Just now: Kodlak Whitemane died.", "Those it concerns"], absent=["just wrote in World"])
+check("ambient turn, quiet channel", ctx(trigger={"kind": "ambient", "text": ""}, chat=[], events=[], location=""),
+      want=["World has been quiet", "(nothing yet)"], absent=["is at", "Recent happenings"])
+check("followup", ctx(trigger={"kind": "followup", "text": ""}), want=["The conversation goes on"])
+check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi"],
+      absent=["## Chat language: WoW", "No modern slang"])
+check("both languages", ctx(styles={"wow": True, "brainrot": True}), want=["## Chat language: WoW", "## Chat language: brainrot"])
+check("plain language, no emojis", ctx(styles={"wow": False, "brainrot": False, "emoji": False}),
+      want=["No modern slang", "No emojis."], absent=[":sweetroll:", "lol, lmao", "skibidi"])
+check("no lore", ctx(network={"aware": True, "lore": False}), absent=["Tonal Lattice", "## The network"])
+check("no profiles, no followers", ctx(profiles=[], followers=[]), absent=["## How some of them speak"], want=["none right now"])
+
+# The Skyrim emojis the prompt offers are the ones the page draws.
+page_codes = set(re.findall(r"^\s+([a-z]+): '<svg", PAGE[PAGE.index("var SKYRIM_EMOJI"):], re.M))
+dll_codes = {c for c, _ in emojis}
+if dll_codes == page_codes and len(dll_codes) >= 12: passed += 1
+else:
+    failed += 1
+    print("FAIL emoji lists differ: DLL only", sorted(dll_codes - page_codes), "page only", sorted(page_codes - dll_codes))
+
+print(f"{passed} passed, {failed} failed")
+sys.exit(1 if failed else 0)

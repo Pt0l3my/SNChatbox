@@ -54,6 +54,7 @@ namespace
     {
         return { { "settings", Config::PageSettings() }, { "messages", Chat::Backlog() }, { "player", Util::PlayerName() },
             { "host", host->Name() }, { "sn", SkyNet::Available() }, { "role", role }, { "fmr", FMR::Detected() }, { "uit", Immersion::Detected() },
+            { "world", WorldChat::Enabled() },
             { "open", role != "feed" && g_open.load() } };
     }
 }
@@ -171,12 +172,27 @@ namespace UIState
             if (command == "log") logger::warn("page (feed): {}", arg);
             return;   // the feed takes no input; nothing else from it is expected
         }
-        if (command == "send") {
+        if (command == "send" || command == "world") {
             if (!g_open.load()) {
                 logger::debug("Ignored a send that arrived after the box closed");
                 return;
             }
-            SkyNet::HandleInput(arg);
+            // The World channel: the page's channel, or WoW's /w, /1 and /world in front of the line.
+            std::string text = arg;
+            bool world = command == "world";
+            const auto lower = Util::Lower(text);
+            for (const char* prefix : { "/world ", "/w ", "/1 " }) {
+                if (lower.starts_with(prefix)) {
+                    world = true;
+                    text = text.substr(std::strlen(prefix));
+                    break;
+                }
+            }
+            if (world) {
+                WorldChat::PlayerSays(text);
+            } else {
+                SkyNet::HandleInput(text);
+            }
             if (Config::CloseAfterSend()) Close();
         } else if (command == "close") {
             Close();

@@ -49,6 +49,7 @@ namespace
             Input::Register();
             GameCapture::InstallHooks();
             SkyNet::Init();
+            WorldChat::Init();
             FMR::Init();
             FMR::ApplySettings();
             Immersion::Init();
@@ -64,6 +65,7 @@ namespace
             FMR::SetWorldReady(false);
             Immersion::SetWorldReady(false);
             UIState::OnPreLoad();
+            WorldChat::SetWorldReady(false);
             Chat::Clear();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
@@ -71,6 +73,7 @@ namespace
             GameCapture::SetWorldReady(true);
             FMR::SetWorldReady(true);
             Immersion::SetWorldReady(true);
+            WorldChat::SetWorldReady(true);
             SkyNet::Prefill();
             break;
         default:
@@ -158,6 +161,14 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
     SKSE::Init(a_skse);   // logs to My Games\Skyrim Special Edition\SKSE\SNChatbox.log
     g_mainThread = std::this_thread::get_id();
     logger::info("SNChatbox {} loading", PLUGIN_VERSION);
+
+    // World chat's lines, recent events, NPCs met and the dead are saved with the game.
+    if (auto* serial = SKSE::GetSerializationInterface()) {
+        serial->SetUniqueID(0x534E4342);   // 'SNCB'
+        serial->SetSaveCallback(WorldChat::OnSave);
+        serial->SetLoadCallback(WorldChat::OnLoad);
+        serial->SetRevertCallback(WorldChat::OnRevert);
+    }
 
     if (auto* messaging = SKSE::GetMessagingInterface()) {
         messaging->RegisterListener(OnMessage);

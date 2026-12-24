@@ -26,6 +26,29 @@ namespace
             { "floatingMaxDistance", 2500.0 },
             { "hideInMenus", true },
             { "othersOnTop", true },
+            // World chat (WorldChat.cpp)
+            { "worldChat", true },
+            { "wcAmbientMinutes", 5.0 },      // they start a conversation on their own about this often (0 = never)
+            { "wcReplyToPlayer", true },
+            { "wcReactToEvents", true },
+            { "wcEventCooldown", 2.0 },       // minutes between turns about world events
+            { "wcMomentum", 40 },             // % chance a conversation goes on after a turn
+            { "wcMaxLines", 3 },              // messages per turn, at most
+            { "wcVariant", "" },              // SkyrimNet LLM variant ("" = its default)
+            { "wcWow", true },
+            { "wcBrainrot", false },
+            { "wcEmoji", true },
+            { "wcRemember", true },           // SkyrimNet memories of the chat for those who wrote and followers
+            { "wcAware", true },              // world knowledge: the network exists
+            { "wcLore", true },               // world knowledge: why it exists (the Tonal Lattice)
+            { "wcCourts", true },
+            { "wcFactions", true },
+            { "wcLegends", true },
+            { "wcDivines", true },
+            { "wcFollowers", true },
+            { "wcMet", true },
+            { "wcAdded", json::array() },     // names added from the menu
+            { "wcRemoved", json::array() },   // names taken out from the menu
             { "prefillHistory", true },
             { "prefillCount", 30 },
             { "maxMessages", 300 },
@@ -38,12 +61,12 @@ namespace
                   { "filters",
                       { { "sn_npc", true }, { "sn_player", true }, { "sn_narration", true }, { "sn_thought", true },
                         { "game_dialogue", true }, { "game_floating", true }, { "notification", true },
-                        { "system", true } } },
+                        { "system", true }, { "world", true } } },
                   { "style",
                       { { "fontSize", 11 }, { "font", "serif" }, { "textOpacity", 1.0 }, { "textOutline", 0.7 },
                         { "bgIdle", 0.30 }, { "bgFocus", 0.80 },
                         { "fadeAfter", 0 }, { "showTimestamps", false } } },
-                  // Tabs (General, FMR, Split) and the Split tab's divider. Per-tab "styles" and "backdrops" are not
+                  // Tabs (General, World, FMR, Split) and the Split tab's divider. Per-tab "styles" and "backdrops" are not
                   // defaulted here: the page seeds them from "style" the first time, so older settings carry over.
                   { "tab", "general" },
                   { "split", 0.5 },
@@ -146,7 +169,7 @@ namespace Config
         }
         if (page.contains("tab") && page["tab"].is_string()) {
             const auto tab = page["tab"].get<std::string>();
-            if (tab == "general" || tab == "fmr" || tab == "split") allowed["tab"] = tab;
+            if (tab == "general" || tab == "world" || tab == "fmr" || tab == "split") allowed["tab"] = tab;
         }
         if (page.contains("splitSwap") && page["splitSwap"].is_boolean()) allowed["splitSwap"] = page["splitSwap"];
         if (page.contains("split") && page["split"].is_number()) {
@@ -164,13 +187,23 @@ namespace Config
         return out;
     }
 
+    json Get(const std::string& key)
+    {
+        {
+            std::lock_guard lk(g_mutex);
+            if (g_cfg.contains(key)) return g_cfg[key];
+        }
+        const auto defaults = Defaults();
+        return defaults.contains(key) ? defaults[key] : json();
+    }
+
     void Set(const std::string& key, const json& value)
     {
         const auto defaults = Defaults();
         if (key == "page" || !defaults.contains(key)) return;
         const auto& d = defaults[key];
         const bool sameKind = (d.is_boolean() && value.is_boolean()) || (d.is_number() && value.is_number()) ||
-                              (d.is_string() && value.is_string());
+                              (d.is_string() && value.is_string()) || (d.is_array() && value.is_array());
         if (!sameKind) return;
         std::lock_guard lk(g_mutex);
         if (g_cfg.contains(key) && g_cfg[key] == value) return;

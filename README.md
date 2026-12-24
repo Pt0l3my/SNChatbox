@@ -1,13 +1,13 @@
 # SN Chatbox
 
-A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. Press Enter to type, drag the title bar to move it, and drag the bottom-right corner to resize it. It draws through Magelight UI when that is installed and falls back to PrismaUI otherwise.
+A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. It also carries **World chat**: Skyrim's notable people talking in a World of Warcraft style world channel that you can join. Press Enter to type, drag the title bar to move it, and drag the bottom-right corner to resize it. It draws through Magelight UI when that is installed and falls back to PrismaUI otherwise.
 
 With Magelight, the box you see while playing is a click-through HUD view that holds no menu open, so other UI mods (QuickLoot and the like), Escape and the Journal behave exactly as without it. The interactive view is shown only between Enter and sending or Escape.
 
 ## Requirements
 
 - SKSE and Address Library
-- SkyrimNet (built against 1.4.2's plugin API, v19; its lines need API v5 or later)
+- SkyrimNet (built against 1.4.2's plugin API, v19; its lines need API v5 or later, World chat API v8 or later)
 - Magelight UI 0.30.1 or later (recommended), or PrismaUI
 - Optional: SKSE Menu Framework (Nexus 120352), for the settings in its in-game menu
 
@@ -20,6 +20,7 @@ Install the zip with MO2 like any other mod. It contains:
 ```
 SKSE/Plugins/SNChatbox.dll
 PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here too)
+SKSE/Plugins/SkyrimNet/external/community.snchatbox/    World chat's SkyrimNet prompt (a SkyrimNet plugin bundle)
 ```
 
 Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not contain that file: the plugin creates it on the first start, so under MO2 it lands in **Overwrite** (or in whichever mod you move it to) and survives updating, reinstalling or removing SNChatbox. Versions before 1.2.3 kept the settings in `SNChatbox.json` inside the mod's own folder, so every update replaced them; if `SNChatbox_Settings.json` does not exist yet, those settings are taken over once.
@@ -34,13 +35,14 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | Drag the title bar | Moves the box |
 | Drag the bottom-right corner | Resizes the box |
 | Gear icon | Opens the settings page inside the box: filters (NPC, You, Narration, Thoughts, Game, Ambient, Notices, System), text size, font, backdrop strength, timestamps, fading, clearing the log, and the Fertility Mode Reloaded options. With FMR, "Settings for" picks which tab or Split half the text and backdrop settings apply to. Click the gear again (X) to go back |
-| Header tabs (with FMR) | **General** (the chat), **FMR** (the tracking report) and **Split** (both side by side) |
+| Header tabs | **General** (the chat), **World** (World chat only, with World chat on) and, with FMR, **FMR** (the tracking report) and **Split** (both side by side) |
 | Drag the line in Split | Resizes the two halves (it glows while you hover or drag it) |
 | ⇄ on the Split line | Swaps the chat and FMR halves; each half keeps its size and settings |
 | Up / Down | Recall lines you sent earlier |
 | `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
 | `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
 | `/transform text` | Let SkyrimNet rewrite it as your character's speech (TransformDialogue) |
+| `/w text`, `/1 text` or `/world text` | Write in World chat. `/w` alone switches the box to World, `/s` alone back to Say (`/s text` sends one line to SkyrimNet from World). Clicking the channel name (Say / [World]) left of the input switches too, and the World tab types in World |
 
 A plain line goes to the NPC under your crosshair. With nobody there, it goes to the last NPC who spoke to you within the last 3 minutes, if they are still close. Otherwise SkyrimNet picks who answers.
 
@@ -72,9 +74,91 @@ the settings are edited in the file:
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
 | `page` | | Layout, tabs, filters and styles. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
 
+## World chat
+
+Skyrim's notable people share a World channel in the box and use it like a World of Warcraft world chat: short lines,
+banter, gossip, boasts, offers, questions and feuds. You can join in, and your followers read it and take part too.
+
+**Where it shows.** World chat lines show in the General tab (the **World chat** filter on the gear page hides them
+there) and on their own in the **World** tab. Each line reads `[World] [Name]: text`. Every name keeps one WoW class
+colour, yours is in your colour, and the Daedric Princes and the Divines are in legendary orange.
+
+**Writing in it.** Put `/w`, `/1` or `/world` in front of a line, or switch the box to World: open the World tab, type
+`/w` alone, or click the channel name left of the input. `/s` goes back to Say (SkyrimNet as usual).
+
+**Who is in it.** By default:
+- jarls and their courts (stewards, housecarls, court wizards, the great families)
+- guild and faction leaders (Companions, College of Winterhold, Thieves Guild, Dark Brotherhood, Bards College,
+  Legion, Stormcloaks, Thalmor, Greybeards, Blades, Dawnguard, Silver Hand)
+- the main quest, DLC and legends (Alduin, Paarthurnax, Odahviing, Miraak, Harkon, Valerica, Serana, Neloth, Frea, the
+  heroes of Sovngarde, Lucien Lachance, the Night Mother, M'aiq and others)
+- all seventeen Daedric Princes and the Nine Divines (they post rarely)
+- your followers while they follow you
+- the last 40 unique NPCs you have talked to through SkyrimNet
+
+Whoever dies leaves the channel. Each group can be switched off, anyone can be taken out and restored, and anyone can
+be added: the NPC under your crosshair, or any name, even someone who is not in the game. The model gets the name list
+with each person's role and knows who is who. For the people being written to or about, it also gets their SkyrimNet
+speech style.
+
+**When they talk.** A turn is one LLM call through SkyrimNet that writes up to "Messages at a time" lines, posted a few
+seconds apart as people type. A turn starts:
+- when you write: whoever is addressed answers
+- when SkyrimNet reports something: a quest starts, moves on or ends, a notable person dies, you absorb a dragon soul.
+  At most once per cooldown; what happens in between is talked about together
+- on its own, about every few minutes (it waits while the game is paused)
+- as a follow-up that keeps a conversation going, less likely each time
+
+**How they write.** **WoW chat speak** (lol, gg, glhf, nm, brb, wts, lfg, noob, typos, caps), **Brainrot** (skibidi,
+rizz, gigachad, sigma, no cap, fr fr, soygoi...), both together, or neither for plain words. **Emojis**: ordinary ones
+plus sixteen Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusrodah:` `:dragon:` `:skooma:`
+`:septim:` `:arrowknee:` `:mudcrab:` `:horker:` `:dwemer:` `:mead:` `:nordhelm:` `:elderscroll:` `:soulgem:`
+`:daedra:` `:nirnroot:`. SkyrimNet's universal translator rewrites one NPC's spoken line at a time and offers no call
+to other plugins, so World chat has the model write in the chosen style directly, in the same call that writes the
+messages.
+
+**The network in the world.**
+- **They remember the chat**: each conversation (after a minute of quiet, or 12 lines) becomes a SkyrimNet memory for
+  those who wrote in it and for your followers, so they can bring it up face to face.
+- **Everyone knows the network exists**: a SkyrimNet world knowledge entry tells every NPC that Skyrim's notable people
+  share this chat.
+- **With a lore reason for it**: the Tonal Lattice, Dwemer resonance stones tuned with aetherium, woken by Calcelmo and
+  the College of Winterhold after the Eye of Magnus stirred the old tonal works. Told to every NPC and to those in the
+  chat.
+
+The world knowledge entries are named "SNChatbox: World chat" and "SNChatbox: World chat lore" and are removed when
+switched off.
+
+**Settings** are in SKSE Menu Framework's menu under **SNChatbox > World chat**, or in the file:
+
+| Key in SNChatbox_Settings.json | Default | Meaning |
+|---|---|---|
+| `worldChat` | true | World chat on or off |
+| `wcAmbientMinutes` | 5 | About how often someone starts a topic on their own (0 = never) |
+| `wcReplyToPlayer` | true | Answer you when you write in World |
+| `wcReactToEvents` | true | Talk about quests, notable deaths and dragon souls |
+| `wcEventCooldown` | 2 | Minutes between event turns (0.5 to 15) |
+| `wcMomentum` | 40 | Chance in % that a conversation goes on after a turn, lower each time |
+| `wcMaxLines` | 3 | Messages one turn writes at most (1 to 6) |
+| `wcWow`, `wcBrainrot`, `wcEmoji` | true, false, true | How they write |
+| `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
+| `wcCourts`, `wcFactions`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet` | true | Who is in it |
+| `wcAdded`, `wcRemoved` | [] | Names you added or took out |
+| `wcVariant` | "" | SkyrimNet LLM variant for World chat (empty = its default) |
+
+The chat, recent events, the NPCs you have met and who has died are kept in your save (SKSE co-save).
+
+**Needs** SkyrimNet with plugin API 8 or later (1.4.2 has it). The prompt is a SkyrimNet plugin bundle in this mod,
+`SKSE/Plugins/SkyrimNet/external/community.snchatbox/` (template `snchatbox_world_chat`); edit it there to change how
+they write.
+
+**Limits.** Roles are fixed: a jarl replaced in the civil war keeps the title until you take them out. The Princes and
+Divines are names only, with no actor behind them. Every turn is an LLM call, so the interval and the follow-up chance
+set how much World chat costs.
+
 ## Emojis
 
-Each chat line starts with an emoji for its type: 🗣️ an NPC speaking, 💬 you, 🗨️ game dialogue, 💭 a thought, 📖 narration, 👂 an overheard line, 🔔 a notification, ⚙️ a message from the box itself. SkyrimNet's emotion tags in a line (`[emotion-contemplation]`, `[EMOTION_ANGER]`, `<|emotion:anger|>`) show as the emotion's emoji (🤔, 😠, ...), and its voice and sound tags (`[style-whispering]`, `[laughs]`, `[sighs]`) as 🤫, 😂, 😔 and so on. Hover an emoji for its name. Text in brackets that is not one of those tags (a name such as `[Bandit]`) stays as it is.
+World chat lines have their own emojis (see World chat above). Every other chat line starts with an emoji for its type: 🗣️ an NPC speaking, 💬 you, 🗨️ game dialogue, 💭 a thought, 📖 narration, 👂 an overheard line, 🔔 a notification, ⚙️ a message from the box itself. SkyrimNet's emotion tags in a line (`[emotion-contemplation]`, `[EMOTION_ANGER]`, `<|emotion:anger|>`) show as the emotion's emoji (🤔, 😠, ...), and its voice and sound tags (`[style-whispering]`, `[laughs]`, `[sighs]`) as 🤫, 😂, 😔 and so on. Hover an emoji for its name. Text in brackets that is not one of those tags (a name such as `[Bandit]`) stays as it is.
 
 The settings page has one switch per element: spoken lines, thoughts, narration, ambient, notifications, system, emotions, and voice and sounds. With emotions or voice switched off, the tag's own text shows again. The switches apply at once, also to lines already in the log.
 
@@ -143,8 +227,8 @@ With Magelight UI as the host, the box can blink once a second or two after anot
 
 `Documents\My Games\Skyrim Special Edition\SKSE\SNChatbox.log`.
 
-- **Always:** which UI host was picked, the SkyrimNet API version, page loads, a one-time line when SkyrimNet events, game subtitles and notifications first arrive, and every warning and error (including page errors, and SkyrimNet refusing a line).
-- **With `"logLevel": "debug"`** (Log: Detailed in the in-game menu): every open-key press and why it did not open, each line sent and to whom (crosshair, last speaker or `@name`), SkyrimNet's answer to each call, every captured line, and page console output.
+- **Always:** which UI host was picked, the SkyrimNet API version, page loads, a one-time line when SkyrimNet events, game subtitles and notifications first arrive, and every warning and error (including page errors, and SkyrimNet refusing a line). World chat logs each turn (why it started, how many messages came back), memories and world knowledge it writes, and who left the channel.
+- **With `"logLevel": "debug"`** (Log: Detailed in the in-game menu): every open-key press and why it did not open, each line sent and to whom (crosshair, last speaker or `@name`), SkyrimNet's answer to each call, every captured line, page console output, and World chat lines dropped from a reply (and why).
 
 ## Building
 

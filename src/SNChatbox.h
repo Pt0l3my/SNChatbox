@@ -31,6 +31,7 @@ namespace Config
     void SavePage(const json& page);   // merges the page's own section (layout, tabs, styles, filters, fmr) and writes the file
     json PageSettings();               // what the page gets at init
     json Values();                     // every setting but the page's own section (for the in-game menu)
+    json Get(const std::string& key);  // one of those (its default when missing); any thread
     bool OthersOnTop();                // other mods' UI draws over the box, and it steps aside for their menus
     void Set(const std::string& key, const json& value);   // one of those, saved at once; any thread
 
@@ -68,6 +69,7 @@ namespace Chat
     inline constexpr auto kGameFloating = "game_floating";
     inline constexpr auto kNotification = "notification";
     inline constexpr auto kSystem = "system";
+    inline constexpr auto kWorld = "world";   // the World channel (WorldChat); target "you" or "divine" marks the poster
 
     // Thread-safe. Drops a line the same speaker said within the last few seconds (SN and the game can both
     // report one line; the player's own line is echoed locally and comes back as an SN event).
@@ -161,6 +163,33 @@ namespace Immersion
     void ApplySettings();
     void StartPolling();                             // four times a second while the world is up
     void SetWorldReady(bool ready);
+}
+
+namespace WorldChat
+{
+    // The World channel: Skyrim's notable people chat like a World of Warcraft world chat, through SkyrimNet custom
+    // prompts. Settings are the wc* keys (and worldChat) in SNChatbox_Settings.json, in SKSE Menu Framework's menu.
+    void Init();                                     // kDataLoaded, after SkyNet::Init
+    void SetWorldReady(bool ready);                  // load events (game thread)
+    void PlayerSays(const std::string& text);        // game thread: a line the player wrote to World
+    bool Enabled();
+    void PushPage();                                 // window.cbWorld({enabled})
+    void OnSetting(const std::string& key);          // after Config::Set of a World chat setting; any thread
+    struct RosterRow
+    {
+        std::string name, role, group;
+    };
+    std::vector<RosterRow> Roster();                 // as of the last rebuild; any thread
+    std::vector<std::string> Dead();
+    std::string MenuNote();
+    void Add(const std::string& name);
+    void AddCrosshair();
+    void Remove(const std::string& name);
+    void Restore(const std::string& name);
+    void ClearDead();
+    void OnSave(SKSE::SerializationInterface* intfc);
+    void OnLoad(SKSE::SerializationInterface* intfc);
+    void OnRevert(SKSE::SerializationInterface* intfc);
 }
 
 namespace Input

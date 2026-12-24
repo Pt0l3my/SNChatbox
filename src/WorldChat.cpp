@@ -1,0 +1,1172 @@
+#include "SNChatbox.h"
+
+#include "PublicAPI.h"
+
+#include <random>
+#include <sstream>
+
+// SNC:SN-WORLD-API: the World channel. The notable people of Skyrim (and whoever the player adds) talk in it like a
+// World of Warcraft world chat; the player joins with /w (or the World tab). One LLM call per turn, through
+// SkyrimNet's custom prompts (PublicSendCustomPromptToLLM, the template prompts/snchatbox_world_chat.prompt in this
+// mod's SkyrimNet plugin folder), writes the next few messages as "Name: message" lines; they are posted one by one,
+// a few seconds apart, as people type. A turn starts when the player writes, when something happens in the world
+// that SkyrimNet reports (a quest starts, moves on or ends, a notable person dies, a dragon soul), now and then on
+// its own, and as a follow-up to keep a conversation going. Everything here is off without SkyrimNet's API v8.
+
+namespace
+{
+    using namespace std::chrono_literals;
+    using Clock = std::chrono::steady_clock;
+
+    constexpr std::uint32_t kPlayer = 0x14;
+
+    // ---- who is in it ------------------------------------------------------------------------------------------
+    // group: court (jarls and their courts), faction (guild and faction leaders), legend (main quest, the DLCs,
+    // bosses and other famous people), divine (Daedric Princes and the Divines: always present, never an actor).
+    struct Seed
+    {
+        const char* name;
+        const char* role;
+        const char* group;
+    };
+
+    constexpr Seed kSeeds[] = {
+        // Whiterun
+        { "Balgruuf the Greater", "Jarl of Whiterun", "court" },
+        { "Proventus Avenicci", "steward of Whiterun", "court" },
+        { "Irileth", "housecarl to Jarl Balgruuf", "court" },
+        { "Farengar Secret-Fire", "court wizard of Whiterun", "court" },
+        { "Hrongar", "the Jarl of Whiterun's brother", "court" },
+        { "Vignar Gray-Mane", "elder of the Gray-Mane clan of Whiterun", "court" },
+        // Solitude
+        { "Elisif the Fair", "Jarl of Solitude, widow of High King Torygg", "court" },
+        { "Falk Firebeard", "steward of Solitude", "court" },
+        { "Bryling", "thane of Solitude", "court" },
+        { "Sybille Stentor", "court wizard of Solitude", "court" },
+        // Windhelm
+        { "Ulfric Stormcloak", "Jarl of Windhelm, leader of the Stormcloak rebellion", "court" },
+        { "Jorleif", "steward of Windhelm", "court" },
+        { "Galmar Stone-Fist", "Ulfric's housecarl and Stormcloak general", "court" },
+        { "Wuunferth the Unliving", "court wizard of Windhelm", "court" },
+        { "Brunwulf Free-Winter", "Windhelm war veteran", "court" },
+        // Markarth
+        { "Igmund", "Jarl of Markarth", "court" },
+        { "Raerek", "steward of Markarth", "court" },
+        { "Faleen", "housecarl to Jarl Igmund", "court" },
+        { "Calcelmo", "court wizard of Markarth, scholar of the Dwemer", "court" },
+        { "Thongvor Silver-Blood", "of the Silver-Blood family of Markarth", "court" },
+        // Riften
+        { "Laila Law-Giver", "Jarl of Riften", "court" },
+        { "Anuriel", "steward of Riften", "court" },
+        { "Unmid Snow-Shod", "housecarl to Jarl Laila", "court" },
+        { "Wylandriah", "court wizard of Riften", "court" },
+        { "Maven Black-Briar", "head of the Black-Briar family of Riften", "court" },
+        // Dawnstar, Falkreath, Morthal, Winterhold
+        { "Skald the Elder", "Jarl of Dawnstar", "court" },
+        { "Jod", "steward of Dawnstar", "court" },
+        { "Madena", "court wizard of Dawnstar", "court" },
+        { "Brina Merilis", "Imperial soldier of Dawnstar", "court" },
+        { "Siddgeir", "Jarl of Falkreath", "court" },
+        { "Nenya", "steward of Falkreath", "court" },
+        { "Dengeir of Stuhn", "former Jarl of Falkreath, Siddgeir's uncle", "court" },
+        { "Idgrod Ravencrest", "Jarl of Morthal, a seer", "court" },
+        { "Aslfur", "steward of Morthal", "court" },
+        { "Sorli the Builder", "of Stonehills in Hjaalmarch", "court" },
+        { "Korir", "Jarl of Winterhold", "court" },
+        { "Malur Seloth", "steward of Winterhold", "court" },
+        { "Kraldar", "citizen of Winterhold", "court" },
+
+        // Guilds and factions
+        { "Kodlak Whitemane", "Harbinger of the Companions", "faction" },
+        { "Aela the Huntress", "of the Companions' Circle", "faction" },
+        { "Vilkas", "of the Companions' Circle", "faction" },
+        { "Farkas", "of the Companions' Circle", "faction" },
+        { "Skjor", "of the Companions' Circle", "faction" },
+        { "Savos Aren", "Arch-Mage of the College of Winterhold", "faction" },
+        { "Mirabelle Ervine", "Master Wizard of the College of Winterhold", "faction" },
+        { "Tolfdir", "Master of Alteration at the College of Winterhold", "faction" },
+        { "Ancano", "Thalmor adviser to the College of Winterhold", "faction" },
+        { "Mercer Frey", "Guild Master of the Thieves Guild", "faction" },
+        { "Brynjolf", "of the Thieves Guild", "faction" },
+        { "Delvin Mallory", "of the Thieves Guild", "faction" },
+        { "Vex", "of the Thieves Guild", "faction" },
+        { "Karliah", "Nightingale", "faction" },
+        { "Astrid", "Speaker of the Dark Brotherhood's Falkreath Sanctuary", "faction" },
+        { "Nazir", "assassin of the Dark Brotherhood", "faction" },
+        { "Babette", "Dark Brotherhood vampire, centuries old in a child's body", "faction" },
+        { "Cicero", "Keeper of the Night Mother", "faction" },
+        { "Festus Krex", "Dark Brotherhood mage", "faction" },
+        { "Viarmo", "headmaster of the Bards College", "faction" },
+        { "General Tullius", "military governor of Skyrim, Imperial Legion", "faction" },
+        { "Legate Rikke", "Imperial Legion legate", "faction" },
+        { "Elenwen", "First Emissary of the Thalmor", "faction" },
+        { "Ondolemar", "Thalmor Justiciar in Markarth", "faction" },
+        { "Arngeir", "Greybeard of High Hrothgar", "faction" },
+        { "Delphine", "one of the last Blades", "faction" },
+        { "Esbern", "one of the last Blades, keeper of their lore", "faction" },
+        { "Isran", "leader of the Dawnguard", "faction" },
+        { "Krev the Skinner", "leader of the Silver Hand", "faction" },
+
+        // Main quest, the DLCs, bosses and other famous people
+        { "Alduin", "the World-Eater, firstborn of Akatosh", "legend" },
+        { "Paarthurnax", "ancient dragon, master of the Greybeards", "legend" },
+        { "Odahviing", "dragon", "legend" },
+        { "Durnehviir", "undead dragon of the Soul Cairn", "legend" },
+        { "Miraak", "the First Dragonborn, servant of Hermaeus Mora", "legend" },
+        { "Harkon", "Lord of the Volkihar vampires", "legend" },
+        { "Valerica", "Volkihar vampire, Serana's mother", "legend" },
+        { "Serana", "Volkihar vampire, Harkon's daughter", "legend" },
+        { "Neloth", "Telvanni wizard of Solstheim", "legend" },
+        { "Frea", "Skaal shaman of Solstheim", "legend" },
+        { "Storn Crag-Strider", "elder of the Skaal", "legend" },
+        { "Ebony Warrior", "legendary warrior seeking a worthy death", "legend" },
+        { "Karstaag", "frost giant of Solstheim", "legend" },
+        { "Tsun", "shield-thane of Shor, guardian of Sovngarde", "legend" },
+        { "Gormlaith Golden-Hilt", "ancient Nord hero", "legend" },
+        { "Felldir the Old", "ancient Nord hero", "legend" },
+        { "Hakon One-Eye", "ancient Nord hero", "legend" },
+        { "Lucien Lachance", "spectral assassin of the Dark Brotherhood", "legend" },
+        { "Night Mother", "Unholy Matron of the Dark Brotherhood", "legend" },
+        { "Barbas", "Clavicus Vile's talking dog", "legend" },
+        { "M'aiq the Liar", "wandering Khajiit", "legend" },
+
+        // Daedric Princes and the Divines
+        { "Azura", "Daedric Prince of dusk and dawn", "divine" },
+        { "Boethiah", "Daedric Prince of plots and betrayal", "divine" },
+        { "Clavicus Vile", "Daedric Prince of wishes and bargains", "divine" },
+        { "Hermaeus Mora", "Daedric Prince of forbidden knowledge", "divine" },
+        { "Hircine", "Daedric Prince of the hunt", "divine" },
+        { "Jyggalag", "Daedric Prince of order", "divine" },
+        { "Malacath", "Daedric Prince of the spurned, god of the Orcs", "divine" },
+        { "Mehrunes Dagon", "Daedric Prince of destruction", "divine" },
+        { "Mephala", "Daedric Prince of lies and secrets", "divine" },
+        { "Meridia", "Daedric Prince of life, foe of the undead", "divine" },
+        { "Molag Bal", "Daedric Prince of domination", "divine" },
+        { "Namira", "Daedric Prince of decay", "divine" },
+        { "Nocturnal", "Daedric Prince of night and luck", "divine" },
+        { "Peryite", "Daedric Prince of pestilence", "divine" },
+        { "Sanguine", "Daedric Prince of debauchery", "divine" },
+        { "Sheogorath", "Daedric Prince of madness", "divine" },
+        { "Vaermina", "Daedric Prince of dreams and nightmares", "divine" },
+        { "Akatosh", "dragon god of time, chief of the Divines", "divine" },
+        { "Arkay", "god of birth and death", "divine" },
+        { "Dibella", "goddess of beauty", "divine" },
+        { "Julianos", "god of wisdom and logic", "divine" },
+        { "Kynareth", "goddess of the sky", "divine" },
+        { "Mara", "goddess of love", "divine" },
+        { "Stendarr", "god of mercy", "divine" },
+        { "Talos", "Tiber Septim ascended, banned by the White-Gold Concordat", "divine" },
+        { "Zenithar", "god of work and commerce", "divine" },
+    };
+
+    // Skyrim emojis: the page draws each code (":sweetroll:") as a small picture; the prompt lists them.
+    constexpr std::pair<const char*, const char*> kSkyrimEmojis[] = {
+        { "sweetroll", "a sweetroll" }, { "cheese", "a wheel of cheese" }, { "fusrodah", "a Thu'um shout" },
+        { "dragon", "a dragon" }, { "skooma", "a bottle of skooma" }, { "septim", "gold septims" },
+        { "arrowknee", "an arrow in the knee" }, { "mudcrab", "a mudcrab" }, { "horker", "a horker" },
+        { "dwemer", "a Dwemer gear" }, { "mead", "a tankard of mead" }, { "nordhelm", "a horned Nord helmet" },
+        { "elderscroll", "an Elder Scroll" }, { "soulgem", "a soul gem" }, { "daedra", "a Daedric eye" },
+        { "nirnroot", "a glowing nirnroot" },
+    };
+
+    // wcLore: why the network exists, in Elder Scrolls terms (the prompt, and the world knowledge entry).
+    constexpr auto kLore =
+        "The world chat runs through the Tonal Lattice: a web of Dwemer resonance stones tuned with aetherium. "
+        "Calcelmo of Markarth and the mages of the College of Winterhold woke it after the Eye of Magnus stirred "
+        "the old Dwemer tonal works beneath Skyrim. Each member carries a small attuned stone; what is written or "
+        "spoken into it reaches every other stone at once. The Daedric Princes and the Divines can whisper into "
+        "the Lattice when they please, as they reach mortals through shrines and dreams. Only those trusted with a "
+        "stone can use it; common folk have heard of it as a rumour.";
+    // wcAware: that the network exists, for every NPC's prompts (SkyrimNet world knowledge).
+    constexpr auto kAware =
+        "Across Skyrim, its notable people (the jarls and their courts, the leaders of the guilds and factions, "
+        "famous heroes and villains, even some Daedric Princes and gods) and a few adventurers share a world chat: "
+        "anything written in it is read at once by everyone in it, wherever they are. Common folk have heard of it "
+        "but are not part of it.";
+    constexpr auto kAwareName = "SNChatbox: World chat";
+    constexpr auto kLoreName = "SNChatbox: World chat lore";
+    constexpr auto kPrompt = "snchatbox_world_chat";
+
+    struct Member
+    {
+        std::string name;
+        std::string role;
+        std::string group;   // court, faction, legend, divine, follower, met, added
+        RE::FormID base = 0;
+        RE::FormID ref = 0;  // followers only
+    };
+
+    struct Line
+    {
+        std::string who;
+        std::string text;
+        bool player = false;
+        std::string group;
+    };
+
+    std::mutex g_lock;
+    std::vector<Member> g_seeded;                       // kSeeds found in the game (divines always)
+    std::unordered_map<std::string, RE::FormID> g_uniqueByName;   // lowercase name -> unique TESNPC
+    std::vector<Member> g_followers;
+    std::vector<Member> g_met;                          // unique NPCs the player has talked to (saved)
+    std::set<std::string> g_dead;                       // lowercase names (saved)
+    std::deque<Line> g_log;                             // the last World lines (saved)
+    std::deque<std::string> g_events;                   // recent world events (saved)
+    std::deque<std::string> g_newEvents;                // not talked about yet
+    std::vector<Member> g_roster;                       // as of the last rebuild
+    std::deque<json> g_snEvents;                        // SkyrimNet callbacks, handled on the game thread
+
+    std::atomic_bool g_init{ false };
+    std::atomic_bool g_worldReady{ false };
+    std::atomic_bool g_busy{ false };
+    std::atomic_bool g_paused{ false };
+
+    std::optional<Clock::time_point> g_playerTurnAt;
+    std::string g_playerText;
+    std::optional<Clock::time_point> g_followupAt;
+    int g_followups = 0;
+    std::string g_lastKind;
+    Clock::time_point g_nextAmbient{};
+    Clock::time_point g_lastEventTurn{};
+    Clock::time_point g_lastFollowers{};
+
+    struct Pending
+    {
+        Clock::time_point at;
+        Line line;
+    };
+    std::deque<Pending> g_posting;
+    bool g_turnPosting = false;   // the lines of a turn are being posted (follow-up decided when they are done)
+
+    std::vector<Line> g_burst;    // lines since the last memory write
+    Clock::time_point g_burstLast{};
+
+    std::string g_menuNote;       // what the last add from the menu did
+
+    float Rand(float a_lo, float a_hi)
+    {
+        thread_local std::mt19937 rng{ std::random_device{}() };
+        std::uniform_real_distribution<float> d(a_lo, a_hi);
+        return d(rng);
+    }
+
+    Clock::duration Seconds(float a_s) { return std::chrono::duration_cast<Clock::duration>(std::chrono::duration<float>(a_s)); }
+
+    bool Has(const json& j, const char* k) { return j.is_object() && j.contains(k); }
+
+    std::string Str(const json& j, const char* k)
+    {
+        return Has(j, k) && j[k].is_string() ? j[k].get<std::string>() : std::string{};
+    }
+
+    std::uint64_t U64(const json& j, const char* k)
+    {
+        if (!Has(j, k)) return 0;
+        const auto& v = j[k];
+        if (v.is_number_unsigned()) return v.get<std::uint64_t>();
+        if (v.is_number_integer()) return static_cast<std::uint64_t>(v.get<std::int64_t>());
+        return 0;
+    }
+
+    json DataOf(const json& a_ev)
+    {
+        if (!Has(a_ev, "data")) return json::object();
+        const auto& d = a_ev["data"];
+        if (d.is_object()) return d;
+        if (d.is_string()) {
+            try {
+                auto parsed = json::parse(d.get<std::string>());
+                if (parsed.is_object()) return parsed;
+            } catch (...) {}
+        }
+        return json::object();
+    }
+
+    bool Available()
+    {
+        return SkyNet::Available() && PublicSendCustomPromptToLLM && PublicGetVersion && PublicGetVersion() >= 8;
+    }
+
+    bool Flag(const char* a_key) { const auto v = Config::Get(a_key); return v.is_boolean() && v.get<bool>(); }
+    bool On() { return Flag("worldChat"); }
+    float Num(const char* a_key) { const auto v = Config::Get(a_key); return v.is_number() ? v.get<float>() : 0.0f; }
+
+    std::set<std::string> NameSet(const char* a_key)
+    {
+        std::set<std::string> out;
+        const auto v = Config::Get(a_key);
+        if (v.is_array()) {
+            for (const auto& s : v) {
+                if (s.is_string()) out.insert(Util::Lower(Util::Trim(s.get<std::string>())));
+            }
+        }
+        return out;
+    }
+
+    // ---- roster ---------------------------------------------------------------------------------------------
+    // Game thread (followers come from loaded actors). Category switches, removals, the dead and duplicates
+    // applied; g_roster is replaced.
+    void RebuildRoster()
+    {
+        const auto removed = NameSet("wcRemoved");
+        const auto added = Config::Get("wcAdded");
+        const bool courts = Flag("wcCourts"), factions = Flag("wcFactions"), legends = Flag("wcLegends"),
+                   divines = Flag("wcDivines"), followers = Flag("wcFollowers"), met = Flag("wcMet");
+        std::vector<Member> out;
+        std::set<std::string> seen;
+        std::scoped_lock lock(g_lock);
+        const auto take = [&](const Member& m) {
+            const auto key = Util::Lower(m.name);
+            if (m.name.empty() || seen.contains(key) || removed.contains(key) || g_dead.contains(key)) return;
+            seen.insert(key);
+            out.push_back(m);
+        };
+        if (followers) {
+            for (const auto& m : g_followers) take(m);
+        }
+        if (added.is_array()) {
+            for (const auto& a : added) {
+                if (!a.is_string()) continue;
+                Member m{ a.get<std::string>(), "", "added" };
+                if (const auto it = g_uniqueByName.find(Util::Lower(m.name)); it != g_uniqueByName.end()) m.base = it->second;
+                take(m);
+            }
+        }
+        for (const auto& m : g_seeded) {
+            if ((m.group == "court" && courts) || (m.group == "faction" && factions) || (m.group == "legend" && legends) ||
+                (m.group == "divine" && divines)) {
+                take(m);
+            }
+        }
+        if (met) {
+            for (const auto& m : g_met) take(m);
+        }
+        g_roster = std::move(out);
+    }
+
+    void RefreshFollowers()
+    {
+        std::vector<Member> found;
+        if (auto* lists = RE::ProcessLists::GetSingleton()) {
+            for (auto& handle : lists->highActorHandles) {
+                auto actor = handle.get();
+                if (!actor || actor->IsDead() || !actor->IsPlayerTeammate()) continue;
+                const char* name = actor->GetName();
+                if (!name || !*name) continue;
+                auto* base = actor->GetActorBase();
+                found.push_back({ name, "follower of " + Util::PlayerName(), "follower", base ? base->GetFormID() : 0, actor->GetFormID() });
+            }
+        }
+        std::scoped_lock lock(g_lock);
+        g_followers = std::move(found);
+    }
+
+    std::string GroupOf(const std::string& a_name)
+    {
+        const auto key = Util::Lower(a_name);
+        std::scoped_lock lock(g_lock);
+        for (const auto& m : g_roster) {
+            if (Util::Lower(m.name) == key) return m.group;
+        }
+        return {};
+    }
+
+    // ---- posting ------------------------------------------------------------------------------------------------
+    void Remember(const Line& a_line)
+    {
+        g_log.push_back(a_line);
+        while (g_log.size() > 60) g_log.pop_front();
+        g_burst.push_back(a_line);
+        g_burstLast = Clock::now();
+    }
+
+    void Post(const Line& a_line)
+    {
+        Chat::Add(Chat::kWorld, a_line.who, a_line.text, a_line.player ? "you" : a_line.group == "divine" ? "divine" : "");
+        std::scoped_lock lock(g_lock);
+        Remember(a_line);
+    }
+
+    // "Name: message" lines from the model; only names in the roster, never the player's.
+    std::vector<Line> Parse(const std::string& a_text, int a_max)
+    {
+        std::vector<Line> out;
+        std::vector<Member> roster;
+        {
+            std::scoped_lock lock(g_lock);
+            roster = g_roster;
+        }
+        const auto player = Util::Lower(Util::PlayerName());
+        std::istringstream in(a_text);
+        std::string raw;
+        while (std::getline(in, raw) && static_cast<int>(out.size()) < a_max) {
+            auto line = Util::Trim(raw);
+            while (!line.empty() && (line.front() == '-' || line.front() == '*' || line.front() == '>')) line = Util::Trim(line.substr(1));
+            const auto colon = line.find(':');
+            if (colon == std::string::npos || colon == 0 || colon > 60) continue;
+            auto who = Util::Trim(line.substr(0, colon));
+            auto text = Util::Trim(line.substr(colon + 1));
+            for (const char* strip : { "[World]", "[2. World]", "[1. General]" }) {
+                if (who.starts_with(strip)) who = Util::Trim(who.substr(std::strlen(strip)));
+            }
+            std::erase(who, '*');   // **Name**: and **Name:** (markdown bold)
+            who = Util::Trim(who);
+            while (!text.empty() && text.front() == '*') text = Util::Trim(text.substr(1));
+            if (who.size() > 2 && who.front() == '[' && who.back() == ']') who = Util::Trim(who.substr(1, who.size() - 2));
+            if (text.size() > 1 && text.front() == '"' && text.back() == '"') text = Util::Trim(text.substr(1, text.size() - 2));
+            if (who.empty() || text.empty() || Util::Lower(who) == player) continue;
+            const Member* match = nullptr;
+            const auto key = Util::Lower(who);
+            for (const auto& m : roster) {
+                if (Util::Lower(m.name) == key) { match = &m; break; }
+            }
+            if (!match) {
+                for (const auto& m : roster) {
+                    const auto mk = Util::Lower(m.name);
+                    if (mk.starts_with(key + " ") || key.starts_with(mk + " ")) { match = &m; break; }
+                }
+            }
+            if (!match) {
+                logger::debug("World chat: dropped a line from '{}', who is not in the channel", who);
+                continue;
+            }
+            if (text.size() > 400) text = text.substr(0, 400);
+            out.push_back({ match->name, text, false, match->group });
+        }
+        return out;
+    }
+
+    // ---- a turn ------------------------------------------------------------------------------------------------
+    void Finish(bool a_ok)
+    {
+        std::scoped_lock lock(g_lock);
+        g_busy = false;
+        if (!a_ok) {
+            g_turnPosting = false;
+            g_nextAmbient = Clock::now() + 2min;
+        }
+    }
+
+    // Game thread: what the template needs, from the game and the chat as they are now.
+    json BuildContext(const std::string& a_kind, const std::string& a_text)
+    {
+        json ctx;
+        ctx["player_name"] = Util::PlayerName();
+        std::string location;
+        if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+            if (auto* loc = player->GetCurrentLocation()) {
+                if (const char* n = loc->GetName(); n && *n) location = n;
+            }
+        }
+        ctx["location"] = location;
+        ctx["max_lines"] = std::clamp(static_cast<int>(Num("wcMaxLines")), 1, 6);
+        ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") } };
+        ctx["network"] = { { "aware", Flag("wcAware") }, { "lore", Flag("wcLore") } };
+        ctx["lore_text"] = kLore;
+        json emojis = json::array();
+        for (const auto& [code, meaning] : kSkyrimEmojis) emojis.push_back({ { "code", code }, { "meaning", meaning } });
+        ctx["skyrim_emojis"] = emojis;
+        ctx["trigger"] = { { "kind", a_kind }, { "text", a_text } };
+
+        std::scoped_lock lock(g_lock);
+        json roster = json::array(), followers = json::array();
+        for (const auto& m : g_roster) {
+            roster.push_back({ { "name", m.name }, { "role", m.role }, { "group", m.group },
+                                { "label", m.role.empty() ? m.name : m.name + " (" + m.role + ")" } });
+            if (m.group == "follower") followers.push_back(m.name);
+        }
+        ctx["roster"] = roster;
+        ctx["followers"] = followers;
+        json chat = json::array();
+        const auto start = g_log.size() > 30 ? g_log.size() - 30 : 0;
+        for (std::size_t i = start; i < g_log.size(); ++i) chat.push_back({ { "who", g_log[i].who }, { "text", g_log[i].text } });
+        ctx["chat"] = chat;
+        json events = json::array();
+        for (const auto& e : g_events) events.push_back(e);
+        ctx["events"] = events;
+        return ctx;
+    }
+
+    // Up to three people the turn is most about (named in the trigger, the last to speak), for their speech style.
+    std::vector<std::string> FocusNames(const json& a_ctx)
+    {
+        std::vector<std::string> out;
+        const auto trigger = Util::Lower(a_ctx["trigger"].value("text", std::string{}));
+        for (const auto& m : a_ctx["roster"]) {
+            const auto name = m.value("name", std::string{});
+            if (m.value("group", std::string{}) == "divine" || name.empty()) continue;
+            const auto first = Util::Lower(name.substr(0, name.find(' ')));
+            if (trigger.find(Util::Lower(name)) != std::string::npos || (first.size() > 3 && trigger.find(first) != std::string::npos)) {
+                out.push_back(name);
+            }
+            if (out.size() >= 2) break;
+        }
+        const auto& chat = a_ctx["chat"];
+        for (auto it = chat.rbegin(); it != chat.rend() && out.size() < 3; ++it) {
+            const auto who = (*it).value("who", std::string{});
+            if (who.empty() || who == a_ctx.value("player_name", std::string{})) continue;
+            if (std::find(out.begin(), out.end(), who) == out.end()) {
+                bool member = false;
+                for (const auto& m : a_ctx["roster"]) {
+                    if (m.value("name", std::string{}) == who && m.value("group", std::string{}) != "divine") member = true;
+                }
+                if (member) out.push_back(who);
+            }
+        }
+        return out;
+    }
+
+    // An actor SkyrimNet knows by this exact name: { uuid, formId }, or nothing. Off the game thread.
+    std::optional<std::pair<std::uint64_t, std::uint32_t>> FindActor(const std::string& a_name)
+    {
+        if (!PublicSearchActors) return std::nullopt;
+        try {
+            const auto res = json::parse(PublicSearchActors(a_name.c_str(), 5));
+            for (const auto& a : res) {
+                if (a.value("isPlayer", false)) continue;
+                if (Util::Lower(a.value("name", std::string{})) != Util::Lower(a_name)) continue;
+                return std::make_pair(U64(a, "uuid"), static_cast<std::uint32_t>(U64(a, "formId")));
+            }
+        } catch (...) {}
+        return std::nullopt;
+    }
+
+    void Send(json a_ctx, std::string a_kind)
+    {
+        std::thread([ctx = std::move(a_ctx), kind = std::move(a_kind)]() mutable {
+            json profiles = json::array();
+            for (const auto& name : FocusNames(ctx)) {
+                if (const auto found = FindActor(name); found && found->first) {
+                    profiles.push_back({ { "name", name }, { "uuid", found->first } });
+                }
+            }
+            ctx["profiles"] = profiles;
+            const auto variantValue = Config::Get("wcVariant");
+            const auto variant = variantValue.is_string() ? variantValue.get<std::string>() : std::string{};
+            const int maxLines = ctx.value("max_lines", 3);
+            logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s))", kind, ctx["roster"].size(),
+                ctx["chat"].size(), ctx["events"].size());
+            const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
+                [maxLines, kind](const char* a_response, int a_success) {
+                    const std::string text = a_response ? a_response : "";
+                    if (!a_success) {
+                        logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
+                        Finish(false);
+                        return;
+                    }
+                    auto lines = Parse(text, maxLines);
+                    logger::info("World chat: {} turn answered, {} message(s)", kind, lines.size());
+                    if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
+                    {
+                        std::scoped_lock lock(g_lock);
+                        auto at = Clock::now() + Seconds(Rand(1.0f, 3.0f));
+                        for (auto& l : lines) {
+                            g_posting.push_back({ at, l });
+                            at += Seconds(std::min(6.0f, 1.2f + 0.035f * static_cast<float>(l.text.size())) + Rand(0.5f, 3.5f));
+                        }
+                        g_turnPosting = !lines.empty();
+                        g_lastKind = kind;
+                    }
+                    Finish(true);
+                });
+            if (!queued) {
+                logger::warn("World chat: SkyrimNet did not take the {} turn (is the template '{}' installed?)", kind, kPrompt);
+                Finish(false);
+            }
+        }).detach();
+    }
+
+    void StartTurn(const std::string& a_kind, const std::string& a_text)
+    {
+        RebuildRoster();
+        {
+            std::scoped_lock lock(g_lock);
+            if (g_roster.empty()) {
+                logger::debug("World chat: nobody is in the channel");
+                return;
+            }
+        }
+        g_busy = true;
+        Send(BuildContext(a_kind, a_text), a_kind);
+    }
+
+    // ---- memories and world knowledge --------------------------------------------------------------------------
+    void FlushBurst(bool a_force)
+    {
+        std::vector<Line> burst;
+        std::vector<std::uint32_t> followerRefs;
+        {
+            std::scoped_lock lock(g_lock);
+            if (g_burst.empty()) return;
+            if (!a_force && Clock::now() - g_burstLast < 60s && g_burst.size() < 12) return;
+            burst.swap(g_burst);
+            for (const auto& f : g_followers) followerRefs.push_back(f.ref);
+        }
+        if (!Flag("wcRemember") || !PublicAddMemory) return;
+        std::thread([burst = std::move(burst), followerRefs = std::move(followerRefs)]() {
+            std::string text = "In the world chat:";
+            const auto start = burst.size() > 10 ? burst.size() - 10 : 0;
+            std::set<std::string> speakers;
+            for (std::size_t i = start; i < burst.size(); ++i) {
+                text += "\n" + burst[i].who + ": " + burst[i].text;
+                if (!burst[i].player && burst[i].group != "divine") speakers.insert(burst[i].who);
+            }
+            std::set<std::uint32_t> owners(followerRefs.begin(), followerRefs.end());
+            for (const auto& name : speakers) {
+                if (const auto found = FindActor(name); found && found->second) owners.insert(found->second);
+            }
+            int stored = 0;
+            for (const auto id : owners) {
+                if (id && PublicAddMemory(id, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\"]", "[]") > 0) ++stored;
+            }
+            logger::info("World chat: remembered by {} of {} ({} line(s))", stored, owners.size(), burst.size() - start);
+        }).detach();
+    }
+
+    // wcAware / wcLore as SkyrimNet world knowledge, found again by display name. Worker thread.
+    void EnsureKnowledge()
+    {
+        if (!PublicGetWorldKnowledge || !PublicAddWorldKnowledge || !PublicRemoveWorldKnowledge) return;
+        std::thread([]() {
+            for (int i = 0; i < 60 && PublicIsMemorySystemReady && !PublicIsMemorySystemReady(); ++i) std::this_thread::sleep_for(1s);
+            const bool on = On() && Available();
+            const bool aware = on && Flag("wcAware");
+            const bool lore = aware && Flag("wcLore");
+            json list;
+            try {
+                list = json::parse(PublicGetWorldKnowledge(1000));
+            } catch (...) {
+                return;
+            }
+            const auto sync = [&](const char* a_name, const char* a_content, bool a_want) {
+                bool have = false;
+                for (const auto& e : list) {
+                    if (e.value("display_name", std::string{}) != a_name) continue;
+                    if (a_want && !have && e.value("content", std::string{}) == a_content) {
+                        have = true;
+                        continue;
+                    }
+                    PublicRemoveWorldKnowledge(e.value("id", 0));
+                    logger::info("World chat: world knowledge '{}' removed", a_name);
+                }
+                if (a_want && !have) {
+                    const int id = PublicAddWorldKnowledge(a_content, "", true, 0.6f, a_name);
+                    logger::info("World chat: world knowledge '{}' {}", a_name, id > 0 ? "added" : "refused");
+                }
+            };
+            sync(kAwareName, kAware, aware);
+            sync(kLoreName, kLore, lore);
+        }).detach();
+    }
+
+    // After a load: members already dead in this game (killed before World chat was installed, or while it was off)
+    // leave the channel. SkyrimNet knows where each actor is (PublicSearchActors); the game says whether it is dead.
+    void CheckDead()
+    {
+        if (!PublicSearchActors) return;
+        std::vector<std::string> names;
+        {
+            std::scoped_lock lock(g_lock);
+            for (const auto& m : g_seeded) {
+                if (m.group != "divine") names.push_back(m.name);
+            }
+            for (const auto& m : g_met) names.push_back(m.name);
+        }
+        std::thread([names = std::move(names)]() {
+            for (int i = 0; i < 60 && PublicIsMemorySystemReady && !PublicIsMemorySystemReady(); ++i) std::this_thread::sleep_for(1s);
+            std::vector<std::pair<std::string, std::uint32_t>> found;
+            for (const auto& name : names) {
+                if (!g_worldReady.load()) return;
+                if (const auto a = FindActor(name); a && a->second) found.emplace_back(name, a->second);
+            }
+            Util::RunOnGameThread([found = std::move(found)]() {
+                int dead = 0;
+                for (const auto& [name, id] : found) {
+                    auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+                    if (!actor || !actor->IsDead()) continue;
+                    std::scoped_lock lock(g_lock);
+                    if (g_dead.insert(Util::Lower(name)).second) ++dead;
+                }
+                if (dead) logger::info("World chat: {} member(s) already dead in this game left the channel", dead);
+                RebuildRoster();
+            });
+        }).detach();
+    }
+
+    // ---- world events ------------------------------------------------------------------------------------------
+    void AddEvent(std::string a_text)
+    {
+        std::scoped_lock lock(g_lock);
+        if (!g_events.empty() && g_events.back() == a_text) return;
+        g_events.push_back(a_text);
+        while (g_events.size() > 12) g_events.pop_front();
+        g_newEvents.push_back(std::move(a_text));
+        while (g_newEvents.size() > 4) g_newEvents.pop_front();
+    }
+
+    std::unordered_map<std::string, Clock::time_point> g_questSeen;
+
+    void HandleSnEvent(const json& a_ev)
+    {
+        const auto type = Str(a_ev, "type");
+        const auto data = DataOf(a_ev);
+        const auto origin = static_cast<RE::FormID>(U64(a_ev, "originatingActorFormId"));
+        const auto target = static_cast<RE::FormID>(U64(a_ev, "targetActorFormId"));
+        const auto player = Util::PlayerName();
+
+        if (type == "dialogue" || type == "dialogue_player_text" || type == "dialogue_player_stt") {
+            const RE::FormID other = origin == kPlayer ? target : target == kPlayer ? origin : 0;
+            auto* actor = other ? RE::TESForm::LookupByID<RE::Actor>(other) : nullptr;
+            auto* base = actor ? actor->GetActorBase() : nullptr;
+            if (!base || !base->IsUnique() || actor->IsPlayerRef()) return;
+            const char* name = actor->GetName();
+            if (!name || !*name) return;
+            std::scoped_lock lock(g_lock);
+            const auto key = Util::Lower(name);
+            for (const auto& m : g_seeded) {
+                if (Util::Lower(m.name) == key) return;
+            }
+            std::erase_if(g_met, [&](const Member& m) { return Util::Lower(m.name) == key; });
+            g_met.insert(g_met.begin(), { name, "someone " + player + " has met", "met", base->GetFormID() });
+            if (g_met.size() > 40) g_met.resize(40);
+            return;
+        }
+        if (type == "death") {
+            auto* victim = origin ? RE::TESForm::LookupByID<RE::Actor>(origin) : nullptr;
+            auto* base = victim ? victim->GetActorBase() : nullptr;
+            if (!base || !base->IsUnique() || victim->IsPlayerRef()) return;
+            const char* name = victim->GetName();
+            if (!name || !*name) return;
+            std::string killer;
+            if (auto* k = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr) killer = k->IsPlayerRef() ? player : k->GetName();
+            const bool member = !GroupOf(name).empty();
+            if (member) {
+                std::scoped_lock lock(g_lock);
+                g_dead.insert(Util::Lower(name));
+            }
+            AddEvent(std::string(name) + (killer.empty() ? " died." : " was killed by " + killer + "."));
+            logger::info("World chat: {} died{}", name, member ? " (leaves the channel)" : "");
+            return;
+        }
+        // SNC:SN-WORLD-EVENTS: SkyrimNet event types (and data fields) World chat reacts to.
+        if (type == "quest_start_stop" || type == "quest_stage") {
+            const auto quest = Str(data, "quest");
+            if (quest.empty() || Util::Lower(quest).starts_with("misc")) return;
+            const auto now = Clock::now();
+            if (auto it = g_questSeen.find(quest); it != g_questSeen.end() && now - it->second < 10min && type == "quest_stage") return;
+            g_questSeen[quest] = now;
+            if (type == "quest_stage") {
+                AddEvent("The quest \"" + quest + "\" moved on for " + player + ".");
+            } else {
+                const bool started = Has(data, "started") && data["started"].is_boolean() && data["started"].get<bool>();
+                AddEvent(started ? player + " took up the quest \"" + quest + "\"." : "The quest \"" + quest + "\" came to an end for " + player + ".");
+            }
+            return;
+        }
+        if (type == "dragon_soul") {
+            auto dragon = Str(data, "dragon_name");
+            AddEvent(player + " absorbed the soul of " + (dragon.empty() ? std::string("a dragon") : dragon) + ".");
+        }
+    }
+
+    void RegisterCallbacks()
+    {
+        if (!PublicRegisterEventCallback) return;
+        for (const char* type : { "dialogue", "dialogue_player_text", "dialogue_player_stt", "death", "quest_start_stop",
+                 "quest_stage", "dragon_soul" }) {
+            PublicRegisterEventCallback(type, [](const char* a_json) {
+                if (!a_json || !g_worldReady.load()) return;
+                try {
+                    auto ev = json::parse(a_json);
+                    std::scoped_lock lock(g_lock);
+                    g_snEvents.push_back(std::move(ev));
+                    while (g_snEvents.size() > 200) g_snEvents.pop_front();
+                } catch (...) {}
+            });
+        }
+    }
+
+    // ---- the clock ---------------------------------------------------------------------------------------------
+    void ScheduleAmbient()
+    {
+        const float minutes = Num("wcAmbientMinutes");
+        g_nextAmbient = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
+    }
+
+    // Game thread, once a second.
+    void Tick()
+    {
+        if (!g_worldReady.load()) return;
+        const auto now = Clock::now();
+        if (auto* ui = RE::UI::GetSingleton()) g_paused = ui->GameIsPaused();
+
+        std::deque<json> events;
+        {
+            std::scoped_lock lock(g_lock);
+            events.swap(g_snEvents);
+        }
+        for (const auto& ev : events) HandleSnEvent(ev);
+
+        if (now - g_lastFollowers > 5s) {
+            g_lastFollowers = now;
+            RefreshFollowers();
+            RebuildRoster();
+        }
+
+        // Due lines.
+        std::vector<Line> due;
+        bool turnDone = false;
+        {
+            std::scoped_lock lock(g_lock);
+            while (!g_posting.empty() && g_posting.front().at <= now) {
+                due.push_back(g_posting.front().line);
+                g_posting.pop_front();
+            }
+            if (g_turnPosting && g_posting.empty()) {
+                g_turnPosting = false;
+                turnDone = true;
+            }
+        }
+        for (const auto& l : due) Post(l);
+        if (turnDone) {
+            std::scoped_lock lock(g_lock);
+            if (g_lastKind != "followup") g_followups = 0;
+            const float chance = Num("wcMomentum") / 100.0f * std::pow(0.6f, static_cast<float>(g_followups));
+            if (g_followups < 4 && Rand(0.0f, 1.0f) < chance) {
+                g_followupAt = now + Seconds(Rand(12.0f, 40.0f));
+                ++g_followups;
+            } else {
+                g_followupAt.reset();
+            }
+            ScheduleAmbient();
+        }
+
+        FlushBurst(false);
+
+        if (!On() || !Available() || g_busy.load()) return;
+        {
+            std::scoped_lock lock(g_lock);
+            if (!g_posting.empty()) return;
+        }
+
+        std::string kind, text;
+        {
+            std::scoped_lock lock(g_lock);
+            if (g_playerTurnAt && *g_playerTurnAt <= now) {
+                kind = "player";
+                text = g_playerText;
+                g_playerText.clear();
+                g_playerTurnAt.reset();
+                g_followupAt.reset();
+                g_followups = 0;
+            } else if (!g_paused.load()) {
+                const auto cooldown = Seconds(std::max(0.5f, Num("wcEventCooldown")) * 60.0f);
+                if (!g_newEvents.empty() && Flag("wcReactToEvents") && now - g_lastEventTurn >= cooldown) {
+                    kind = "event";
+                    for (const auto& e : g_newEvents) text += (text.empty() ? "" : " ") + e;
+                    g_newEvents.clear();
+                    g_lastEventTurn = now;
+                } else if (g_followupAt && *g_followupAt <= now) {
+                    kind = "followup";
+                    g_followupAt.reset();
+                } else if (now >= g_nextAmbient) {
+                    kind = "ambient";
+                    g_followups = 0;
+                }
+            }
+        }
+        if (kind.empty()) return;
+        if (kind == "ambient") {
+            std::scoped_lock lock(g_lock);
+            ScheduleAmbient();
+        }
+        StartTurn(kind, text);
+    }
+
+    // Saved with the game: the chat, recent events, NPCs met and the dead.
+    constexpr std::uint32_t kRecord = 0x57434854;   // 'WCHT'
+    constexpr std::uint32_t kRecordVersion = 1;
+}
+
+namespace WorldChat
+{
+    void Init()
+    {
+        if (g_init.exchange(true)) return;
+        if (auto* handler = RE::TESDataHandler::GetSingleton()) {
+            for (auto* npc : handler->GetFormArray<RE::TESNPC>()) {
+                if (!npc || !npc->IsUnique()) continue;
+                const char* name = npc->GetName();
+                if (!name || !*name) continue;
+                g_uniqueByName.try_emplace(Util::Lower(name), npc->GetFormID());
+            }
+        }
+        int found = 0, missing = 0;
+        for (const auto& s : kSeeds) {
+            Member m{ s.name, s.role, s.group };
+            if (m.group != "divine") {
+                const auto it = g_uniqueByName.find(Util::Lower(m.name));
+                if (it == g_uniqueByName.end()) {
+                    ++missing;
+                    logger::debug("World chat: '{}' is not in this game", s.name);
+                    continue;
+                }
+                m.base = it->second;
+                ++found;
+            }
+            g_seeded.push_back(std::move(m));
+        }
+        logger::info("World chat: {} notable NPC(s) found ({} not in this game), {} Daedric Prince(s) and god(s)", found, missing,
+            g_seeded.size() - found);
+        if (!Available()) {
+            logger::info("World chat: needs SkyrimNet's API v8 or later; off");
+        } else {
+            RegisterCallbacks();
+        }
+        std::thread([]() {
+            while (true) {
+                std::this_thread::sleep_for(1s);
+                if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(Tick);
+            }
+        }).detach();
+    }
+
+    void SetWorldReady(bool a_ready)
+    {
+        g_worldReady = a_ready;
+        if (!a_ready) {
+            std::scoped_lock lock(g_lock);
+            g_burst.clear();   // a memory is never written while another save is loading
+            g_posting.clear();
+            g_turnPosting = false;
+            g_playerTurnAt.reset();
+            g_followupAt.reset();
+            g_snEvents.clear();
+            return;
+        }
+        std::vector<Line> back;
+        {
+            std::scoped_lock lock(g_lock);
+            const auto start = g_log.size() > 20 ? g_log.size() - 20 : 0;
+            back.assign(g_log.begin() + static_cast<std::ptrdiff_t>(start), g_log.end());
+            g_nextAmbient = Clock::now() + Seconds(Rand(60.0f, 150.0f));
+            g_lastEventTurn = Clock::now();
+        }
+        for (const auto& l : back) {
+            Chat::Add(Chat::kWorld, l.who, l.text, l.player ? "you" : l.group == "divine" ? "divine" : "", true);
+        }
+        EnsureKnowledge();
+        CheckDead();
+        PushPage();
+    }
+
+    void PlayerSays(const std::string& a_text)
+    {
+        const auto text = Util::Trim(a_text);
+        if (text.empty()) return;
+        if (!On()) {
+            Chat::System("World chat is off (SKSE Menu Framework: SNChatbox > World chat).");
+            return;
+        }
+        const Line line{ Util::PlayerName(), text, true, "" };
+        Post(line);
+        logger::debug("World chat: you wrote {} chars", text.size());
+        if (!Available()) {
+            Chat::System("World chat needs SkyrimNet: nobody can answer.");
+            return;
+        }
+        if (!Flag("wcReplyToPlayer")) return;
+        std::scoped_lock lock(g_lock);
+        g_playerText += (g_playerText.empty() ? "" : "\n") + text;
+        g_playerTurnAt = Clock::now() + 2s;
+    }
+
+    bool Enabled() { return On(); }
+
+    void PushPage()
+    {
+        if (auto* host = Hosts::Get()) host->Call("cbWorld", Util::Dump(json{ { "enabled", On() } }));
+    }
+
+    void OnSetting(const std::string& a_key)
+    {
+        if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
+        if (a_key == "worldChat") PushPage();
+        if (a_key == "wcAmbientMinutes") {
+            std::scoped_lock lock(g_lock);
+            ScheduleAmbient();
+        }
+        Util::RunOnGameThread([]() { RebuildRoster(); });
+    }
+
+    std::vector<RosterRow> Roster()
+    {
+        std::vector<RosterRow> out;
+        std::scoped_lock lock(g_lock);
+        for (const auto& m : g_roster) out.push_back({ m.name, m.role, m.group });
+        return out;
+    }
+
+    std::vector<std::string> Dead()
+    {
+        std::scoped_lock lock(g_lock);
+        return { g_dead.begin(), g_dead.end() };
+    }
+
+    std::string MenuNote()
+    {
+        std::scoped_lock lock(g_lock);
+        return g_menuNote;
+    }
+
+    void Add(const std::string& a_name)
+    {
+        const auto name = Util::Trim(a_name);
+        if (name.empty()) return;
+        auto added = Config::Get("wcAdded");
+        if (!added.is_array()) added = json::array();
+        for (const auto& a : added) {
+            if (a.is_string() && Util::Lower(a.get<std::string>()) == Util::Lower(name)) return;
+        }
+        added.push_back(name);
+        Config::Set("wcAdded", added);
+        auto removed = Config::Get("wcRemoved");
+        if (removed.is_array()) {
+            json kept = json::array();
+            for (const auto& r : removed) {
+                if (!(r.is_string() && Util::Lower(r.get<std::string>()) == Util::Lower(name))) kept.push_back(r);
+            }
+            Config::Set("wcRemoved", kept);
+        }
+        {
+            std::scoped_lock lock(g_lock);
+            g_dead.erase(Util::Lower(name));
+            g_menuNote = name + " joined the World channel.";
+        }
+        Util::RunOnGameThread([]() { RebuildRoster(); });
+    }
+
+    void AddCrosshair()
+    {
+        Util::RunOnGameThread([]() {
+            std::string note = "Nobody under the crosshair.";
+            if (auto* pick = RE::CrosshairPickData::GetSingleton()) {
+                if (auto ref = pick->GetActiveTarget().get(); ref) {
+                    if (auto* actor = ref->As<RE::Actor>(); actor && !actor->IsPlayerRef()) {
+                        if (const char* name = actor->GetName(); name && *name) {
+                            Add(name);
+                            return;
+                        }
+                    }
+                }
+            }
+            std::scoped_lock lock(g_lock);
+            g_menuNote = note;
+        });
+    }
+
+    void Remove(const std::string& a_name)
+    {
+        auto removed = Config::Get("wcRemoved");
+        if (!removed.is_array()) removed = json::array();
+        removed.push_back(a_name);
+        Config::Set("wcRemoved", removed);
+        auto added = Config::Get("wcAdded");
+        if (added.is_array()) {
+            json kept = json::array();
+            for (const auto& a : added) {
+                if (!(a.is_string() && Util::Lower(a.get<std::string>()) == Util::Lower(a_name))) kept.push_back(a);
+            }
+            Config::Set("wcAdded", kept);
+        }
+        Util::RunOnGameThread([]() { RebuildRoster(); });
+    }
+
+    void Restore(const std::string& a_name)
+    {
+        auto removed = Config::Get("wcRemoved");
+        if (!removed.is_array()) return;
+        json kept = json::array();
+        for (const auto& r : removed) {
+            if (!(r.is_string() && Util::Lower(r.get<std::string>()) == Util::Lower(a_name))) kept.push_back(r);
+        }
+        Config::Set("wcRemoved", kept);
+        Util::RunOnGameThread([]() { RebuildRoster(); });
+    }
+
+    void ClearDead()
+    {
+        {
+            std::scoped_lock lock(g_lock);
+            g_dead.clear();
+        }
+        Util::RunOnGameThread([]() { RebuildRoster(); });
+    }
+
+    void OnSave(SKSE::SerializationInterface* a_intfc)
+    {
+        json j;
+        {
+            std::scoped_lock lock(g_lock);
+            json log = json::array(), events = json::array(), met = json::array();
+            for (const auto& l : g_log) log.push_back({ { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group } });
+            for (const auto& e : g_events) events.push_back(e);
+            for (const auto& m : g_met) met.push_back({ { "name", m.name }, { "base", m.base } });
+            j = { { "log", log }, { "events", events }, { "met", met }, { "dead", json(g_dead) } };
+        }
+        const auto text = Util::Dump(j);
+        if (!a_intfc->OpenRecord(kRecord, kRecordVersion)) return;
+        const auto size = static_cast<std::uint32_t>(text.size());
+        a_intfc->WriteRecordData(size);
+        a_intfc->WriteRecordData(text.data(), size);
+    }
+
+    void OnLoad(SKSE::SerializationInterface* a_intfc)
+    {
+        std::uint32_t type = 0, version = 0, length = 0;
+        while (a_intfc->GetNextRecordInfo(type, version, length)) {
+            if (type != kRecord || version != kRecordVersion) continue;
+            std::uint32_t size = 0;
+            if (!a_intfc->ReadRecordData(size) || size > 4 * 1024 * 1024) continue;
+            std::string text(size, '\0');
+            if (!a_intfc->ReadRecordData(text.data(), size)) continue;
+            try {
+                const auto j = json::parse(text);
+                std::scoped_lock lock(g_lock);
+                g_log.clear();
+                for (const auto& l : j.value("log", json::array())) {
+                    g_log.push_back({ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}) });
+                }
+                g_events.clear();
+                for (const auto& e : j.value("events", json::array())) {
+                    if (e.is_string()) g_events.push_back(e.get<std::string>());
+                }
+                g_met.clear();
+                for (const auto& m : j.value("met", json::array())) {
+                    RE::FormID base = m.value("base", 0u), resolved = 0;
+                    if (base && !a_intfc->ResolveFormID(base, resolved)) resolved = 0;
+                    g_met.push_back({ m.value("name", std::string{}), "someone " + Util::PlayerName() + " has met", "met", resolved });
+                }
+                g_dead.clear();
+                for (const auto& d : j.value("dead", json::array())) {
+                    if (d.is_string()) g_dead.insert(d.get<std::string>());
+                }
+                logger::info("World chat: {} line(s), {} NPC(s) met and {} dead read from the save", g_log.size(), g_met.size(), g_dead.size());
+            } catch (const std::exception& e) {
+                logger::warn("World chat: the saved chat could not be read: {}", e.what());
+            }
+        }
+    }
+
+    void OnRevert(SKSE::SerializationInterface*)
+    {
+        std::scoped_lock lock(g_lock);
+        g_log.clear();
+        g_events.clear();
+        g_newEvents.clear();
+        g_met.clear();
+        g_dead.clear();
+        g_burst.clear();
+        g_questSeen.clear();
+    }
+}

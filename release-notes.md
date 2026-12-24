@@ -1,4 +1,4 @@
-A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it.
+A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. It also carries World chat: Skyrim's notable people talking in a World of Warcraft style world channel that you can join.
 
 ## Install
 
@@ -7,7 +7,7 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 ## Requirements
 
 - SKSE and Address Library
-- SkyrimNet (built against 1.4.2's plugin API)
+- SkyrimNet (built against 1.4.2's plugin API; World chat needs plugin API 8 or later)
 - Magelight UI 0.30.1 or later (recommended), or PrismaUI
 
 ## Use
@@ -20,6 +20,17 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - Game notifications are bright, upright and in the UI font, so they stay readable on their own; colours set by mods still show
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
+- `/w text` writes in World chat; `/w` alone switches the box to World and `/s` back to Say
+
+### New in 1.3.0: World chat
+
+- **A World channel in the box**, like a World of Warcraft world chat. Jarls and their courts, guild and faction leaders, main quest and DLC figures (Alduin, Paarthurnax, Miraak, Harkon, Valerica, Serana...), the Daedric Princes and the Divines, your followers and the unique NPCs you have talked to write short lines, banter, gossip, boast, trade and feud with each other
+- **They react to the world**: quests you take up, move on or end, notable deaths and dragon souls get talked about by those they concern. They answer you when you write, start topics on their own every few minutes, and keep conversations going
+- **Join in** with `/w` in front of a line, the new **World** tab, or by clicking the channel name left of the input. Lines read `[World] [Name]: text`, names in WoW class colours, the Princes and Divines in legendary orange. Your followers read the channel and take part
+- **How they write**: switches for WoW chat speak (lol, gg, glhf, nm, brb, wts, lfg...), Brainrot (skibidi, rizz, gigachad, no cap, fr fr...), both or neither, and emojis, including sixteen Skyrim emojis the box draws (:sweetroll:, :fusrodah:, :arrowknee:, :mudcrab:, :skooma:, :elderscroll:...)
+- **The network in the world**: switches for SkyrimNet memories of each conversation (for those who wrote and your followers), for every NPC knowing the network exists (SkyrimNet world knowledge), and for a lore reason for it (the Tonal Lattice: Dwemer resonance stones woken by Calcelmo and the College after the Eye of Magnus)
+- **Settings** in SKSE Menu Framework's menu, **SNChatbox > World chat**: how often they start topics, answering you, reacting to events and its cooldown, how likely conversations go on, messages per turn, languages, emojis, the network switches, who is in the channel (groups on or off, add the NPC under your crosshair or any name, take out and restore), and the SkyrimNet LLM variant
+- The chat, recent events, the NPCs you have met and who has died are kept in your save. Each turn is one LLM call through SkyrimNet; the prompt is a SkyrimNet plugin bundle in the mod (`SKSE/Plugins/SkyrimNet/external/community.snchatbox/`)
 
 ### New in 1.2.5: other UI over the box
 

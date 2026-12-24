@@ -37,6 +37,13 @@ namespace
         return it != kNames.end() ? it->second : std::format("key {}", a_code);
     }
 
+    void Save(const char* a_key, const json& a_value)
+    {
+        Config::Set(a_key, a_value);
+        const std::string key = a_key;
+        if (key == "worldChat" || key.starts_with("wc")) WorldChat::OnSetting(key);
+    }
+
     void Tip(const char* a_text)
     {
         if (IsItemHovered()) {
@@ -48,7 +55,7 @@ namespace
     {
         bool on = a_v.value(a_key, false);
         if (Checkbox(a_label, &on)) {
-            Config::Set(a_key, on);
+            Save(a_key, on);
         }
         Tip(a_tip);
     }
@@ -57,7 +64,7 @@ namespace
     std::unordered_map<std::string, float> g_dragging;
 
     void Slider(const json& a_v, const char* a_key, const char* a_label, float a_min, float a_max, const char* a_format,
-        bool a_int, const char* a_tip)
+        bool a_int, const char* a_tip, bool a_halves = false)
     {
         const auto it = g_dragging.find(a_key);
         float value = it != g_dragging.end() ? it->second : a_v.value(a_key, a_min);
@@ -67,9 +74,11 @@ namespace
         if (IsItemDeactivatedAfterEdit()) {
             g_dragging.erase(a_key);
             if (a_int) {
-                Config::Set(a_key, static_cast<int>(std::lround(value)));
+                Save(a_key, static_cast<int>(std::lround(value)));
+            } else if (a_halves) {
+                Save(a_key, std::round(value * 2.0f) / 2.0f);
             } else {
-                Config::Set(a_key, std::round(value));
+                Save(a_key, std::round(value));
             }
         } else if (IsItemActive()) {
             g_dragging[a_key] = value;
@@ -90,7 +99,7 @@ namespace
         if (BeginCombo(a_label, preview)) {
             for (const auto& [value, label] : a_options) {
                 if (Selectable(label, current == value)) {
-                    Config::Set(a_key, std::string(value));
+                    Save(a_key, std::string(value));
                 }
             }
             EndCombo();
@@ -150,6 +159,125 @@ namespace
         TextDisabled("Saved at once to SKSE/Plugins/SNChatbox_Settings.json.");
     }
 
+    const char* GroupName(const std::string& a_group)
+    {
+        if (a_group == "court") return "court";
+        if (a_group == "faction") return "faction";
+        if (a_group == "legend") return "legend";
+        if (a_group == "divine") return "Daedra/god";
+        if (a_group == "follower") return "follower";
+        if (a_group == "met") return "met";
+        return "added";
+    }
+
+    void __stdcall RenderWorld()
+    {
+        const auto v = Config::Values();
+
+        Toggle(v, "worldChat", "World chat",
+            "Skyrim's notable people talk in a World channel of the chatbox, like a World of Warcraft world chat. Write "
+            "to it with /w (or /1) in front of a line, or switch the box to World with its World tab or by clicking "
+            "Say. Needs SkyrimNet.");
+        BeginDisabled(!v.value("worldChat", true));
+
+        SeparatorText("How much they talk");
+        Slider(v, "wcAmbientMinutes", "They start a conversation every", 0.0f, 30.0f, "%.1f min", false,
+            "About this often, someone starts a topic on their own (0 = never). Waits while the game is paused.", true);
+        Toggle(v, "wcReplyToPlayer", "Answer you", "When you write in World, those addressed (or with something to say) answer.");
+        Toggle(v, "wcReactToEvents", "Talk about what happens",
+            "Quests you take up, move on or end, notable deaths and dragon souls you absorb get talked about by those "
+            "they concern.");
+        BeginDisabled(!v.value("wcReactToEvents", true));
+        Slider(v, "wcEventCooldown", "At most once every", 0.5f, 15.0f, "%.1f min", false,
+            "Events that happen sooner wait and are talked about together.", true);
+        EndDisabled();
+        Slider(v, "wcMomentum", "Conversations go on", 0.0f, 90.0f, "%.0f%%", true,
+            "The chance that, after a few messages, someone answers or chimes in again (lower each time).");
+        Slider(v, "wcMaxLines", "Messages at a time, at most", 1.0f, 6.0f, "%.0f", true,
+            "One LLM call writes this many messages at most, posted a few seconds apart.");
+
+        SeparatorText("How they write");
+        Toggle(v, "wcWow", "WoW chat speak", "lol, lmao, rofl, gg, glhf, nm, brb, afk, wts, lfg, noob... and typos, caps and !!!1.");
+        Toggle(v, "wcBrainrot", "Brainrot", "skibidi, rizz, gigachad, sigma, no cap, fr fr, bussin, soygoi... Both can be on.");
+        Toggle(v, "wcEmoji", "Emojis", "Ordinary emojis and Skyrim ones (:sweetroll:, :fusrodah:, :arrowknee:...), drawn in the box.");
+
+        SeparatorText("The network in the world");
+        Toggle(v, "wcRemember", "They remember the chat",
+            "Each conversation becomes a SkyrimNet memory for those who wrote in it and for your followers, so they can "
+            "bring it up face to face.");
+        Toggle(v, "wcAware", "Everyone knows the network exists",
+            "SkyrimNet world knowledge: NPCs know Skyrim's notable people share this chat (common folk are not in it).");
+        BeginDisabled(!v.value("wcAware", true));
+        Toggle(v, "wcLore", "With a lore reason for it",
+            "The Tonal Lattice: Dwemer resonance stones tuned with aetherium, woken by Calcelmo and the College after "
+            "the Eye of Magnus. Also told to those in the chat.");
+        EndDisabled();
+
+        SeparatorText("Who is in it");
+        Toggle(v, "wcCourts", "Jarls and their courts", "Jarls, stewards, housecarls, court wizards and the great families.");
+        Toggle(v, "wcFactions", "Guild and faction leaders", "Companions, College, Thieves Guild, Dark Brotherhood, Bards College, Legion, Thalmor, Greybeards, Blades, Dawnguard, Silver Hand.");
+        Toggle(v, "wcLegends", "Main quest, DLC and legends", "Alduin, Paarthurnax, Miraak, Harkon, Valerica, Serana, Neloth, the heroes of Sovngarde, M'aiq and more.");
+        Toggle(v, "wcDivines", "Daedric Princes and the Divines", "All seventeen Princes and the Nine Divines. They post rarely.");
+        Toggle(v, "wcFollowers", "Your followers", "While they follow you.");
+        Toggle(v, "wcMet", "Unique NPCs you have talked to", "Through SkyrimNet, the last 40.");
+
+        if (Button("Add the NPC under your crosshair")) WorldChat::AddCrosshair();
+        static char addName[96] = {};
+        SetNextItemWidth(200.0f);
+        InputText("##wcAddName", addName, sizeof(addName));
+        SameLine();
+        if (Button("Add by name") && addName[0]) {
+            WorldChat::Add(addName);
+            addName[0] = 0;
+        }
+        Tip("Anyone, even someone who is not in the game: they join under that name.");
+        if (const auto note = WorldChat::MenuNote(); !note.empty()) TextDisabled("%s", note.c_str());
+
+        const auto roster = WorldChat::Roster();
+        if (CollapsingHeader(std::format("In the channel ({})###wcRoster", roster.size()).c_str())) {
+            for (const auto& m : roster) {
+                PushID(m.name.c_str());
+                if (Button("Remove")) WorldChat::Remove(m.name);
+                SameLine();
+                Text("%s", m.name.c_str());
+                SameLine();
+                TextDisabled("%s%s%s", GroupName(m.group), m.role.empty() ? "" : " - ", m.role.c_str());
+                PopID();
+            }
+        }
+        const auto removed = v.value("wcRemoved", json::array());
+        if (removed.is_array() && !removed.empty() && CollapsingHeader(std::format("Taken out ({})###wcRemoved", removed.size()).c_str())) {
+            for (const auto& r : removed) {
+                if (!r.is_string()) continue;
+                const auto name = r.get<std::string>();
+                PushID(name.c_str());
+                if (Button("Restore")) WorldChat::Restore(name);
+                SameLine();
+                Text("%s", name.c_str());
+                PopID();
+            }
+        }
+        const auto dead = WorldChat::Dead();
+        if (!dead.empty() && CollapsingHeader(std::format("Dead in this game ({})###wcDead", dead.size()).c_str())) {
+            for (const auto& d : dead) TextDisabled("%s", d.c_str());
+            if (Button("Let them back in")) WorldChat::ClearDead();
+        }
+
+        SeparatorText("Advanced");
+        static char variant[64] = {};
+        static bool variantLoaded = false;
+        if (!variantLoaded || !IsAnyItemActive()) {
+            const auto s = v.value("wcVariant", std::string{});
+            std::snprintf(variant, sizeof(variant), "%s", s.c_str());
+            variantLoaded = true;
+        }
+        SetNextItemWidth(200.0f);
+        InputText("SkyrimNet LLM variant", variant, sizeof(variant));
+        if (IsItemDeactivatedAfterEdit()) Save("wcVariant", std::string(variant));
+        Tip("Which of SkyrimNet's model variants writes the chat; empty uses its default.");
+        EndDisabled();
+    }
+
     bool __stdcall OnInput(RE::InputEvent* a_event)
     {
         if (!g_capturing.load() || !a_event || a_event->device != RE::INPUT_DEVICE::kKeyboard) {
@@ -186,6 +314,7 @@ namespace Menu
         g_installed = true;
         SKSEMenuFramework::SetSection("SNChatbox");
         SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
+        SKSEMenuFramework::AddSectionItem("World chat", RenderWorld);
         SKSEMenuFramework::AddInputEvent(OnInput);
         logger::info("Settings added to SKSE Menu Framework's menu (SNChatbox > Settings)");
     }
