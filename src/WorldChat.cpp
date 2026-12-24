@@ -843,10 +843,10 @@ namespace
         if (a_a.empty() || a_b.empty()) return 0.0f;
         std::vector<std::string> both;
         std::set_intersection(a_a.begin(), a_a.end(), a_b.begin(), a_b.end(), std::back_inserter(both));
-        const auto small = std::min(a_a.size(), a_b.size());
-        const auto large = std::max(a_a.size(), a_b.size());
+        const auto fewer = std::min(a_a.size(), a_b.size());   // not "small": a macro in the Windows headers
+        const auto more = std::max(a_a.size(), a_b.size());
         // of the shorter message, but a two-word line inside a long one is not a repeat
-        return static_cast<float>(both.size()) / static_cast<float>(std::max(small, (large + 1) / 2));
+        return static_cast<float>(both.size()) / static_cast<float>(std::max(fewer, (more + 1) / 2));
     }
 
     std::string Loose(const std::string& a_text);
