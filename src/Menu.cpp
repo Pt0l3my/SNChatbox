@@ -196,6 +196,14 @@ namespace
             "The chance that, after a few messages, someone answers or chimes in again (lower each time).");
         Slider(v, "wcMaxLines", "Messages at a time, at most", 1.0f, 6.0f, "%.0f", true,
             "One LLM call writes this many messages at most, posted a few seconds apart.");
+        Toggle(v, "wcAds", "Merchants and trainers advertise",
+            "Skyrim's merchants post WTS ads for an item from their actual stock at its value, and trainers offer their "
+            "skill and level (Faendal: Adept level Archery in Riverwood). Anyone ignored or dead is left out; whisper "
+            "a trader to talk to them.");
+        BeginDisabled(!v.value("wcAds", true));
+        Slider(v, "wcAdMinutes", "An ad about every", 0.0f, 30.0f, "%.1f min", false,
+            "About this often a merchant or trainer advertises (0 = never). Waits while the game is paused.", true);
+        EndDisabled();
 
         SeparatorText("How they write");
         Toggle(v, "wcWow", "WoW chat speak", "lol, lmao, rofl, gg, glhf, nm, brb, afk, wts, lfg, noob... and typos, caps and !!!1.");

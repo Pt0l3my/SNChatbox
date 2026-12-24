@@ -33,7 +33,9 @@ namespace
             { "wcReactToEvents", true },
             { "wcEventCooldown", 2.0 },       // minutes between turns about world events
             { "wcMomentum", 40 },             // % chance a conversation goes on after a turn
-            { "wcMaxLines", 3 },              // messages per turn, at most
+            { "wcMaxLines", 3 },
+            { "wcAds", true },                // merchants and trainers advertise in World
+            { "wcAdMinutes", 6.0 },           // about every so many minutes (0 = never)              // messages per turn, at most
             { "wcVariant", "" },              // another SkyrimNet LLM row ("" = World chat's own, snchatbox_world_chat)
             { "wcWow", true },
             { "wcBrainrot", false },

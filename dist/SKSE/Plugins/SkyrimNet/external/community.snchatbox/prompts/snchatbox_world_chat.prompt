@@ -1,7 +1,8 @@
 {# SNC:SN-WORLD-PROMPT SNChatbox World chat: the next few messages of the World channel. SNChatbox.dll sends it through
    PublicSendCustomPromptToLLM with these variables: player_name, location, roster [{name, role, group, label}],
    followers [names], profiles [{name, uuid}], chat [{who, text}], events [text], trigger {kind, text, to}
-   (kind: player | event | followup | ambient | whisper; to: whom the player whispered), whispers [{who, text}]
+   (kind: player | event | followup | ambient | whisper | ad; to: whom the player whispered, or who advertises;
+   ad {type sell|train, name, item, price, skill, tier, place, area, where}), whispers [{who, text}]
    (earlier whispers between the player and that person), max_lines, styles {wow, brainrot, emoji},
    skyrim_emojis [{code, meaning}], network {aware, lore}, lore_text. The answer is read as "Name: message"
    lines; any other line is dropped. Line breaks come from text or {{ "\n" }}, never from the end of a tag, so the
@@ -63,6 +64,16 @@ The World channel so far (newest last):
 Only {{ trigger.to }} answers, privately and in their own way, in 1 or 2 short messages, each as
 {{ trigger.to }}: message
 Nobody else writes.
+{% else if trigger.kind == "ad" %}{{ trigger.to }} advertises in World, as merchants and trainers do in a WoW trade chat. {{ trigger.to }} may not be in the list above; write as them all the same.
+{% if trigger.ad.type == "sell" %}They sell {{ trigger.ad.item }} for {{ trigger.ad.price }} gold{% if trigger.ad.place != "" %}{{ " at " }}{{ trigger.ad.place }}{% if trigger.ad.area != "" %}, {{ trigger.ad.area }}{% endif %}{% endif %}.
+Write exactly one message, as
+{{ trigger.to }}: WTS {{ trigger.ad.item }} for {{ trigger.ad.price }} gold! <a short, catchy extra in their own voice to draw buyers>
+The item name and the price exactly as given.
+{% else %}They train {{ trigger.ad.skill }} up to {{ trigger.ad.tier }} level{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}.
+Write exactly one message, as
+{{ trigger.to }}: {{ trigger.ad.tier }} level {{ trigger.ad.skill }} for reasonable fees{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}! <a short extra in their own voice, if any>
+The skill and level exactly as given.
+{% endif %}Nobody else writes.
 {% else if trigger.kind == "player" %}{{ player_name }} just wrote in World: "{{ trigger.text }}"
 Whoever is addressed answers; others chime in if they have something to say.
 {% else if trigger.kind == "event" %}Just now: {{ trigger.text }}

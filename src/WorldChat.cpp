@@ -261,6 +261,28 @@ namespace
     std::string g_postingKind;                          // the kind of turn whose lines are being posted
     std::string g_rosterSig;                            // what the page last got (roster, ignored, dead)
 
+    // Merchants and trainers who advertise in World (wcAds): every unique NPC with a vendor faction that has a merchant
+    // chest, or whose class trains a skill. Found once at data load; their references once per game load.
+    struct Vendor
+    {
+        std::string name;
+        RE::FormID base = 0;
+        RE::TESFaction* faction = nullptr;   // the first vendor faction with a merchant chest (as SeverActions does)
+        int skill = -1;                      // RE::CLASS_DATA::Skill the class teaches
+        int maxLevel = 0;                    // the class's maximum training level
+    };
+    std::vector<Vendor> g_vendors;
+    std::unordered_map<RE::FormID, RE::FormID> g_vendorRefs;   // base -> actor reference
+    bool g_vendorRefsBuilt = false;
+    std::deque<std::string> g_recentAds;                // lowercase names, the last few advertisers
+    struct Trader
+    {
+        std::string name;
+        std::string role;
+    };
+    std::deque<Trader> g_traders;                       // who advertised lately: valid speakers, and in the page's list
+    Clock::time_point g_nextAd{};
+
     std::vector<Line> g_burst;    // lines since the last memory write
     Clock::time_point g_burstLast{};
 
@@ -446,6 +468,7 @@ namespace
         {
             std::scoped_lock lock(g_lock);
             roster = g_roster;
+            for (const auto& t : g_traders) roster.push_back({ t.name, t.role, "trader" });   // who advertised may answer
         }
         const auto player = Util::Lower(Util::PlayerName());
         std::istringstream in(a_text);
@@ -479,7 +502,7 @@ namespace
                     if (Util::Lower(m.name) == only) group = m.group;
                 }
                 if (text.size() > 400) text = text.substr(0, 400);
-                out.push_back({ a_only, text, false, group, a_only });
+                out.push_back({ a_only, text, false, group });
                 continue;
             }
             for (const auto& m : roster) {
@@ -513,7 +536,7 @@ namespace
     }
 
     // Game thread: what the template needs, from the game and the chat as they are now.
-    json BuildContext(const std::string& a_kind, const std::string& a_text, const std::string& a_to)
+    json BuildContext(const std::string& a_kind, const std::string& a_text, const std::string& a_to, const json& a_ad)
     {
         json ctx;
         ctx["player_name"] = Util::PlayerName();
@@ -531,7 +554,7 @@ namespace
         json emojis = json::array();
         for (const auto& [code, meaning] : kSkyrimEmojis) emojis.push_back({ { "code", code }, { "meaning", meaning } });
         ctx["skyrim_emojis"] = emojis;
-        ctx["trigger"] = { { "kind", a_kind }, { "text", a_text }, { "to", a_to } };
+        ctx["trigger"] = { { "kind", a_kind }, { "text", a_text }, { "to", a_to }, { "ad", a_ad.is_object() ? a_ad : json::object() } };
 
         std::scoped_lock lock(g_lock);
         json roster = json::array(), followers = json::array();
@@ -566,7 +589,7 @@ namespace
     std::vector<std::string> FocusNames(const json& a_ctx)
     {
         std::vector<std::string> out;
-        if (a_ctx["trigger"].value("kind", std::string{}) == "whisper") return { a_ctx["trigger"].value("to", std::string{}) };
+        if (const auto k = a_ctx["trigger"].value("kind", std::string{}); k == "whisper" || k == "ad") return { a_ctx["trigger"].value("to", std::string{}) };
         const auto trigger = Util::Lower(a_ctx["trigger"].value("text", std::string{}));
         for (const auto& m : a_ctx["roster"]) {
             const auto name = m.value("name", std::string{});
@@ -607,6 +630,8 @@ namespace
         return std::nullopt;
     }
 
+    std::string CheckAd(const json& a_ad, const std::string& a_text);
+
     // A whisper exchange becomes a SkyrimNet memory for the person whispered to (wcRemember). Own thread.
     void RememberWhisper(const std::string& a_to, const std::string& a_asked, const std::vector<Line>& a_lines)
     {
@@ -636,21 +661,30 @@ namespace
             const auto variantValue = Config::Get("wcVariant");   // another row instead of World chat's own
             auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
             if (variant.empty()) variant = kVariant;
-            const bool whisper = kind == "whisper";
-            const int maxLines = whisper ? 2 : ctx.value("max_lines", 3);
+            const bool whisper = kind == "whisper", ad = kind == "ad";
+            const int maxLines = whisper ? 2 : ad ? 1 : ctx.value("max_lines", 3);
+            const json adInfo = ctx["trigger"].value("ad", json::object());
             const auto to = ctx["trigger"].value("to", std::string{});
             const auto asked = ctx["trigger"].value("text", std::string{});
             logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
                 ctx["roster"].size(), ctx["chat"].size(), ctx["events"].size(), variant);
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
-                [maxLines, kind, whisper, to, asked](const char* a_response, int a_success) {
+                [maxLines, kind, whisper, ad, adInfo, to, asked](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
                         Finish(false);
                         return;
                     }
-                    auto lines = Parse(text, maxLines, whisper ? to : std::string{});
+                    auto lines = Parse(text, maxLines, whisper || ad ? to : std::string{});
+                    if (whisper) {
+                        for (auto& l : lines) l.with = to;
+                    }
+                    if (ad) {   // the item, price or skill as offered, else a plain ad
+                        const auto checked = CheckAd(adInfo, lines.empty() ? std::string{} : lines.front().text);
+                        if (lines.empty() || checked != lines.front().text) logger::info("World chat: {}'s ad was rewritten plainly", to);
+                        lines = { Line{ to, checked, false, "trader" } };
+                    }
                     logger::info("World chat: {} turn answered, {} message(s)", kind, lines.size());
                     if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
                     {
@@ -674,7 +708,7 @@ namespace
         }).detach();
     }
 
-    void StartTurn(const std::string& a_kind, const std::string& a_text, const std::string& a_to = {})
+    void StartTurn(const std::string& a_kind, const std::string& a_text, const std::string& a_to = {}, const json& a_ad = {})
     {
         RebuildRoster();
         {
@@ -685,7 +719,7 @@ namespace
             }
         }
         g_busy = true;
-        Send(BuildContext(a_kind, a_text, a_to), a_kind);
+        Send(BuildContext(a_kind, a_text, a_to, a_ad), a_kind);
     }
 
     // ---- memories and world knowledge --------------------------------------------------------------------------
@@ -891,6 +925,177 @@ namespace
         g_nextAmbient = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
     }
 
+    void ScheduleAd()
+    {
+        const float minutes = Flag("wcAds") ? Num("wcAdMinutes") : 0.0f;
+        g_nextAd = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
+    }
+
+    constexpr const char* kSkillNames[] = { "One-handed", "Two-handed", "Archery", "Block", "Smithing", "Heavy Armor",
+        "Light Armor", "Pickpocket", "Lockpicking", "Sneak", "Alchemy", "Speech", "Alteration", "Conjuration",
+        "Destruction", "Illusion", "Restoration", "Enchanting" };
+
+    // A trainer's level by the skill tiers the game uses for spells and perks (Faendal, up to 50: Adept).
+    const char* TrainingTier(int a_max)
+    {
+        return a_max < 25 ? "Novice" : a_max < 50 ? "Apprentice" : a_max < 75 ? "Adept" : a_max < 90 ? "Expert" : "Master";
+    }
+
+    // Data load: every unique, named NPC who sells (a vendor faction with a merchant chest) or trains.
+    void FindVendors()
+    {
+        auto* handler = RE::TESDataHandler::GetSingleton();
+        if (!handler) return;
+        int merchants = 0, trainers = 0;
+        for (auto* npc : handler->GetFormArray<RE::TESNPC>()) {
+            if (!npc || !npc->IsUnique() || npc->GetFormID() == 0x7) continue;
+            const char* name = npc->GetName();
+            if (!name || !*name) continue;
+            Vendor v{ name, npc->GetFormID() };
+            for (const auto& fr : npc->factions) {
+                if (fr.faction && fr.rank >= 0 && fr.faction->IsVendor() && fr.faction->vendorData.merchantContainer) {
+                    v.faction = fr.faction;
+                    break;
+                }
+            }
+            if (const auto* cls = npc->npcClass; cls && cls->data.maximumTrainingLevel > 0) {
+                const auto skill = static_cast<int>(cls->data.teaches.get());
+                if (skill >= 0 && skill < static_cast<int>(std::size(kSkillNames))) {
+                    v.skill = skill;
+                    v.maxLevel = cls->data.maximumTrainingLevel;
+                }
+            }
+            if (!v.faction && v.skill < 0) continue;
+            merchants += v.faction ? 1 : 0;
+            trainers += v.skill >= 0 ? 1 : 0;
+            g_vendors.push_back(std::move(v));
+        }
+        logger::info("World chat: {} merchant(s) and {} trainer(s) can advertise", merchants, trainers);
+    }
+
+    // Game thread, once per game load: the actor reference of each merchant and trainer.
+    void FindVendorRefs()
+    {
+        g_vendorRefsBuilt = true;
+        g_vendorRefs.clear();
+        std::unordered_set<RE::FormID> bases;
+        for (const auto& v : g_vendors) bases.insert(v.base);
+        const auto& [map, lock] = RE::TESForm::GetAllForms();
+        const RE::BSReadLockGuard guard{ lock };
+        if (!map) return;
+        for (auto& [id, form] : *map) {
+            if (!form || form->GetFormType() != RE::FormType::ActorCharacter) continue;
+            auto* actor = static_cast<RE::Actor*>(form);
+            auto* base = actor->GetActorBase();
+            if (base && bases.contains(base->GetFormID())) g_vendorRefs.try_emplace(base->GetFormID(), actor->GetFormID());
+        }
+        logger::debug("World chat: {} of {} merchants and trainers found in the world", g_vendorRefs.size(), g_vendors.size());
+    }
+
+    std::string VendorRole(const Vendor& a_v, const std::string& a_place, const std::string& a_area)
+    {
+        std::string role;
+        if (a_v.faction) role = "merchant" + (a_place.empty() ? std::string{} : " at " + a_place + (a_area.empty() ? "" : ", " + a_area));
+        if (a_v.skill >= 0) {
+            role += (role.empty() ? "" : "; ") + std::string(TrainingTier(a_v.maxLevel)) + " " + kSkillNames[a_v.skill] + " trainer";
+        }
+        return role;
+    }
+
+    // Game thread: someone to advertise and what. A merchant offers one item from their merchant chest (the most
+    // valuable ten, one at random) at its value; a trainer their skill and level. Nobody dead, ignored or recent.
+    std::optional<json> PickAd()
+    {
+        if (!g_vendorRefsBuilt) FindVendorRefs();
+        const auto removed = NameSet("wcRemoved");
+        std::vector<const Vendor*> pool;
+        {
+            std::scoped_lock lock(g_lock);
+            for (const auto& v : g_vendors) {
+                const auto key = Util::Lower(v.name);
+                if (g_dead.contains(key) || removed.contains(key) || !g_vendorRefs.contains(v.base)) continue;
+                if (std::find(g_recentAds.begin(), g_recentAds.end(), key) != g_recentAds.end()) continue;
+                pool.push_back(&v);
+            }
+        }
+        thread_local std::mt19937 rng{ std::random_device{}() };
+        std::shuffle(pool.begin(), pool.end(), rng);
+        int tries = 0;
+        for (const auto* v : pool) {
+            if (++tries > 12) break;
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_vendorRefs[v->base]);
+            if (!actor || actor->IsDead() || actor->IsDisabled()) continue;
+            auto* loc = actor->GetCurrentLocation();
+            if (!loc) loc = actor->GetEditorLocation1();
+            std::string place = loc && loc->GetName() ? loc->GetName() : "";
+            std::string area = loc && loc->parentLoc && loc->parentLoc->GetName() ? loc->parentLoc->GetName() : "";
+            if (place.empty()) std::swap(place, area);
+            json ad{ { "name", v->name }, { "place", place }, { "area", area }, { "where", area.empty() ? place : area },
+                { "item", "" }, { "price", 0 }, { "skill", "" }, { "tier", "" } };
+            bool sell = v->faction && (v->skill < 0 || Rand(0.0f, 1.0f) < 0.6f);
+            if (sell) {
+                auto* chest = v->faction->vendorData.merchantContainer;
+                std::vector<std::pair<std::int32_t, std::string>> stock;
+                if (chest) {
+                    auto inv = chest->GetInventory([](RE::TESBoundObject& a_obj) {
+                        const char* n = a_obj.GetName();
+                        return n && *n && a_obj.GetFormID() != 0xF && !a_obj.Is(RE::FormType::LeveledItem) && !a_obj.Is(RE::FormType::KeyMaster);
+                    });
+                    for (auto& [obj, data] : inv) {
+                        const auto& [count, entry] = data;
+                        if (count <= 0 || (entry && entry->IsQuestObject())) continue;
+                        const auto value = entry ? entry->GetValue() : obj->GetGoldValue();
+                        if (value > 0) stock.emplace_back(value, entry && entry->GetDisplayName() ? entry->GetDisplayName() : obj->GetName());
+                    }
+                }
+                if (stock.empty()) {
+                    if (v->skill < 0) continue;   // nothing in stock right now: someone else
+                    sell = false;
+                } else {
+                    std::sort(stock.begin(), stock.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+                    const auto& pick = stock[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(std::min<std::size_t>(stock.size(), 10)) - 0.001f))];
+                    ad["type"] = "sell";
+                    ad["item"] = pick.second;
+                    ad["price"] = pick.first;
+                }
+            }
+            if (!sell) {
+                ad["type"] = "train";
+                ad["skill"] = kSkillNames[v->skill];
+                ad["tier"] = TrainingTier(v->maxLevel);
+            }
+            const auto role = VendorRole(*v, place, area);
+            {
+                std::scoped_lock lock(g_lock);
+                g_recentAds.push_back(Util::Lower(v->name));
+                while (g_recentAds.size() > 8) g_recentAds.pop_front();
+                std::erase_if(g_traders, [&](const Trader& t) { return Util::Lower(t.name) == Util::Lower(v->name); });
+                g_traders.push_back({ v->name, role });
+                while (g_traders.size() > 20) g_traders.pop_front();
+            }
+            PushPageNow();
+            return ad;
+        }
+        return std::nullopt;
+    }
+
+    // An ad must carry what is offered as it is: the item and its price, or the skill. Otherwise a plain one.
+    std::string CheckAd(const json& a_ad, const std::string& a_text)
+    {
+        const auto lower = Util::Lower(a_text);
+        if (a_ad.value("type", std::string{}) == "sell") {
+            const auto item = a_ad.value("item", std::string{});
+            const auto price = std::to_string(a_ad.value("price", 0));
+            if (!a_text.empty() && lower.find(Util::Lower(item)) != std::string::npos && a_text.find(price) != std::string::npos) return a_text;
+            const auto place = a_ad.value("place", std::string{}), area = a_ad.value("area", std::string{});
+            return "WTS " + item + " for " + price + " gold!" + (place.empty() ? std::string{} : " Come see me at " + place + (area.empty() ? "" : ", " + area) + ".");
+        }
+        const auto skill = a_ad.value("skill", std::string{});
+        if (!a_text.empty() && lower.find(Util::Lower(skill)) != std::string::npos) return a_text;
+        const auto where = a_ad.value("where", std::string{});
+        return a_ad.value("tier", std::string{}) + " level " + skill + " training for reasonable fees" + (where.empty() ? std::string{} : " in " + where) + "!";
+    }
+
     // Game thread, once a second.
     void Tick()
     {
@@ -973,6 +1178,10 @@ namespace
                 } else if (g_followupAt && *g_followupAt <= now) {
                     kind = "followup";
                     g_followupAt.reset();
+                } else if (now >= g_nextAd) {
+                    kind = "ad";
+                    g_followups = 0;
+                    ScheduleAd();
                 } else if (now >= g_nextAmbient) {
                     kind = "ambient";
                     g_followups = 0;
@@ -984,6 +1193,15 @@ namespace
             std::scoped_lock lock(g_lock);
             ScheduleAmbient();
         }
+        if (kind == "ad") {
+            const auto ad = PickAd();
+            if (!ad) {
+                logger::debug("World chat: no merchant or trainer to advertise right now");
+                return;
+            }
+            StartTurn(kind, "", ad->value("name", std::string{}), *ad);
+            return;
+        }
         StartTurn(kind, text, to);
     }
 
@@ -994,7 +1212,14 @@ namespace
         json roster = json::array(), dead = json::array();
         {
             std::scoped_lock lock(g_lock);
-            for (const auto& m : g_roster) roster.push_back({ { "name", m.name }, { "role", m.role }, { "group", m.group } });
+            std::set<std::string> seen;
+            for (const auto& m : g_roster) {
+                roster.push_back({ { "name", m.name }, { "role", m.role }, { "group", m.group } });
+                seen.insert(Util::Lower(m.name));
+            }
+            for (const auto& t : g_traders) {
+                if (seen.insert(Util::Lower(t.name)).second) roster.push_back({ { "name", t.name }, { "role", t.role }, { "group", "trader" } });
+            }
             for (const auto& d : g_dead) dead.push_back(d);
         }
         auto ignored = Config::Get("wcRemoved");
@@ -1054,6 +1279,7 @@ namespace WorldChat
         }
         logger::info("World chat: {} notable NPC(s) found ({} not in this game), {} Daedric Prince(s) and god(s)", found, missing,
             g_seeded.size() - found);
+        FindVendors();
         if (!Available()) {
             logger::info("World chat: needs SkyrimNet's API v8 or later; off");
         } else {
@@ -1080,6 +1306,9 @@ namespace WorldChat
             g_snEvents.clear();
             g_whisperQueue.clear();
             g_rosterSig.clear();   // the page hears the roster again after the load
+            g_vendorRefsBuilt = false;
+            g_traders.clear();
+            g_recentAds.clear();
             return;
         }
         std::vector<Line> back, whispers;
@@ -1090,6 +1319,7 @@ namespace WorldChat
             const auto wstart = g_whispers.size() > 10 ? g_whispers.size() - 10 : 0;
             whispers.assign(g_whispers.begin() + static_cast<std::ptrdiff_t>(wstart), g_whispers.end());
             g_nextAmbient = Clock::now() + Seconds(Rand(60.0f, 150.0f));
+            g_nextAd = Flag("wcAds") && Num("wcAdMinutes") > 0.0f ? Clock::now() + Seconds(Rand(90.0f, 240.0f)) : Clock::time_point::max();
             g_lastEventTurn = Clock::now();
         }
         for (const auto& l : back) {
@@ -1237,6 +1467,10 @@ namespace WorldChat
         if (a_key == "wcAmbientMinutes") {
             std::scoped_lock lock(g_lock);
             ScheduleAmbient();
+        }
+        if (a_key == "wcAds" || a_key == "wcAdMinutes") {
+            std::scoped_lock lock(g_lock);
+            ScheduleAd();
         }
         Util::RunOnGameThread([]() { RebuildRoster(); });
     }

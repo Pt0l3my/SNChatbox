@@ -23,7 +23,7 @@ BASE = {
     "followers": ["Lydia"], "profiles": [{"name": "Ulfric Stormcloak", "uuid": 12345678901234567}],
     "chat": [{"who": "Ulfric Stormcloak", "text": "skyrim belongs to the nords"}, {"who": "Dragonborn", "text": "lol"}],
     "events": ["Dragonborn absorbed the soul of a dragon."],
-    "trigger": {"kind": "player", "text": "who wants to buy cheese", "to": ""}, "max_lines": 3, "whispers": [],
+    "trigger": {"kind": "player", "text": "who wants to buy cheese", "to": "", "ad": {}}, "max_lines": 3, "whispers": [],
     "styles": {"wow": True, "brainrot": False, "emoji": True},
     "skyrim_emojis": [{"code": c, "meaning": m} for c, m in emojis],
     "network": {"aware": True, "lore": True}, "lore_text": lore,
@@ -67,6 +67,19 @@ check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannere
       whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
       want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
             "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nNobody else writes."], absent=["just wrote in World"])
+SELL = {"type": "sell", "name": "Lucan Valerius", "item": "Steel Battleaxe", "price": 150, "skill": "", "tier": "",
+        "place": "Riverwood Trader", "area": "Riverwood", "where": "Riverwood"}
+TRAIN = {"type": "train", "name": "Faendal", "item": "", "price": 0, "skill": "Archery", "tier": "Adept",
+         "place": "Faendal's House", "area": "Riverwood", "where": "Riverwood"}
+check("merchant ad", ctx(trigger={"kind": "ad", "text": "", "to": "Lucan Valerius", "ad": SELL}),
+      want=["Lucan Valerius advertises in World", "They sell Steel Battleaxe for 150 gold at Riverwood Trader, Riverwood.",
+            "\nLucan Valerius: WTS Steel Battleaxe for 150 gold! <a short, catchy extra", "Nobody else writes."],
+      absent=["They train", "just wrote in World"])
+check("trainer ad", ctx(trigger={"kind": "ad", "text": "", "to": "Faendal", "ad": TRAIN}),
+      want=["They train Archery up to Adept level in Riverwood.", "\nFaendal: Adept level Archery for reasonable fees in Riverwood! <a short extra"],
+      absent=["They sell", "WTS Steel"])
+check("trainer ad, nowhere known", ctx(trigger={"kind": "ad", "text": "", "to": "Faendal", "ad": dict(TRAIN, place="", area="", where="")}),
+      want=["They train Archery up to Adept level.", "Faendal: Adept level Archery for reasonable fees! <"], absent=[" in !"])
 check("first whisper", ctx(trigger={"kind": "whisper", "text": "hi", "to": "Sheogorath"}), want=["Only Sheogorath answers"],
       absent=["Their whispers so far"])
 check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died.", "to": ""}),

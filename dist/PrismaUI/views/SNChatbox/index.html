@@ -1131,7 +1131,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   // ---- the name menu (WoW's unit popup) ---------------------------------------------------------------------------
   var GROUP_NAMES = { court: 'Jarls and courts', faction: 'Guild and faction leaders', legend: 'Legends',
                       divine: 'Daedric Princes and the Divines', follower: 'Your followers', met: 'Met on your travels',
-                      added: 'Added by you' };
+                      added: 'Added by you', trader: 'Merchants and trainers' };
   function rosterEntry(name) {
     var nl = String(name).toLowerCase();
     for (var i = 0; i < (state.worldRoster || []).length; i++) if (state.worldRoster[i].name.toLowerCase() === nl) return state.worldRoster[i];
@@ -1795,7 +1795,9 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     { name: 'Balgruuf the Greater', role: 'Jarl of Whiterun', group: 'court' }, { name: 'Ulfric Stormcloak', role: 'Jarl of Windhelm', group: 'court' },
     { name: 'Elisif the Fair', role: 'Jarl of Solitude', group: 'court' }, { name: 'Lydia', role: 'follower of Dragonborn', group: 'follower' },
     { name: 'Sheogorath', role: 'Daedric Prince of madness', group: 'divine' }, { name: 'Azura', role: 'Daedric Prince of dusk and dawn', group: 'divine' },
-    { name: "M'aiq the Liar", role: 'a Khajiit wanderer who tells tall tales', group: 'legend' }];
+    { name: "M'aiq the Liar", role: 'a Khajiit wanderer who tells tall tales', group: 'legend' },
+    { name: 'Lucan Valerius', role: 'merchant at Riverwood Trader, Riverwood', group: 'trader' },
+    { name: 'Faendal', role: 'Adept Archery trainer', group: 'trader' }];
   var DEMO_WORLD = { enabled: true, roster: DEMO_ROSTER.slice(), ignored: [], dead: ['kodlak whitemane'] };
   if (typeof window.sncb !== 'function' && /[?&]demo\b/.test(location.search)) {
     window.sncb = function (raw) {
@@ -1821,6 +1823,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'to', text: 'u up?', time: Date.now() - 3500 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'from', text: 'for skyrim? always', time: Date.now() - 3000 },
           { cat: 'whisper', speaker: 'Azura', target: 'from:divine', text: 'the stars have seen your path, mortal', time: Date.now() - 2500 },
+          { cat: 'world', speaker: 'Lucan Valerius', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
+          { cat: 'world', speaker: 'Faendal', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
           { cat: 'notification', speaker: '', text: 'Iron Sword added', time: Date.now() - 2000 },
           { cat: 'notification', speaker: '', text: '125 Gold added', time: Date.now() - 1500 }
         ] }));

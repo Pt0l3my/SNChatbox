@@ -22,6 +22,13 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat, `/w Name text` whispers, `/r` answers the last whisper; `/1` alone switches the box to World and `/s` back to Say
 
+### New in 1.5.0: merchants and trainers advertise
+
+- **WTS ads in World chat**: Skyrim's merchants advertise an item from their actual stock at its value (`[Lucan Valerius]: WTS Steel Battleaxe for 150 gold! ...`), and trainers their skill and level (`[Faendal]: Adept level Archery for reasonable fees in Riverwood!`). Every unique NPC with a vendor faction and a merchant chest can advertise, and every NPC whose class trains a skill. The merchant chest is read as SeverActions and SkyrimNet read it, and one of the ten most valuable items is picked
+- The model writes each ad in the trader's voice and the chosen chat style; when it gets the item, the price or the skill wrong, a plain ad is posted instead
+- Nobody dead or ignored advertises, and nobody twice in a row. Whisper a trader to talk to them; recent traders are in the name menu (Who Is, Ignore)
+- Settings in SKSE Menu Framework > SNChatbox > World chat: **Merchants and trainers advertise** and **An ad about every** (default 6 minutes, 0 = never)
+
 ### New in 1.4.0: WoW chat
 
 - **Whispers**, as in WoW: `/w Name text` (or `/whisper`, `/t`, `/tell`; a first name or the start of a name is enough, Tab completes it) whispers to one person, who answers privately in a line or two. `To [Name]: text` and `[Name] whispers: text` in WoW's whisper pink. The box stays on "Tell Name:" so you can go on, and `/r` answers whoever whispered last. Anyone can be whispered; the dead get "No player named ... is currently playing". Whispers stay out of World chat, and each one becomes a SkyrimNet memory for the one you whispered (with "They remember the chat" on). **`/w` now whispers** (as in WoW): write in World chat with `/1` or `/world`

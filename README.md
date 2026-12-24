@@ -99,6 +99,23 @@ also someone not in the channel. Whispering the dead gets WoW's "No player named
 whispering someone you ignore is refused. Whispers never reach World chat, and with "They remember the chat" on each
 whisper becomes a memory for the one you whispered.
 
+**Merchants and trainers.** Skyrim's merchants post WTS ads in World for an item from their actual stock at its value,
+and trainers offer their skill and level, about every few minutes:
+
+```
+[Lucan Valerius]: WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla's wit
+[Faendal]: Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven
+```
+
+Every unique NPC with a vendor faction that has a merchant chest can advertise, and every NPC whose class trains a
+skill. The plugin reads the merchant chest the way SeverActions and SkyrimNet do: the first vendor faction that has
+one. From the ten most valuable items it picks one at random and gives the model its name and value. Trainer levels
+follow the game's skill tiers: up to 50 is Adept, up to 75 Expert, 90 Master. The model writes the line in the
+trader's voice and chat style. If it gets the item, the price or the skill wrong, the plugin posts a plain ad
+instead. Nobody dead or ignored advertises, and nobody twice in a row. Traders are not in the list the model gets, so
+whisper them to talk to them. Recent ones show in the name menu (Who Is: "merchant at Riverwood Trader, Riverwood")
+and can be ignored. Settings: **Merchants and trainers advertise** and **An ad about every** (default 6 minutes).
+
 **The name menu.** Right-click a name (or Shift+click it) for Whisper, Who Is (their role and group), Mention (the name
 into your line) and Ignore or Unignore. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
 them on the Taken out or ignored list in the in-game menu.
@@ -161,6 +178,8 @@ switched off.
 | `wcEventCooldown` | 2 | Minutes between event turns (0.5 to 15) |
 | `wcMomentum` | 40 | Chance in % that a conversation goes on after a turn, lower each time |
 | `wcMaxLines` | 3 | Messages one turn writes at most (1 to 6) |
+| `wcAds` | true | Merchants and trainers advertise |
+| `wcAdMinutes` | 6 | About how often one does (0 = never) |
 | `wcWow`, `wcBrainrot`, `wcEmoji` | true, false, true | How they write |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet` | true | Who is in it |
