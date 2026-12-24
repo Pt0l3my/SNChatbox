@@ -138,6 +138,9 @@ check("network lines in the history", ctx(chat=[{"who": "", "text": "Nazeem left
             "Lines marked [News], [Channel] or [Hardcore] are the Network's own announcements"])
 check("no picked writers in a whisper", ctx(speakers=["Klimmek"], trigger={"kind": "whisper", "text": "hi", "to": "Ulfric Stormcloak"}),
       absent=["This time the messages come from"])
+check("hashtags", ctx(styles={"hashtags": True}), want=["\n## Hashtags\nNow and then, not in every message, a hashtag meme", "#ulfricsucks"])
+check("no hashtags", ctx(styles={"hashtags": False}), absent=["## Hashtags"])
+check("mentions", ctx(), want=["a message starts with @ and their name as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])
 check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi", "## Using slang", "rent free"],

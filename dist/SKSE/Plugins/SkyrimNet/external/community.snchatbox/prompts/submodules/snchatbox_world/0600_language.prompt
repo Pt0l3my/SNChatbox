@@ -13,6 +13,10 @@ Slang adds emphasis and flavour to what someone means; it never replaces saying 
 
 ## Chat language: brainrot
 They also know brainrot slang and use it when it fits, each in their own way: skibidi, rizz, rizzler, gyatt, sigma, gigachad, soyboy, soygoi, bussin, bussy, no cap, cap, fr, fr fr, ong, deadass, bet, finna, sus, mewing, mogging, looksmaxxing, fanum tax, ohio, delulu, slay, periodt, based, cringe, ratio, L, W, aura, aura points, it's giving, cooked, chopped, crashout, tweaking, opp, unc, glazing, yap, yapping, sheesh, simp, stan, pookie, vibe check, rent free, spill the tea, ate and left no crumbs, slaps, mid, npc behaviour, bruh, goated, lowkey, highkey, main character.
+{% endif %}{% if default(styles.hashtags, false) %}
+
+## Hashtags
+Now and then, not in every message, a hashtag meme at the end, made up for the moment in one word, like #ulfricsucks, #justiceforlydia, #sweetrollgate, #notmyjarl or #skyrimbelongstothenords.
 {% endif %}{% if not styles.wow and not styles.brainrot %}
 
 ## Chat language

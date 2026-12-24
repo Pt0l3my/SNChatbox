@@ -26,6 +26,9 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 
 - **The roster in the in-game menu is part of the page again**: the whole list, as long as it is, scrolls with the menu instead of sitting in its own small scroll box. Search, filters and sorting stay
 - The filters, the Group column and the Remove/Restore buttons are now sized to their text, so nothing is cut off at bigger font sizes ("In the channe", "Remov")
+- **@mentions**: click a name to put `@Name ` in your line and answer that person in public (the box switches to World); Shift+click now whispers, right-click still opens the name menu. NPCs answer each other the same way (`@Ulfric Stormcloak ...`), and whoever is mentioned is picked to answer. Mentions show in that person's name colour
+- **Hashtags** (new switch, on): now and then a hashtag meme made up for the moment, like `#ulfricsucks` or `#sweetrollgate`, shown in blue
+- **Fix**: the "Gods and Princes comment on mortals" and "Ads and requests" sliders moved together (both are labelled "One about every", and the menu took the label as the widget's identity). Every setting's widget now goes by its setting instead
 
 ### New in 1.8.0: who writes, Network news, gods on mortals, Hardcore deaths
 

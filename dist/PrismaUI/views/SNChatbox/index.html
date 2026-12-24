@@ -228,6 +228,11 @@ body.pal-wow #mode { color: var(--player); }
 .msg.cat-world.wt-hardcore .chan, .msg.cat-world.wt-hardcore .txt { color: #ff4040; font-style: normal; }
 .msg .wname { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.02em; color: var(--npc); }
 .msg .wname.you { color: var(--player); }
+/* @Name in a message takes that person's name colour; #hashtags in a soft blue. */
+.msg .mention { font-weight: 700; }
+.msg .mention.you { color: var(--player); }
+.msg .mention.divine { color: var(--legendary); }
+.msg .htag { color: #6fb7ff; }
 .msg .wname.divine { color: var(--legendary); }
 .msg .wsep { color: var(--world); margin-right: 0.25em; }
 .msg .wsep.pre { margin-right: 0.3em; }
@@ -426,6 +431,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     uitDetected: false,
     worldEnabled: false,       // World chat is on in the plugin
     worldRoster: [],           // [{name, role, group}] in the World channel (the plugin's cbWorld)
+    worldNames: {},            // everyone who has written in World (traders too), for @mentions
     worldIgnored: [],          // names taken out or ignored
     worldDead: [],             // lowercase names that died in this game
     lastWhisperFrom: '',       // for /r
@@ -1122,6 +1128,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       return el;
     }
     var wt = worldTarget(m.target);
+    if (m.speaker) state.worldNames[m.speaker] = true;
     el.classList.add('wt-' + wt.type);
     el.appendChild(span('chan', '[' + WORLD_TYPES[wt.type] + ']'));
     var nm = wt.you ? span('wname you', '[' + who + ']') : nameSpan(who, wt.divine);
@@ -1149,7 +1156,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     if (!lineVisible(m.cat)) el.style.display = 'none';
     return el;
   }
-  // A clickable name in brackets: left-click whispers, right-click (or Shift+click) opens the name menu.
+  // A clickable name in brackets: left-click puts "@Name " in the input (a public answer in World), Shift+click
+  // whispers, right-click opens the name menu.
   function nameSpan(who, divine) {
     var nm = span('wname name' + (divine ? ' divine' : ''), '[' + who + ']');
     if (!divine) nm.style.color = classColor(who);
@@ -1193,11 +1201,16 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     setChannel('whisper', name);
     input.focus();
   }
+  // "@Name " at the caret: answering someone in particular, in public. A mention belongs in World, so the box
+  // switches there (keeping the chat type) when it was on Say or a whisper.
   function insertName(name) {
-    var a = input.selectionStart || input.value.length, b = input.selectionEnd || a;
-    input.value = input.value.slice(0, a) + name + ' ' + input.value.slice(b);
+    if (state.channel !== 'world' && worldAvailable()) setChannel('world', '', state.worldType);
+    var v = input.value, a = input.selectionStart == null ? v.length : input.selectionStart, b = input.selectionEnd == null ? a : input.selectionEnd;
+    var lead = a > 0 && !/\s/.test(v.charAt(a - 1)) ? ' ' : '';
+    var add = lead + '@' + name + ' ';
+    input.value = v.slice(0, a) + add + v.slice(b);
     input.focus();
-    input.selectionStart = input.selectionEnd = a + name.length + 1;
+    input.selectionStart = input.selectionEnd = a + add.length;
     updateMode();
   }
   var nameMenu = null;
@@ -1235,8 +1248,9 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     if (!state.open || !worldAvailable()) return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (ev.button === 2 || (ev.button === 0 && ev.shiftKey)) { lastMenuAt = Date.now(); openNameMenu(t.dataset.name, ev.clientX, ev.clientY); }
-    else if (ev.button === 0) { closeNameMenu(); startWhisper(t.dataset.name); }
+    if (ev.button === 2) { lastMenuAt = Date.now(); openNameMenu(t.dataset.name, ev.clientX, ev.clientY); }
+    else if (ev.button === 0 && ev.shiftKey) { closeNameMenu(); startWhisper(t.dataset.name); }
+    else if (ev.button === 0 && t.dataset.name !== state.player) { closeNameMenu(); insertName(t.dataset.name); }
   });
   log.addEventListener('contextmenu', function (ev) {
     ev.preventDefault();
@@ -1297,13 +1311,42 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     }
     if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
   }
+  // @Name (the longest name of the channel that follows the @, else one word) in that person's colour, and
+  // #hashtags in blue; the rest goes on to the emoji pass.
+  function appendRichText(parent, text) {
+    if (!text) return;
+    var re = /(^|[^\w@#])([@#])([^\s@#.,!?;:)"']+)/g, last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+      var at = m.index + m[1].length, end = at + 1 + m[3].length, cls = 'htag', who = '';
+      if (m[2] === '@') {
+        var rest = text.slice(at + 1).toLowerCase(), best = '';
+        var names = (state.worldRoster || []).map(function (r) { return r.name; }).concat(Object.keys(state.worldNames), state.player ? [state.player] : []);
+        for (var i = 0; i < names.length; i++) {
+          var n = names[i];
+          if (n.length > best.length && rest.lastIndexOf(n.toLowerCase(), 0) === 0 && !/[\w']/.test(rest.charAt(n.length))) best = n;
+        }
+        if (best) end = at + 1 + best.length;
+        who = best || m[3];
+        var e = rosterEntry(who);
+        cls = 'mention' + (who === state.player ? ' you' : e && e.group === 'divine' ? ' divine' : '');
+      } else if (m[3].length < 2) continue;
+      appendEmojiText(parent, text.slice(last, at));
+      var sp = span(cls, text.slice(at, end));
+      if (cls === 'mention') sp.style.color = classColor(who);
+      parent.appendChild(sp);
+      last = end;
+      re.lastIndex = end;
+    }
+    appendEmojiText(parent, text.slice(last));
+  }
+
   // :code: (any case, _ or - allowed: :arrow_knee:) becomes its drawing; unknown codes stay text.
   function appendWorldText(parent, text) {
     var re = /:([a-z_\-]{3,20}):/gi, last = 0, m;
     while ((m = re.exec(text)) !== null) {
       var code = m[1].toLowerCase().replace(/[_\-]/g, '');
       if (!SKYRIM_EMOJI.hasOwnProperty(code)) { re.lastIndex = m.index + 1; continue; }
-      appendEmojiText(parent, text.slice(last, m.index));
+      appendRichText(parent, text.slice(last, m.index));
       var e = document.createElement('span');
       e.className = 'semo';
       e.title = ':' + code + ':';
@@ -1311,7 +1354,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
       parent.appendChild(e);
       last = re.lastIndex;
     }
-    appendEmojiText(parent, text.slice(last));
+    appendRichText(parent, text.slice(last));
   }
 
   function nearBottom() { return log.scrollHeight - log.scrollTop - log.clientHeight < 24; }
@@ -1882,6 +1925,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
           { cat: 'world', speaker: '', target: 'hardcore', text: 'Nazeem the level 9 Redguard Merchant has been slain by Uthgerd the Unbroken in Whiterun!', time: Date.now() - 4840 },
           { cat: 'world', speaker: 'Irileth', target: 'defense', text: 'DRAGON at the Western Watchtower, every guard to the walls!! :dragon: :sword:', time: Date.now() - 4800 },
           { cat: 'world', speaker: 'Sheogorath', target: 'chat:divine', text: 'Lovely day for a bucket hat ¯\\_(ツ)_/¯ :bucket: :wabbajack:', time: Date.now() - 4600 },
+          { cat: 'world', speaker: 'Galmar Stone-Fist', target: 'chat', text: '@Ulfric Stormcloak sharpen ur axe, not ur keyboard #ulfricsucks', time: Date.now() - 4560 },
+          { cat: 'world', speaker: 'Ulfric Stormcloak', target: 'chat', text: '@Dragonborn tell Galmar who the real High King is #skyrimbelongstothenords', time: Date.now() - 4550 },
           { cat: 'world', speaker: 'Lydia', target: 'chat', text: 'Arcadia\u2019s café owes me 3 septims (╯°□°)╯︵ ┻━┻ ಠ_ಠ', time: Date.now() - 4500 },
           { cat: 'world', speaker: "M'aiq the Liar", text: ':sweetroll: :cheese: :fusrodah: :dragon: :skooma: :septim: :arrow_knee: :mudcrab: :horker: :dwemer: :mead: :nordhelm: :elderscroll: :soulgem: :daedra: :nirnroot: :chicken: :bucket: :cabbage: :lute: :crown: :wabbajack: :mammoth: :giant: :draugr: :wolf: :fang: :moons: :potion: :lockpick: :sword: :bow: :notacode:', time: Date.now() - 4000 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'to', text: 'u up?', time: Date.now() - 3500 },

@@ -1045,7 +1045,8 @@ namespace
         }
         ctx["location"] = location;
         ctx["max_lines"] = std::clamp(static_cast<int>(Num("wcMaxLines")), 1, 6);
-        ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") }, { "ascii", Flag("wcAscii") } };
+        ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") }, { "ascii", Flag("wcAscii") },
+                           { "hashtags", Flag("wcHashtags") } };
         ctx["network"] = { { "aware", Flag("wcAware") }, { "lore", Flag("wcLore") } };
         ctx["lore_text"] = kLore;
         json emojis = json::array();

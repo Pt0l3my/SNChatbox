@@ -51,10 +51,14 @@ namespace
         }
     }
 
+    // Widgets take their ImGui ID from the setting's key ("label###key"), not the label: two settings with the same
+    // label ("One about every") would otherwise be one widget and move together.
+    std::string Id(const char* a_label, const char* a_key) { return std::string(a_label) + "###" + a_key; }
+
     void Toggle(const json& a_v, const char* a_key, const char* a_label, const char* a_tip)
     {
         bool on = a_v.value(a_key, false);
-        if (Checkbox(a_label, &on)) {
+        if (Checkbox(Id(a_label, a_key).c_str(), &on)) {
             Save(a_key, on);
         }
         Tip(a_tip);
@@ -69,7 +73,7 @@ namespace
         const auto it = g_dragging.find(a_key);
         float value = it != g_dragging.end() ? it->second : a_v.value(a_key, a_min);
         SetNextItemWidth(260.0f);
-        SliderFloat(a_label, &value, a_min, a_max, a_format, ImGuiSliderFlags_AlwaysClamp);
+        SliderFloat(Id(a_label, a_key).c_str(), &value, a_min, a_max, a_format, ImGuiSliderFlags_AlwaysClamp);
         Tip(a_tip);
         if (IsItemDeactivatedAfterEdit()) {
             g_dragging.erase(a_key);
@@ -96,7 +100,7 @@ namespace
             if (current == value) preview = label;
         }
         SetNextItemWidth(260.0f);
-        if (BeginCombo(a_label, preview)) {
+        if (BeginCombo(Id(a_label, a_key).c_str(), preview)) {
             for (const auto& [value, label] : a_options) {
                 if (Selectable(label, current == value)) {
                     Save(a_key, std::string(value));
@@ -390,6 +394,7 @@ namespace
         Toggle(v, "wcBrainrot", "Brainrot", "skibidi, rizz, gigachad, sigma, no cap, fr fr, bussin, aura, cooked, rent free... Both can be on.");
         Toggle(v, "wcEmoji", "Emojis",
             "Ordinary emojis and 32 Skyrim ones (:sweetroll:, :fusrodah:, :arrowknee:, :chicken:, :bucket:, :wabbajack:...), drawn in the box.");
+        Toggle(v, "wcHashtags", "Hashtags", "Now and then a hashtag meme made up for the moment: #ulfricsucks, #justiceforlydia, #sweetrollgate.");
         Toggle(v, "wcAscii", "Text faces", "¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ( ͡° ͜ʖ ͡°), ಠ_ಠ, (づ｡◕‿‿◕｡)づ, o7, <3 and other kaomoji, now and then.");
 
         SeparatorText("The network in the world");

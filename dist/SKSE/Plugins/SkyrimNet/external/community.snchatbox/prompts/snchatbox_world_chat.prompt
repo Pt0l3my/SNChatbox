@@ -10,7 +10,7 @@
    the player whispered, who advertises, or the Prince or Divine who speaks; ad {type sell|train|service|quest, name,
    item, price, skill, tier, place, area, where, service, facts, quest, misc, pitch, line, reply}, or for divine
    {god, target, deed}), whispers [{who, text}],
-   max_lines, styles {wow, brainrot, emoji, ascii}, skyrim_emojis [{code, meaning}], network {aware, lore},
+   max_lines, styles {wow, brainrot, emoji, ascii, hashtags}, skyrim_emojis [{code, meaning}], network {aware, lore},
    lore_text, speakers [names] (who writes this turn, picked by SNChatbox: whoever is addressed, then people who have
    not written lately; for news, whom it is about; empty for whispers, ads and divine). The answer is read as "[Type] Name: message" lines; any other line is dropped. Line breaks come from
    text or {{ "\n" }}, never from the end of a tag, so it reads the same with or without block trimming. #}

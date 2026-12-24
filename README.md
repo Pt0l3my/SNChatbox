@@ -46,8 +46,9 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | `/w Name text` (or `/whisper`, `/t`, `/tell`) | Whisper to one person in World chat, as in WoW. A first name or the start of a name is enough (`/w balg hi`); Tab completes it. The box then stays on "Tell Name:" until you switch. `/w Name` alone opens the whisper |
 | `/r text` | Answer whoever whispered to you last |
 | `/who Name` | Who someone in World chat is: their role and group |
-| Click a name | Whisper to that person (names in World chat, whispers and NPC lines) |
-| Right-click a name (or Shift+click) | WoW's name menu: Whisper, Who Is, Mention (puts the name in your line), Ignore / Unignore |
+| Click a name | Puts `@Name ` in your line, to answer that person in public in World (the box switches to World) |
+| Shift+click a name | Whisper to that person (names in World chat, whispers and NPC lines) |
+| Right-click a name | WoW's name menu: Whisper, Who Is, Mention (`@Name ` into your line), Ignore / Unignore |
 
 A plain line goes to the NPC under your crosshair. With nobody there, it goes to the last NPC who spoke to you within the last 3 minutes, if they are still close. Otherwise SkyrimNet picks who answers.
 
@@ -108,7 +109,7 @@ in [LFM] (or [Defense] or [Guild] when that fits). Lines saved by older versions
 alone, or click the channel name left of the input. The box stays on that type until you switch. `/s` goes back to
 Say (SkyrimNet as usual).
 
-**Whispers.** `/w Name text` (or click the name) whispers to one person, as in WoW: `To [Name]: text` and
+**Whispers.** `/w Name text` (or Shift+click the name) whispers to one person, as in WoW: `To [Name]: text` and
 `[Name] whispers: text` in whisper pink. Only that person sees it and answers, privately, in a line or two. The box
 stays on "Tell Name:" after a whisper, so you can go on; `/r` answers whoever whispered last. Anyone can be whispered,
 also someone not in the channel. Whispering the dead gets WoW's "No player named ... is currently playing", and
@@ -177,8 +178,13 @@ is kept in your save. This needs SkyrimNet's Dialogue Actions on.
 Settings: **Ads and requests** with **One about every** (default 6 minutes), and switches for **Merchants and
 trainers**, **Services** and **Quest givers**.
 
-**The name menu.** Right-click a name (or Shift+click it) for Whisper, Who Is (their role and group), Mention (the name
-into your line) and Ignore or Unignore. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
+**Mentions and hashtags.** Click a name to put `@Name ` in your line and answer that person in public; the one you
+mention is picked to answer. NPCs do the same: `@Ulfric Stormcloak sharpen ur axe, not ur keyboard`. A mention shows in
+that person's name colour. With **Hashtags** on they add a hashtag meme now and then (`#ulfricsucks`,
+`#sweetrollgate`), shown in blue.
+
+**The name menu.** Right-click a name for Whisper, Who Is (their role and group), Mention (`@Name ` into your line)
+and Ignore or Unignore. Shift+click a name to whisper them. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
 them on the Taken out or ignored list in the in-game menu.
 
 **Who is in it.** By default:
@@ -275,7 +281,7 @@ switched off.
 | `wcAds` | true | Ads and requests in World |
 | `wcAdMinutes` | 6 | About how often one is posted (0 = never) |
 | `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
-| `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii` | true, false, true, true | How they write (`wcAscii`: text faces) |
+| `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii`, `wcHashtags` | true, false, true, true, true | How they write (`wcAscii`: text faces) |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |
