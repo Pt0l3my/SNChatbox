@@ -22,6 +22,11 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat as [Chat] (`/2` Trade, `/3` LFM, `/4` LFG, `/5` Defense, `/6` Guild), `/w Name text` whispers, `/r` answers the last whisper; `/1` to `/6` alone switch the box to World with that chat type and `/s` back to Say
 
+### New in 1.8.1
+
+- **The roster in the in-game menu is part of the page again**: the whole list, as long as it is, scrolls with the menu instead of sitting in its own small scroll box. Search, filters and sorting stay
+- The filters, the Group column and the Remove/Restore buttons are now sized to their text, so nothing is cut off at bigger font sizes ("In the channe", "Remov")
+
 ### New in 1.8.0: who writes, Network news, gods on mortals, Hardcore deaths
 
 Tuned with about 1,000 test replies from Gemma 4 31B and 26B (four rounds of the same channel moments, the old prompt against the new):

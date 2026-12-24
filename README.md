@@ -197,7 +197,7 @@ them on the Taken out or ignored list in the in-game menu.
 
 That is a few hundred people. Whoever dies leaves the channel. Each group can be switched off, anyone can be taken out
 and restored, and anyone can be added: the NPC under your crosshair, or any name, even someone who is not in the game.
-The in-game menu lists the roster in a table with a search box, filters by group and by status (in the channel, taken
+The in-game menu lists the whole roster in a table on the page (it scrolls with the menu) with a search box, filters by group and by status (in the channel, taken
 out or ignored, dead) and sorting by any column (click its header).
 
 The model gets the people with their roles. A big channel is listed by a sample ("People named in a prompt", 80),

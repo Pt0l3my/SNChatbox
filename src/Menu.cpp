@@ -182,7 +182,17 @@ namespace
         return it != a_hay.end();
     }
 
-    // The roster as one table: search, filters by group and by status, sorting by any column (click its header).
+    // A combo or button wide enough for its longest text in the menu's own font (fixed widths cut words off at
+    // bigger UI scales).
+    float FitWidth(const std::vector<std::string>& a_texts, bool a_arrow)
+    {
+        float w = 0.0f;
+        for (const auto& t : a_texts) w = std::max(w, CalcTextSize(t.c_str()).x);
+        return w + GetStyle()->FramePadding.x * 2.0f + (a_arrow ? GetFrameHeight() : 0.0f) + 6.0f;
+    }
+
+    // The roster as one table: search, filters by group and by status, sorting by any column (click its header). The
+    // table is as long as the list and scrolls with the page.
     void RosterTable(const json& a_v)
     {
         struct Row
@@ -207,11 +217,11 @@ namespace
         static int status = 0;      // 0 in the channel, 1 taken out, 2 dead, 3 everyone
         static const char* kStatus[] = { "In the channel", "Taken out or ignored", "Dead in this game", "Everyone" };
 
-        SetNextItemWidth(220.0f);
+        SetNextItemWidth(FitWidth({ "Search name or role..." }, false) + 60.0f);
         InputTextWithHint("##wcSearch", "Search name or role", search, sizeof(search));
         Tip("Shows only those whose name, role or group contains this.");
         SameLine();
-        SetNextItemWidth(160.0f);
+        SetNextItemWidth(FitWidth({ kStatus[0], kStatus[1], kStatus[2], kStatus[3] }, true));
         if (BeginCombo("##wcStatus", kStatus[status])) {
             for (int i = 0; i < 4; ++i) {
                 if (Selectable(kStatus[i], status == i)) status = i;
@@ -224,7 +234,9 @@ namespace
             if (r.status == 0) ++counts[r.group];
         }
         const std::string preview = group.empty() ? "All groups" : std::format("{} ({})", GroupName(group), counts[group]);
-        SetNextItemWidth(170.0f);
+        std::vector<std::string> groupTexts{ "All groups" };
+        for (const auto& [key, n] : counts) groupTexts.push_back(std::format("{} ({})", GroupName(key), n));
+        SetNextItemWidth(FitWidth(groupTexts, true));
         if (BeginCombo("##wcGroup", preview.c_str())) {
             if (Selectable("All groups", group.empty())) group.clear();
             for (const auto& [key, name] : kGroups) {
@@ -254,16 +266,17 @@ namespace
 
         TextDisabled("%zu shown of %zu in the channel. Click a column to sort by it, again to reverse.", shown.size(),
             static_cast<std::size_t>(std::count_if(rows.begin(), rows.end(), [](const Row& r) { return r.status == 0; })));
+        // No scroll area of its own: the whole list is part of the page, which scrolls as before.
         constexpr ImGuiTableFlags flags = ImGuiTableFlags_Sortable | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
-                                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
-        const float height = std::min(24.0f + 22.0f * static_cast<float>(std::max<std::size_t>(shown.size(), 1)), 360.0f);
-        if (!BeginTable("##wcRosterTable", 5, flags, ImVec2(0.0f, height))) return;
-        TableSetupScrollFreeze(0, 1);
-        TableSetupColumn("#", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthFixed, 34.0f, 0);
+                                          ImGuiTableFlags_SizingStretchProp;
+        if (!BeginTable("##wcRosterTable", 5, flags)) return;
+        TableSetupColumn("#", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthFixed, CalcTextSize("0000").x + 8.0f, 0);
         TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.4f, 1);
-        TableSetupColumn("Group", ImGuiTableColumnFlags_WidthFixed, 90.0f, 2);
+        float groupWidth = CalcTextSize("taken out").x;
+        for (const auto& [key, name] : kGroups) groupWidth = std::max(groupWidth, CalcTextSize(name).x);
+        TableSetupColumn("Group", ImGuiTableColumnFlags_WidthFixed, groupWidth + 16.0f, 2);
         TableSetupColumn("Role", ImGuiTableColumnFlags_WidthStretch, 2.2f, 3);
-        TableSetupColumn("##action", ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthFixed, 64.0f, 4);
+        TableSetupColumn("##action", ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthFixed, FitWidth({ "Restore", "Remove" }, false) + 4.0f, 4);
         TableHeadersRow();
 
         if (auto* specs = TableGetSortSpecs(); specs && specs->SpecsCount > 0 && specs->Specs) {
