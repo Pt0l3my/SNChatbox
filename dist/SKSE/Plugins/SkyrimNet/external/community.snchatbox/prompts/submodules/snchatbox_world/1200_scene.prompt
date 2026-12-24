@@ -1,0 +1,5 @@
+{# SNChatbox World chat, user block: where the player is and what happened lately. #}
+{% if render_mode == "user" %}
+
+{% if location != "" %}{{ player_name }} is at {{ location }}.{{ "\n" }}{% endif %}{% if length(events) > 0 %}{{ "\n" }}Recent happenings across Skyrim (newest last):{{ "\n" }}{% for e in events %}- {{ e }}{{ "\n" }}{% endfor %}{% endif %}
+{% endif %}

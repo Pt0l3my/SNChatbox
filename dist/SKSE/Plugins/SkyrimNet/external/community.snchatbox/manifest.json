@@ -2,8 +2,8 @@
   "id": "community.snchatbox",
   "type": "bundle",
   "title": "SNChatbox World chat",
-  "tagline": "The prompt SNChatbox's World chat uses: Skyrim's notable people talking in a World of Warcraft style world chat.",
-  "description": "Part of SNChatbox (its SKSE plugin, SNChatbox.dll, sends it and shows the answers in the chatbox's World channel). Jarls and their courts, guild and faction leaders, legends, Daedric Princes, the Divines, your followers and the NPCs you have met write short chat messages: about what happens in the world, to you when you write with /1, on their own, and privately when you whisper one of them with /w. WoW chat speak, brainrot slang and emojis (with Skyrim ones) can each be switched on or off in SKSE Menu Framework's menu, SNChatbox > World chat.",
+  "tagline": "The prompt SNChatbox's World chat uses: Skyrim's notable people talking in a World of Warcraft style world chat, in chat types ([Chat], [Trade], [LFM], [LFG], [Defense], [Guild]).",
+  "description": "Part of SNChatbox (its SKSE plugin, SNChatbox.dll, sends it and shows the answers in the chatbox's World channel). Jarls and their courts, guild and faction members, notable townsfolk, legends, Daedric Princes, the Divines, your followers, the NPCs you have met, the merchants, trainers and services of your hold and its quest givers write short chat messages, each under the chat type that fits it ([Chat], [Trade], [LFM], [LFG], [Defense], [Guild]): about what happens in the world, to you when you write in World (/1 to /6), on their own, and privately when you whisper one of them with /w. The prompt is in parts under submodules > snchatbox_world on SkyrimNet's Prompts page, each editable and revertible. WoW chat speak, brainrot slang, emojis (with Skyrim ones) and text faces can each be switched on or off in SKSE Menu Framework's menu, SNChatbox > World chat.",
   "author": "community",
   "tags": [
     "chat",
@@ -11,7 +11,7 @@
     "chatbox"
   ],
   "nsfw": false,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "min_skyrimnet_version": "0.25.0",
   "mods": []
 }

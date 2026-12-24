@@ -19,6 +19,9 @@ namespace Util
     void RunOnGameThread(std::function<void()> fn);
     std::string Trim(std::string_view s);
     std::string Lower(std::string_view s);
+    // Text from game data (names, items, places, subtitles) as UTF-8: kept when it already is, else read as
+    // Windows-1252, the code page of English and most Western plugins ("Arcadia's Cauldron" with a curly apostrophe).
+    std::string GameText(std::string_view s);
     std::string PlayerName();
     float DistanceToPlayer(RE::TESObjectREFR* ref);
     // The instance of a Papyrus script attached to a form (a quest), or null. Game thread.
@@ -173,7 +176,7 @@ namespace WorldChat
     // prompts. Settings are the wc* keys (and worldChat) in SNChatbox_Settings.json, in SKSE Menu Framework's menu.
     void Init();                                     // kDataLoaded, after SkyNet::Init
     void SetWorldReady(bool ready);                  // load events (game thread)
-    void PlayerSays(const std::string& text);        // game thread: a line the player wrote to World
+    void PlayerSays(const std::string& text, const std::string& type = "chat");   // a line the player wrote to World, in a chat type
     void PlayerWhispers(const std::string& to, const std::string& text);   // a whisper to one person (WoW's /w)
     void WhisperCommand(const std::string& rest);    // "Name text" after /w: the longest name in the channel first
     void Reply(const std::string& text);             // WoW's /r: to whoever whispered last

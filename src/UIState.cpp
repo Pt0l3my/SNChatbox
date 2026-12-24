@@ -181,11 +181,26 @@ namespace UIState
             // The World channel: the page's channel, or WoW's /1 and /world in front of the line; /w, /whisper,
             // /t and /tell whisper (the page sends those as "whisper" when World chat is on), /r replies.
             std::string text = arg;
+            std::string type = "chat";
             bool world = command == "world";
+            if (world && !text.empty() && text.front() == '{') {   // the page: {type, text}
+                try {
+                    const auto j = json::parse(text);
+                    type = j.value("type", std::string("chat"));
+                    text = j.value("text", std::string{});
+                } catch (...) {
+                    logger::warn("page sent a World line that is not JSON");
+                }
+            }
             const auto lower = Util::Lower(text);
-            for (const char* prefix : { "/world ", "/1 " }) {
+            static constexpr std::pair<const char*, const char*> kPrefixes[] = { { "/world ", "chat" }, { "/1 ", "chat" },
+                { "/chat ", "chat" }, { "/2 ", "trade" }, { "/trade ", "trade" }, { "/3 ", "lfm" }, { "/lfm ", "lfm" },
+                { "/4 ", "lfg" }, { "/lfg ", "lfg" }, { "/5 ", "defense" }, { "/defense ", "defense" }, { "/6 ", "guild" },
+                { "/guild ", "guild" } };
+            for (const auto& [prefix, t] : kPrefixes) {
                 if (lower.starts_with(prefix)) {
                     world = true;
+                    type = t;
                     text = text.substr(std::strlen(prefix));
                     break;
                 }
@@ -206,7 +221,7 @@ namespace UIState
             }
             if (done) {
             } else if (world) {
-                WorldChat::PlayerSays(text);
+                WorldChat::PlayerSays(text, type);
             } else {
                 SkyNet::HandleInput(text);
             }

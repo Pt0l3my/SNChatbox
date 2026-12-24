@@ -42,7 +42,7 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | `@Name text` | Speak to a specific nearby NPC. Tab completes the name |
 | `!text` or `/narrate text` | Narration that NPCs react to (SkyrimNet DirectNarration) |
 | `/transform text` | Let SkyrimNet rewrite it as your character's speech (TransformDialogue) |
-| `/1 text` or `/world text` | Write in World chat. Alone, `/1` switches the box to World; `/s` alone goes back to Say (`/s text` sends one line to SkyrimNet from World). Clicking the channel name left of the input switches between Say and World, and the World tab types in World |
+| `/1 text` (or `/chat`, `/world`) | Write in World chat as [Chat]. `/2` or `/trade` writes as [Trade], `/3` `/lfm` as [LFM], `/4` `/lfg` as [LFG], `/5` `/defense` as [Defense], `/6` `/guild` as [Guild]. Alone, each switches the box to World with that chat type; `/s` alone goes back to Say (`/s text` sends one line to SkyrimNet from World). Clicking the channel name left of the input switches between Say and World, and the World tab types in World [Chat] |
 | `/w Name text` (or `/whisper`, `/t`, `/tell`) | Whisper to one person in World chat, as in WoW. A first name or the start of a name is enough (`/w balg hi`); Tab completes it. The box then stays on "Tell Name:" until you switch. `/w Name` alone opens the whisper |
 | `/r text` | Answer whoever whispered to you last |
 | `/who Name` | Who someone in World chat is: their role and group |
@@ -85,12 +85,28 @@ Skyrim's notable people share a World channel in the box and use it like a World
 banter, gossip, boasts, offers, questions and feuds. You can join in, and your followers read it and take part too.
 
 **Where it shows.** World chat lines and whispers show in the General tab (the **World chat** and **Whispers** filters
-on the gear page hide them there) and on their own in the **World** tab. A World line reads `[World] [Name]: text`.
-Every name keeps one WoW class colour, yours is in your colour, and the Daedric Princes and the Divines are in
-legendary orange.
+on the gear page hide them there) and on their own in the **World** tab. Every name keeps one WoW class colour, yours
+is in your colour, and the Daedric Princes and the Divines are in legendary orange.
 
-**Writing in it.** Put `/1` or `/world` in front of a line, or switch the box to World: open the World tab, type `/1`
-alone, or click the channel name left of the input. `/s` goes back to Say (SkyrimNet as usual).
+**Chat types.** Everything is in the one World channel, but each message carries the chat type of its subject, as WoW
+players keep to their channels, and a line reads `[Trade] [Name]: text`:
+
+| Type | For |
+|---|---|
+| [Chat] | talk, banter, gossip, news, opinions, jokes, questions |
+| [Trade] | buying, selling and services: WTS, WTB, training, rooms, rides, swords for hire |
+| [LFM] | looking for more: recruiting for a task, a hunt, a dungeon or a job, asking around for someone who can help |
+| [LFG] | looking for a group: someone who wants to join others or offers themselves (swords for hire post here) |
+| [Defense] | attacks and threats: dragons, bandits, vampires, a town under siege, calls to arms |
+| [Guild] | a guild or faction recruiting or speaking for itself |
+
+The prompt tells everyone to use the type that fits the subject; merchants and services post in [Trade], quest givers
+in [LFM] (or [Defense] or [Guild] when that fits). Lines saved by older versions show as [Chat].
+
+**Writing in it.** Put `/1` (or `/chat`, `/world`) in front of a line for [Chat], `/2` `/trade` for [Trade], `/3`
+`/lfm`, `/4` `/lfg`, `/5` `/defense`, `/6` `/guild`; or switch the box to World: open the World tab, type one of them
+alone, or click the channel name left of the input. The box stays on that type until you switch. `/s` goes back to
+Say (SkyrimNet as usual).
 
 **Whispers.** `/w Name text` (or click the name) whispers to one person, as in WoW: `To [Name]: text` and
 `[Name] whispers: text` in whisper pink. Only that person sees it and answers, privately, in a line or two. The box
@@ -103,8 +119,8 @@ whisper becomes a memory for the one you whispered.
 and trainers offer their skill and level, about every few minutes:
 
 ```
-[Lucan Valerius]: WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla's wit
-[Faendal]: Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven
+[Trade] [Lucan Valerius]: WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla's wit
+[Trade] [Faendal]: Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven
 ```
 
 Every unique NPC with a vendor faction that has a merchant chest can advertise, and every NPC whose class trains a
@@ -112,9 +128,10 @@ skill. The plugin reads the merchant chest the way SeverActions and SkyrimNet do
 one. From the ten most valuable items it picks one at random and gives the model its name and value. Trainer levels
 follow the game's skill tiers: up to 50 is Adept, up to 75 Expert, 90 Master. The model writes the line in the
 trader's voice and chat style. If it gets the item, the price or the skill wrong, the plugin posts a plain ad
-instead. Nobody dead or ignored advertises, and nobody twice in a row. Traders are not in the list the model gets, so
-whisper them to talk to them. Recent ones show in the name menu (Who Is: "merchant at Riverwood Trader, Riverwood")
-and can be ignored.
+instead. Nobody dead or ignored advertises, and nobody twice in a row. Recent traders may answer when someone replies
+to their ad; they show in the name menu (Who Is: "merchant at Riverwood Trader, Riverwood") and can be ignored. With
+"Merchants, trainers and services" on (below), those of your hold are in the channel anyway. Item names keep their
+special characters (é, ’, umlauts) and lose the sorting tags some mods add (`[IW]`, `{Potion}`).
 
 **Services** advertise too:
 - bards (Sven, Mikael, Lisette, Karita, Lurbuk, Talsgar the Wanderer) offering songs at their inn
@@ -144,18 +161,27 @@ them on the Taken out or ignored list in the in-game menu.
 
 **Who is in it.** By default:
 - jarls and their courts (stewards, housecarls, court wizards, the great families)
-- guild and faction leaders (Companions, College of Winterhold, Thieves Guild, Dark Brotherhood, Bards College,
-  Legion, Stormcloaks, Thalmor, Greybeards, Blades, Dawnguard, Silver Hand)
+- guilds and factions: their leaders and members (Companions, College of Winterhold, Thieves Guild, Dark Brotherhood,
+  Bards College, Legion, Stormcloaks, Thalmor, Greybeards, Blades, Dawnguard, Volkihar, Silver Hand, Raven Rock)
+- notable townsfolk: housecarls, the great families' kin, smiths, innkeepers, bards and the people Skyrim's stories
+  keep coming back to (Lydia, Nazeem, Ysolda, Belethor, Mjoll, Erandur, Uthgerd, Viola Giordano and many more)
 - the main quest, DLC and legends (Alduin, Paarthurnax, Odahviing, Miraak, Harkon, Valerica, Serana, Neloth, Frea, the
-  heroes of Sovngarde, Lucien Lachance, the Night Mother, M'aiq and others)
+  heroes of Sovngarde, Lucien Lachance, the Night Mother, M'aiq, a few named dragons and others)
 - all seventeen Daedric Princes and the Nine Divines (they post rarely)
 - your followers while they follow you
 - the last 40 unique NPCs you have talked to through SkyrimNet
+- the merchants, trainers and services of the hold you are in (or of all Skyrim, or none): they change as you travel
+- the quest givers of the hold you are in, while their quest is not begun (SkyrimNet's quest leads)
 
-Whoever dies leaves the channel. Each group can be switched off, anyone can be taken out and restored, and anyone can
-be added: the NPC under your crosshair, or any name, even someone who is not in the game. The model gets the name list
-with each person's role and knows who is who. For the people being written to or about, it also gets their SkyrimNet
-speech style.
+That is a few hundred people. Whoever dies leaves the channel. Each group can be switched off, anyone can be taken out
+and restored, and anyone can be added: the NPC under your crosshair, or any name, even someone who is not in the game.
+The in-game menu lists the roster in a table with a search box, filters by group and by status (in the channel, taken
+out or ignored, dead) and sorting by any column (click its header).
+
+The model gets the people with their roles. A big channel is listed by a sample ("People named in a prompt", 80),
+the same for a quarter of an hour so a server's prompt cache keeps it; whoever is part of the talk (recent speakers,
+followers, anyone named or whispered) is always named too, and anyone in the channel may write. For the people being
+written to or about, it also gets their SkyrimNet speech style.
 
 **When they talk.** A turn is one LLM call through SkyrimNet that writes up to "Messages at a time" lines, posted a few
 seconds apart as people type. A turn starts:
@@ -165,25 +191,38 @@ seconds apart as people type. A turn starts:
 - on its own, about every few minutes (it waits while the game is paused)
 - as a follow-up that keeps a conversation going, less likely each time
 
-**How they write.** **WoW chat speak** (lol, gg, glhf, nm, brb, wts, lfg, noob, typos, caps), **Brainrot** (skibidi,
-rizz, gigachad, sigma, no cap, fr fr, soygoi...), both together, or neither for plain words. **Emojis**: ordinary ones
-plus sixteen Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusrodah:` `:dragon:` `:skooma:`
+**How they write.** **WoW chat speak** (lol, gg, glhf, nm, brb, wts, lfg, noob, typos, caps, and gamer slang: poggers,
+sadge, copium, kekw, monkaS, skill issue, git gud...), **Brainrot** (skibidi, rizz, gigachad, sigma, no cap, fr fr,
+aura, cooked, rent free...), both together, or neither for plain words. Slang is for emphasis: most messages carry one
+slang word or none, nobody ends every line with the same tag, and the stiff and proud use little. **Emojis**: ordinary
+ones plus 32 Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusrodah:` `:dragon:` `:skooma:`
 `:septim:` `:arrowknee:` `:mudcrab:` `:horker:` `:dwemer:` `:mead:` `:nordhelm:` `:elderscroll:` `:soulgem:`
-`:daedra:` `:nirnroot:`. SkyrimNet's universal translator rewrites one NPC's spoken line at a time and offers no call
-to other plugins, so World chat has the model write in the chosen style directly, in the same call that writes the
-messages.
+`:daedra:` `:nirnroot:` `:chicken:` `:bucket:` `:cabbage:` `:lute:` `:crown:` `:wabbajack:` `:mammoth:` `:giant:`
+`:draugr:` `:wolf:` `:fang:` `:moons:` `:potion:` `:lockpick:` `:sword:` `:bow:`. **Text faces**: `¯\_(ツ)_/¯`,
+`(╯°□°)╯︵ ┻━┻`, `( ͡° ͜ʖ ͡°)`, `ಠ_ಠ`, `(づ｡◕‿‿◕｡)づ`, `o7` and other kaomoji, now and then. SkyrimNet's universal
+translator rewrites one NPC's spoken line at a time and offers no call to other plugins, so World chat has the model
+write in the chosen style directly, in the same call that writes the messages.
+
+**No repeats.** The chat history goes to the model numbered, as already posted, with who has talked most lately, and
+the prompt asks for something new in every message and for subjects to be let go after a few exchanges (after two
+follow-ups in a row, someone starts something new). The plugin also drops any message that repeats one of the last
+80, word for word or nearly (most of the same words: 60% from the same person, 75% from anyone), before it is posted.
+
+**Special characters.** Names, places and items from the game are converted to UTF-8 when the game has them in its
+own 8-bit encoding (Windows-1252), so apostrophes, accents and umlauts show as they should (Arcadia's Cauldron, not Arcadia�s Cauldron).
 
 **The network in the world.**
 - **They remember the chat**: each conversation (after a minute of quiet, or 12 lines) becomes a SkyrimNet memory for
   those who wrote in it and for your followers, and each whisper a memory for the one you whispered, so they can bring
   it up face to face.
-- **Everyone knows the network exists**: a SkyrimNet world knowledge entry tells every NPC that Skyrim's notable people
-  share this chat.
+- **Everyone knows the network exists**: a short SkyrimNet world knowledge entry (always in every NPC's prompt, about
+  60 tokens) tells them that Skyrim's notable people share this chat. Copies left by earlier versions are removed.
 - **With a lore reason for it**: the Dwemer machinery beneath Skyrim never stopped when the Dwemer vanished.
   Blackreach and the tonal works between the old Dwemer cities still hum, and Dwemer resonators, small brass devices
   found in the ruins, send words through that hum to every other resonator, or to a single one for a whisper. The
   notable people each keep one; scholars like Calcelmo and the College study them without fully understanding them.
-  It is already there in a new game: nothing has to be found or done first. Told to every NPC and to those in the chat.
+  It is already there in a new game: nothing has to be found or done first. Told to those in the chat in every turn;
+  for other NPCs it is a world knowledge entry that comes up when a talk touches on it (not in every prompt).
   (Resonators and the hum are this mod's invention, built from Skyrim's Dwemer lore.)
 
 The world knowledge entries are named "SNChatbox: World chat" and "SNChatbox: World chat lore" and are removed when
@@ -203,9 +242,11 @@ switched off.
 | `wcAds` | true | Ads and requests in World |
 | `wcAdMinutes` | 6 | About how often one is posted (0 = never) |
 | `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
-| `wcWow`, `wcBrainrot`, `wcEmoji` | true, false, true | How they write |
+| `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii` | true, false, true, true | How they write (`wcAscii`: text faces) |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
-| `wcCourts`, `wcFactions`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet` | true | Who is in it |
+| `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
+| `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |
+| `wcPromptRoster` | 80 | Most people named in one prompt (20 to 400) |
 | `wcAdded`, `wcRemoved` | [] | Names you added or took out |
 | `wcVariant` | "" | Another SkyrimNet LLM row for World chat (empty = its own, `snchatbox_world_chat`) |
 
@@ -213,17 +254,23 @@ The chat, recent events, the NPCs you have met and who has died are kept in your
 
 **Its own LLM row.** World chat has its own row on SkyrimNet's **AI > LLMs** page, `snchatbox_world_chat`, so it can
 run on its own model and provider with its own temperature, token limit, timeout and other settings, apart from NPC
-dialogue. Until you change the row it starts from **Settings > Plugins > SNChatbox** (endpoint, key, model,
-temperature, max tokens, timeout; empty or 0 means SkyrimNet's base config), and after that the row's own settings win.
-A short, warm setup suits it: temperature around 0.9 to 1.1, about 400 max tokens, no reasoning. Each request is a
+dialogue. Until you change the row it uses SkyrimNet's base model; set it there. A short, warm setup suits it:
+temperature around 0.9 to 1.1 (at 0 the chat repeats itself), about 400 max tokens, no reasoning. Each request is a
 system message that changes only with the settings and who is in the channel (so a local server's prompt cache keeps
 it) and a user message with what changes every turn. To send World chat on another row instead, type that row's name
 in SKSE Menu Framework > SNChatbox > World chat > Advanced. A SkyrimNet that does not know the row uses its default
 config.
 
+**Editing the prompt.** The prompt is in parts, each its own file, so each can be edited and restored on its own: on
+SkyrimNet's **Prompts** page, open **submodules > snchatbox_world** and click a part to read or edit it. Deleting your
+edit restores the default. The parts are 0100 intro, 0200 network (the lore), 0300 people, 0400 rules, 0500 chat
+types, 0600 language (WoW, brainrot, using slang), 0700 emojis and text faces, 0800 output (the system message), and
+1100 speech styles, 1200 scene, 1300 channel (the history), 1400 task (the user message). SkyrimNet's
+**Settings > Plugins > SNChatbox** page only holds single-line values, so it has no fields; it points here.
+
 **Needs** SkyrimNet with plugin API 8 or later (1.4.2 has it). The prompt is a SkyrimNet plugin bundle in this mod,
-`SKSE/Plugins/SkyrimNet/external/community.snchatbox/` (template `prompts/snchatbox_world_chat.prompt`, LLM row
-`settings/SNChatbox.yaml`); edit the template there to change how they write.
+`SKSE/Plugins/SkyrimNet/external/community.snchatbox/` (template `prompts/snchatbox_world_chat.prompt` with its parts
+in `prompts/submodules/snchatbox_world/`, LLM row `settings/SNChatbox.yaml`).
 
 **Limits.** Roles are fixed: a jarl replaced in the civil war keeps the title until you take them out. The Princes and
 Divines are names only, with no actor behind them. Every turn is an LLM call, so the interval and the follow-up chance

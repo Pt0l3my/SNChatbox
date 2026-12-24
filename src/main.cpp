@@ -106,6 +106,58 @@ namespace Util
         return std::string(s.substr(b, e - b + 1));
     }
 
+    namespace
+    {
+        bool ValidUtf8(std::string_view s)
+        {
+            for (std::size_t i = 0; i < s.size();) {
+                const auto c = static_cast<unsigned char>(s[i]);
+                std::size_t n = 0;
+                if (c < 0x80) n = 0;
+                else if (c >= 0xC2 && c <= 0xDF) n = 1;
+                else if (c >= 0xE0 && c <= 0xEF) n = 2;
+                else if (c >= 0xF0 && c <= 0xF4) n = 3;
+                else return false;
+                if (n && i + n >= s.size()) return false;
+                for (std::size_t k = 1; k <= n; ++k) {
+                    if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return false;
+                }
+                i += n + 1;
+            }
+            return true;
+        }
+
+        void PutUtf8(std::string& a_out, std::uint32_t a_cp)
+        {
+            if (a_cp < 0x80) {
+                a_out += static_cast<char>(a_cp);
+            } else if (a_cp < 0x800) {
+                a_out += static_cast<char>(0xC0 | (a_cp >> 6));
+                a_out += static_cast<char>(0x80 | (a_cp & 0x3F));
+            } else {
+                a_out += static_cast<char>(0xE0 | (a_cp >> 12));
+                a_out += static_cast<char>(0x80 | ((a_cp >> 6) & 0x3F));
+                a_out += static_cast<char>(0x80 | (a_cp & 0x3F));
+            }
+        }
+    }
+
+    std::string GameText(std::string_view s)
+    {
+        if (ValidUtf8(s)) return std::string(s);
+        // Windows-1252: 0x80-0x9F are punctuation (curly quotes, dashes, the euro sign...), the rest is Latin-1.
+        static constexpr std::uint16_t k80[32] = { 0x20AC, 0xFFFD, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6,
+            0x2030, 0x0160, 0x2039, 0x0152, 0xFFFD, 0x017D, 0xFFFD, 0xFFFD, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013,
+            0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0xFFFD, 0x017E, 0x0178 };
+        std::string out;
+        out.reserve(s.size() + 8);
+        for (const char ch : s) {
+            const auto c = static_cast<unsigned char>(ch);
+            PutUtf8(out, c < 0x80 ? c : c < 0xA0 ? k80[c - 0x80] : c);
+        }
+        return out;
+    }
+
     std::string Lower(std::string_view s)
     {
         std::string out(s);
@@ -116,7 +168,7 @@ namespace Util
     std::string PlayerName()
     {
         if (auto* player = RE::PlayerCharacter::GetSingleton()) {
-            if (const char* n = player->GetDisplayFullName(); n && *n) return n;
+            if (const char* n = player->GetDisplayFullName(); n && *n) return GameText(n);
         }
         return "You";
     }

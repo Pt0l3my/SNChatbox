@@ -216,7 +216,8 @@ body.pal-wow .msg.cat-notification.n-loot { --c: var(--loot); }
 body.pal-wow .msg.cat-notification.n-money { --c: var(--money); }
 body.pal-wow .msg .to { color: var(--player); }
 body.pal-wow #mode { color: var(--player); }
-/* World chat, WoW style: [World] [Name]: text. NPC names take a class colour picked from the name. */
+/* World chat, WoW style: [Trade] [Name]: text (the chat type, then the name). NPC names take a class colour picked
+   from the name. */
 .cat-world { --c: var(--world); }
 .msg.cat-world .txt { color: var(--world); }
 .msg .chan { color: var(--world); margin-right: 0.3em; }
@@ -424,6 +425,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     worldDead: [],             // lowercase names that died in this game
     lastWhisperFrom: '',       // for /r
     whisperTo: '',             // the whisper channel's person
+    worldType: 'chat',         // the chat type World lines go out as: chat, trade, lfm, lfg, defense, guild
     channel: 'say',            // where Enter sends: 'say' (SkyrimNet), 'world' or 'whisper'
     fmrData: null,
     editScope: 'general',
@@ -572,7 +574,14 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     s.setProperty('--sh2', (sh * 0.65).toFixed(3));
   }
 
+  // The divider's ratio, in the Split tab only: a lone pane with a grow factor under 1 takes only that share of the
+  // width, so every other tab gets the full width back.
   function applySplit() {
+    if (currentTab() !== 'split') {
+      $('paneGeneral').style.flex = '';
+      $('paneFmr').style.flex = '';
+      return;
+    }
     var r = clamp(num(state.settings.split, 0.5), 0.15, 0.85);
     $('paneGeneral').style.flex = r.toFixed(4) + ' 1 0px';
     $('paneFmr').style.flex = (1 - r).toFixed(4) + ' 1 0px';
@@ -1074,8 +1083,18 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   }
 
   // ---- World chat ------------------------------------------------------------------------------------------------
-  // [World] [Name]: text. The plugin marks your own lines with target "you" and the Princes' and Divines' with
-  // "divine"; everyone else gets a WoW class colour picked from their name, so a name keeps its colour.
+  // [Type] [Name]: text. The plugin sends the chat type as the target ("trade"), with ":you" on your own lines and
+  // ":divine" on the Princes' and Divines' (lines saved by older versions: "you", "divine" or nothing, as [Chat]);
+  // everyone else gets a WoW class colour picked from their name, so a name keeps its colour.
+  var WORLD_TYPES = { chat: 'Chat', trade: 'Trade', lfm: 'LFM', lfg: 'LFG', defense: 'Defense', guild: 'Guild' };
+  // WoW's numbered channels: /1 Chat, /2 Trade, /3 LFM, /4 LFG, /5 Defense, /6 Guild (also by name, and /world).
+  var TYPE_SLASH = { '1': 'chat', world: 'chat', chat: 'chat', general: 'chat', '2': 'trade', trade: 'trade',
+                     '3': 'lfm', lfm: 'lfm', '4': 'lfg', lfg: 'lfg', '5': 'defense', defense: 'defense', '6': 'guild', guild: 'guild' };
+  function worldTarget(t) {
+    t = String(t || '');
+    var parts = t.split(':'), type = WORLD_TYPES.hasOwnProperty(parts[0]) ? parts[0] : 'chat';
+    return { type: type, you: t === 'you' || parts[1] === 'you', divine: t === 'divine' || parts[1] === 'divine' };
+  }
   var CLASS_COLORS = ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#f0f0f0', '#e0505f', '#4a9ae8',
                       '#3fc7eb', '#8788ee', '#00ff98', '#ff7c0a', '#b657e0', '#33b39a'];
   function classColor(name) {
@@ -1086,8 +1105,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   function worldLine(el, m) {
     var who = m.speaker || '?';
     el.dataset.who = 'world:';   // a World chat run reads as one block, set apart from the lines around it
-    el.appendChild(span('chan', '[World]'));
-    var nm = m.target === 'you' ? span('wname you', '[' + who + ']') : nameSpan(who, m.target === 'divine');
+    var wt = worldTarget(m.target);
+    el.classList.add('wt-' + wt.type);
+    el.appendChild(span('chan', '[' + WORLD_TYPES[wt.type] + ']'));
+    var nm = wt.you ? span('wname you', '[' + who + ']') : nameSpan(who, wt.divine);
     el.appendChild(nm);
     el.appendChild(span('wsep', ':'));
     var txt = span('txt', '');
@@ -1129,9 +1150,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   }
 
   // ---- the name menu (WoW's unit popup) ---------------------------------------------------------------------------
-  var GROUP_NAMES = { court: 'Jarls and courts', faction: 'Guild and faction leaders', legend: 'Legends',
+  var GROUP_NAMES = { court: 'Jarls and courts', faction: 'Guilds and factions', notable: 'Notable townsfolk', legend: 'Legends',
                       divine: 'Daedric Princes and the Divines', follower: 'Your followers', met: 'Met on your travels',
-                      added: 'Added by you', trader: 'Traders, services and quest givers' };
+                      added: 'Added by you', local: 'Merchants, trainers and services', questgiver: 'Quest givers',
+                      trader: 'Traders, services and quest givers' };
   function rosterEntry(name) {
     var nl = String(name).toLowerCase();
     for (var i = 0; i < (state.worldRoster || []).length; i++) if (state.worldRoster[i].name.toLowerCase() === nl) return state.worldRoster[i];
@@ -1224,7 +1246,23 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     elderscroll: '<svg viewBox="0 0 16 16"><rect x="3" y="5.2" width="10" height="5.6" fill="#e6d3a0"/><rect x="3" y="6.6" width="10" height=".7" fill="#b89a5a"/><rect x="3" y="8.7" width="10" height=".7" fill="#b89a5a"/><rect x="1.4" y="4.2" width="2.2" height="7.6" rx=".6" fill="#c69a35"/><rect x="12.4" y="4.2" width="2.2" height="7.6" rx=".6" fill="#c69a35"/><circle cx="2.5" cy="8" r=".8" fill="#f3d77a"/><circle cx="13.5" cy="8" r=".8" fill="#f3d77a"/></svg>',
     soulgem: '<svg viewBox="0 0 16 16"><path d="M8 1l4.6 5.2L8 15 3.4 6.2z" fill="#9b5fd6"/><path d="M8 1l4.6 5.2H3.4z" fill="#c79bf2"/><path d="M8 1L6 6.2 8 15z" fill="#b37fe8" opacity=".8"/><path d="M8 3l1 2.5" stroke="#f3e6ff" stroke-width=".7" stroke-linecap="round"/></svg>',
     daedra: '<svg viewBox="0 0 16 16"><path d="M1 8c2-3.6 4.4-5 7-5s5 1.4 7 5c-2 3.6-4.4 5-7 5S3 11.6 1 8z" fill="#2a0c0c"/><circle cx="8" cy="8" r="3" fill="#d62a1e"/><ellipse cx="8" cy="8" rx=".8" ry="2.6" fill="#120404"/><path d="M1 8c2-3.6 4.4-5 7-5s5 1.4 7 5" fill="none" stroke="#8a1d14" stroke-width=".8"/></svg>',
-    nirnroot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#7dffb0" opacity=".18"/><path d="M8 15V5" stroke="#3c8f52" stroke-width="1.2" stroke-linecap="round"/><path d="M8 11c-3 0-4.6-1.6-5-4 2.6 0 4.4 1.2 5 4zM8 9c3 0 4.6-1.6 5-4-2.6 0-4.4 1.2-5 4z" fill="#56c46e"/><circle cx="8" cy="3.6" r="1.8" fill="#bfffd3"/><circle cx="8" cy="3.6" r=".9" fill="#fff"/></svg>'
+    nirnroot: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#7dffb0" opacity=".18"/><path d="M8 15V5" stroke="#3c8f52" stroke-width="1.2" stroke-linecap="round"/><path d="M8 11c-3 0-4.6-1.6-5-4 2.6 0 4.4 1.2 5 4zM8 9c3 0 4.6-1.6 5-4-2.6 0-4.4 1.2-5 4z" fill="#56c46e"/><circle cx="8" cy="3.6" r="1.8" fill="#bfffd3"/><circle cx="8" cy="3.6" r=".9" fill="#fff"/></svg>',
+    chicken: '<svg viewBox="0 0 16 16"><path d="M2.2 8.6L1 5.4l2.8 1.8z" fill="#e3dccb"/><ellipse cx="7" cy="10" rx="5" ry="3.6" fill="#f3eee2"/><circle cx="11.6" cy="5.6" r="2.3" fill="#f3eee2"/><path d="M10.4 3.7c.1-1.2.9-1.5 1.3-.7.3-.9 1.2-.9 1.4-.1.6-.4 1.2.2.7.9l-2.5.9z" fill="#d6362c"/><path d="M13.7 5.2l1.8.7-1.8.6z" fill="#f0a12b"/><ellipse cx="13.3" cy="7.2" rx=".45" ry=".75" fill="#d6362c"/><circle cx="12.2" cy="5.2" r=".38" fill="#1d1a16"/><path d="M4.6 9.6c1.4-1.6 4-1.4 5 .2-1.6 1.6-3.6 1.6-5-.2z" fill="#ddd5c2"/><path d="M6 13.4v2.2M8.4 13.4v2.2" stroke="#e0952a" stroke-width=".9" stroke-linecap="round"/></svg>',
+    bucket: '<svg viewBox="0 0 16 16"><path d="M3.2 4.6C3.2.9 12.8.9 12.8 4.6" fill="none" stroke="#5f646b" stroke-width=".8"/><path d="M3 4.5h10l-1.4 10H4.4z" fill="#8d939b"/><ellipse cx="8" cy="4.5" rx="5" ry="1.2" fill="#5f646b"/><path d="M3.4 7.3h9.2l-.13.9H3.53zM3.95 11.3h8.1l-.13.9H4.08z" fill="#6b7077"/><path d="M5 6l.9 7.6" stroke="#b7bcc3" stroke-width=".6" stroke-linecap="round"/></svg>',
+    cabbage: '<svg viewBox="0 0 16 16"><circle cx="8" cy="9" r="6" fill="#5f9e40"/><path d="M8 3.2c-2.6 1.4-3.4 4.4-2.4 7.4M8 3.2c2.6 1.4 3.4 4.4 2.4 7.4M2.6 8.4c1.8-.2 3 .6 3.6 2M13.4 8.4c-1.8-.2-3 .6-3.6 2" fill="none" stroke="#a7d97f" stroke-width=".8" stroke-linecap="round"/><circle cx="8" cy="10" r="2.8" fill="#8fc965"/><path d="M8 7.4v5" stroke="#d3f0b8" stroke-width=".6" stroke-linecap="round"/></svg>',
+    lute: '<svg viewBox="0 0 16 16"><path d="M6.8 1.8h2.4l.5-1.3H6.3z" fill="#5a381c"/><rect x="7.2" y="1.6" width="1.6" height="6.4" fill="#6b4423"/><ellipse cx="8" cy="11" rx="4.6" ry="4.3" fill="#b5793a"/><ellipse cx="8" cy="11" rx="4.6" ry="4.3" fill="none" stroke="#8a5528" stroke-width=".6"/><circle cx="8" cy="10" r="1.25" fill="#3b2614"/><rect x="6.5" y="12.7" width="3" height=".7" fill="#5a381c"/><path d="M7.55 1.8v11M8.45 1.8v11" stroke="#f1e6c8" stroke-width=".25"/></svg>',
+    crown: '<svg viewBox="0 0 16 16"><path d="M2 12.6V6l3 3 3-5 3 5 3-3v6.6z" fill="#e2b33c"/><rect x="2" y="11" width="12" height="2.6" rx=".4" fill="#c9962c"/><circle cx="2" cy="6" r=".85" fill="#f3d470"/><circle cx="8" cy="4" r=".95" fill="#f3d470"/><circle cx="14" cy="6" r=".85" fill="#f3d470"/><circle cx="5" cy="12.3" r=".7" fill="#c8323a"/><circle cx="8" cy="12.3" r=".75" fill="#3a7fd0"/><circle cx="11" cy="12.3" r=".7" fill="#3ea860"/></svg>',
+    wabbajack: '<svg viewBox="0 0 16 16"><path d="M8 7v8.4" stroke="#6b4423" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="5.4" r="3.2" fill="#7b3fb0"/><circle cx="8" cy="5.4" r="1.9" fill="none" stroke="#f2d24b" stroke-width=".7"/><circle cx="8.6" cy="5" r=".6" fill="#f2d24b"/><circle cx="4.4" cy="2.6" r="1.2" fill="#e04848"/><circle cx="11.6" cy="2.6" r="1.2" fill="#48a0e0"/><circle cx="8" cy="1.3" r="1" fill="#f2d24b"/><path d="M5.2 3.4l.9.9M10.8 3.4l-.9.9" stroke="#7b3fb0" stroke-width=".8"/></svg>',
+    mammoth: '<svg viewBox="0 0 16 16"><rect x="3.2" y="11.2" width="2" height="3.8" rx=".5" fill="#6a4c33"/><rect x="8.6" y="11.2" width="2" height="3.8" rx=".5" fill="#6a4c33"/><path d="M2 9.4C2 5.8 4.4 4 7.6 4c3.4 0 5.4 1.8 5.6 4.8l.4 2.4c.1.8-.4 1.4-1.2 1.4H3.2c-.7 0-1.2-.5-1.2-1.2z" fill="#7a5a3e"/><path d="M13 7.4c1.5.8 1.7 3.2 1.1 5.8" fill="none" stroke="#7a5a3e" stroke-width="1.6" stroke-linecap="round"/><path d="M12.2 9.6c.4 2.5 2.4 3.5 3.3 2.2" fill="none" stroke="#efe6cf" stroke-width=".9" stroke-linecap="round"/><circle cx="11.5" cy="7" r=".42" fill="#1d1a16"/><path d="M4 5.6c1.4-1.2 3.4-1.6 5-.8" fill="none" stroke="#5e432c" stroke-width=".7" stroke-linecap="round"/></svg>',
+    giant: '<svg viewBox="0 0 16 16"><path d="M12.4 3.4l1.3.3-1.6 8.4-1.1-.3z" fill="#6b4423"/><ellipse cx="13.4" cy="2.9" rx="1.5" ry="2" fill="#7a5230"/><path d="M4 15v-5c0-2 1.4-3.4 3.4-3.4s3.4 1.4 3.4 3.4v5z" fill="#b08a67"/><path d="M10.4 8.6l2-2.2" stroke="#b08a67" stroke-width="1.5" stroke-linecap="round"/><rect x="4" y="11.2" width="6.8" height="2" fill="#6e5a3a"/><circle cx="7.4" cy="4.2" r="2.4" fill="#c49c76"/><path d="M5.3 4.7c0 2.1 1 3.1 2.1 3.1s2.1-1 2.1-3.1c-.6.6-3.6.6-4.2 0z" fill="#8a6a4a"/><circle cx="6.6" cy="3.8" r=".3" fill="#1d1a16"/><circle cx="8.2" cy="3.8" r=".3" fill="#1d1a16"/></svg>',
+    draugr: '<svg viewBox="0 0 16 16"><path d="M3.4 7C3.4 3.8 5.4 2 8 2s4.6 1.8 4.6 5v2.4c0 1-.6 1.6-1.4 1.8V13c0 .8-.6 1.4-1.4 1.4H6.2c-.8 0-1.4-.6-1.4-1.4v-1.8c-.8-.2-1.4-.8-1.4-1.8z" fill="#8f8a74"/><path d="M3.6 6c-.6 2-.4 4 .2 5.6M12.4 6c.6 2 .4 4-.2 5.6" fill="none" stroke="#5e5a4a" stroke-width=".7"/><ellipse cx="6.2" cy="7.6" rx="1.25" ry="1.05" fill="#1a1a14"/><ellipse cx="9.8" cy="7.6" rx="1.25" ry="1.05" fill="#1a1a14"/><circle cx="6.2" cy="7.6" r=".55" fill="#7fd7ff"/><circle cx="9.8" cy="7.6" r=".55" fill="#7fd7ff"/><path d="M6 12.1h4M7 11.4v1.4M8 11.4v1.4M9 11.4v1.4" stroke="#e6dfc6" stroke-width=".6"/></svg>',
+    wolf: '<svg viewBox="0 0 16 16"><path d="M2.4 2l3.2 2.6h4.8L13.6 2l-.6 5.2 1.4 2.2L8 14.6 1.6 9.4 3 7.2z" fill="#8a8f96"/><path d="M3.4 3.4l1.6 1.4-1.2.8zM12.6 3.4l-1.6 1.4 1.2.8z" fill="#5e6268"/><path d="M5.6 9.2L8 14.6l2.4-5.4c-.8-.6-4-.6-4.8 0z" fill="#c9ccd1"/><ellipse cx="8" cy="12.8" rx="1" ry=".7" fill="#1d1a16"/><path d="M5 7.4l1.6.6M11 7.4l-1.6.6" stroke="#f2c240" stroke-width=".9" stroke-linecap="round"/></svg>',
+    fang: '<svg viewBox="0 0 16 16"><path d="M1.6 6.6c2-1.6 4-1.6 6.4-.4 2.4-1.2 4.4-1.2 6.4.4-1.6 3.4-4 5-6.4 5s-4.8-1.6-6.4-5z" fill="#8c1622"/><path d="M3 7.2c1.6.8 3.4 1 5 1s3.4-.2 5-1c-1.2 1.8-3 2.8-5 2.8s-3.8-1-5-2.8z" fill="#2a0508"/><path d="M5 7.7l.8 3 .8-2.8zM11 7.7l-.8 3-.8-2.8z" fill="#f4f1e8"/><path d="M5.8 11.4c0 .9-.9 1.5-.9 2.2a.9.9 0 0 0 1.8 0c0-.7-.9-1.3-.9-2.2z" fill="#c8102e"/></svg>',
+    moons: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.2" fill="#1b2140"/><circle cx="6.6" cy="8.8" r="4.2" fill="#d0603c"/><circle cx="5.4" cy="8" r=".85" fill="#b04c2e"/><circle cx="7.7" cy="10.5" r=".6" fill="#b04c2e"/><circle cx="7.4" cy="6.8" r=".45" fill="#b04c2e"/><circle cx="11.8" cy="4.6" r="1.8" fill="#e9edf2"/><circle cx="3.2" cy="4" r=".35" fill="#ffffff"/><circle cx="12.6" cy="11.6" r=".3" fill="#ffffff"/><circle cx="10" cy="2.4" r=".25" fill="#ffffff"/></svg>',
+    potion: '<svg viewBox="0 0 16 16"><rect x="6.6" y=".8" width="2.8" height="1.8" rx=".4" fill="#8a6239"/><rect x="6.8" y="2.6" width="2.4" height="2.8" fill="#cfd8e6" opacity=".7"/><circle cx="8" cy="10.4" r="4.8" fill="#cfd8e6" opacity=".6"/><path d="M3.2 10.4h9.6a4.8 4.8 0 0 1-9.6 0z" fill="#d8262e"/><path d="M5.2 8.4c.6-1 1.4-1.6 2.2-1.8" stroke="#ffffff" stroke-width=".7" stroke-linecap="round" opacity=".8"/></svg>',
+    lockpick: '<svg viewBox="0 0 16 16"><path d="M3.2 12.8L12 4" stroke="#b9c0c8" stroke-width="1.1" stroke-linecap="round"/><path d="M12 4l1.6-.5.4 1.3" fill="none" stroke="#b9c0c8" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.4 14.6l2.4-2.4" stroke="#6b4423" stroke-width="2.1" stroke-linecap="round"/><path d="M9.4 12.4l2.2-1.1M11.6 14.2l1.2-2.2" stroke="#8d939b" stroke-width=".9" stroke-linecap="round"/></svg>',
+    sword: '<svg viewBox="0 0 16 16"><path d="M14.4 1.6l-.7 2.7-7.7 7.7-2-2 7.7-7.7z" fill="#cfd6de"/><path d="M13.7 2.3L5.1 10.9" stroke="#f2f6fa" stroke-width=".5"/><path d="M3 9.4l3.6 3.6" stroke="#8a6239" stroke-width="1.5" stroke-linecap="round"/><path d="M4 12l-1.9 1.9" stroke="#5a381c" stroke-width="1.5" stroke-linecap="round"/><circle cx="1.8" cy="14.2" r="1.05" fill="#c9962c"/></svg>',
+    bow: '<svg viewBox="0 0 16 16"><path d="M4 1.6c6 2 6 10.8 0 12.8" fill="none" stroke="#8a5a2c" stroke-width="1.4" stroke-linecap="round"/><path d="M4 1.6v12.8" stroke="#efe6cf" stroke-width=".5"/><path d="M1.6 8h11.8" stroke="#a7865f" stroke-width=".8"/><path d="M13.2 6.8l2.2 1.2-2.2 1.2z" fill="#b9c0c8"/><path d="M2.6 8L1.4 6.8M2.6 8L1.4 9.2M3.8 8L2.6 6.8M3.8 8L2.6 9.2" stroke="#d9534f" stroke-width=".6" stroke-linecap="round"/></svg>'
   };
   // Ordinary emojis get the colour emoji font; engines without Unicode property escapes show them as plain text.
   var EMOJI_RX = null;
@@ -1294,10 +1332,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
   setInterval(fadeTick, 1000);
 
   // ---- input --------------------------------------------------------------------------------------------------
-  // Where a line goes, as in WoW: "/1" or "/world" in front sends it to World chat, "/s" or "/say" to SkyrimNet,
-  // "/w Name" (or /whisper, /t, /tell) whispers to one person, "/r" answers the last whisper. Alone, they switch the
-  // channel ("/w Name" alone too). Without a prefix a line goes to the current channel (World in the World tab).
-  // The whisper channel sticks while the box is open, as WoW's does.
+  // Where a line goes, as in WoW: "/1" (or /chat, /world) to World as [Chat], "/2" or /trade as [Trade], "/3" /lfm,
+  // "/4" /lfg, "/5" /defense, "/6" /guild; "/s" or "/say" to SkyrimNet, "/w Name" (or /whisper, /t, /tell) whispers to
+  // one person, "/r" answers the last whisper. Alone, they switch the channel ("/w Name" alone too). Without a prefix
+  // a line goes to the current channel (World [Chat] in the World tab). The channel sticks while the box is open.
   function rosterNames() { return (state.worldRoster || []).map(function (m) { return m.name; }); }
   // "Name text" after /w: the longest channel name at the start, else the only name starting with the first word,
   // else the first word as typed (anyone can be whispered).
@@ -1321,16 +1359,19 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     }
     m = /^\/r(\s+|$)/i.exec(v);
     if (m) return { ch: 'whisper', to: state.lastWhisperFrom, text: v.slice(m[0].length), bare: !v.slice(m[0].length).trim(), reply: true };
-    m = /^\/(1|world|s|say)(\s+|$)/i.exec(v);
-    if (!m) return { ch: state.channel, to: state.whisperTo, text: v, bare: false };
-    return { ch: /^(s|say)$/i.test(m[1]) ? 'say' : 'world', text: v.slice(m[0].length), bare: !v.slice(m[0].length).trim() };
+    m = /^\/([1-6]|world|chat|general|trade|lfm|lfg|defense|guild|s|say)(\s+|$)/i.exec(v);
+    if (!m) return { ch: state.channel, to: state.whisperTo, type: state.worldType, text: v, bare: false };
+    var rest = v.slice(m[0].length);
+    if (/^(s|say)$/i.test(m[1])) return { ch: 'say', text: rest, bare: !rest.trim() };
+    return { ch: 'world', type: TYPE_SLASH[m[1].toLowerCase()] || 'chat', text: rest, bare: !rest.trim() };
   }
-  function setChannel(ch, to) {
+  function setChannel(ch, to, type) {
     state.channel = worldAvailable() && (ch === 'world' || (ch === 'whisper' && to)) ? ch : 'say';
     state.whisperTo = state.channel === 'whisper' ? to : '';
-    input.placeholder = state.channel === 'world' ? 'Message World chat...' :
+    if (state.channel === 'world' && type && WORLD_TYPES.hasOwnProperty(type)) state.worldType = type;
+    input.placeholder = state.channel === 'world' ? 'Message World [' + WORLD_TYPES[state.worldType] + ']...' :
       state.channel === 'whisper' ? 'Whisper to ' + state.whisperTo + '...' : 'Say something...';
-    modeEl.title = worldAvailable() ? 'Click: Say / World chat' : '';
+    modeEl.title = worldAvailable() ? 'Click: Say / World. /1 Chat, /2 Trade, /3 LFM, /4 LFG, /5 Defense, /6 Guild' : '';
     updateMode();
   }
 
@@ -1338,7 +1379,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     var c = channelOf(input.value);
     var v = c.ch === 'say' ? c.text : input.value, lower = v.toLowerCase();
     var label = 'Say', cls = '';
-    if (c.ch === 'world') { label = '[World]'; cls = 'world'; }
+    if (c.ch === 'world') { label = '[' + WORLD_TYPES[c.type || state.worldType] + ']'; cls = 'world'; }
     else if (c.ch === 'whisper') { label = 'Tell ' + (c.to || '?') + ':'; cls = 'whisper'; }
     else if (v.charAt(0) === '!' || lower.indexOf('/narrate ') === 0) { label = 'Narrate'; cls = 'narrate'; }
     else if (lower.indexOf('/transform ') === 0) { label = 'Transform'; cls = 'transform'; }
@@ -1429,7 +1470,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         localSystem(c.reply ? 'Nobody has whispered to you yet.' : 'Whisper whom? /w Name message');
         return;
       }
-      if (c.bare) { input.value = ''; setChannel(c.ch, c.to); return; }   // "/1", "/s", "/w Name" or "/r" alone: switch
+      if (c.bare) { input.value = ''; setChannel(c.ch, c.to, c.type); return; }   // "/2", "/s", "/w Name" or "/r" alone: switch
       state.history.push(text);
       if (state.history.length > 50) state.history.shift();
       state.historyPos = -1;
@@ -1439,7 +1480,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         setChannel('whisper', c.to);   // WoW keeps the edit box on the whisper
       } else {
         updateMode();
-        if (c.ch === 'world') send('world', c.text.trim());
+        if (c.ch === 'world') send('world', JSON.stringify({ type: c.type || state.worldType, text: c.text.trim() }));
         else send('send', c.text.trim());
       }
       return;
@@ -1819,15 +1860,18 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
           { cat: 'world', speaker: 'Ulfric Stormcloak', text: 'skyrim belongs to the nords. thats the post :nordhelm: 💪', time: Date.now() - 8000 },
           { cat: 'world', speaker: 'Elisif the Fair', text: '@Ulfric u killed my husband with a shout. ratio + L', time: Date.now() - 7000 },
           { cat: 'world', speaker: 'Sheogorath', target: 'divine', text: 'Cheese for everyone! :cheese::cheese::cheese: 🧀', time: Date.now() - 6000 },
-          { cat: 'world', speaker: 'Dragonborn', target: 'you', text: 'wts sweetrolls :sweetroll: pst', time: Date.now() - 5000 },
-          { cat: 'world', speaker: "M'aiq the Liar", text: ':sweetroll: :cheese: :fusrodah: :dragon: :skooma: :septim: :arrow_knee: :mudcrab: :horker: :dwemer: :mead: :nordhelm: :elderscroll: :soulgem: :daedra: :nirnroot: :notacode:', time: Date.now() - 4000 },
+          { cat: 'world', speaker: 'Dragonborn', target: 'trade:you', text: 'wts sweetrolls :sweetroll: pst', time: Date.now() - 5000 },
+          { cat: 'world', speaker: 'Irileth', target: 'defense', text: 'DRAGON at the Western Watchtower, every guard to the walls!! :dragon: :sword:', time: Date.now() - 4800 },
+          { cat: 'world', speaker: 'Sheogorath', target: 'chat:divine', text: 'Lovely day for a bucket hat ¯\\_(ツ)_/¯ :bucket: :wabbajack:', time: Date.now() - 4600 },
+          { cat: 'world', speaker: 'Lydia', target: 'chat', text: 'Arcadia\u2019s café owes me 3 septims (╯°□°)╯︵ ┻━┻ ಠ_ಠ', time: Date.now() - 4500 },
+          { cat: 'world', speaker: "M'aiq the Liar", text: ':sweetroll: :cheese: :fusrodah: :dragon: :skooma: :septim: :arrow_knee: :mudcrab: :horker: :dwemer: :mead: :nordhelm: :elderscroll: :soulgem: :daedra: :nirnroot: :chicken: :bucket: :cabbage: :lute: :crown: :wabbajack: :mammoth: :giant: :draugr: :wolf: :fang: :moons: :potion: :lockpick: :sword: :bow: :notacode:', time: Date.now() - 4000 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'to', text: 'u up?', time: Date.now() - 3500 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'from', text: 'for skyrim? always', time: Date.now() - 3000 },
           { cat: 'whisper', speaker: 'Azura', target: 'from:divine', text: 'the stars have seen your path, mortal', time: Date.now() - 2500 },
-          { cat: 'world', speaker: 'Lucan Valerius', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
-          { cat: 'world', speaker: 'Faendal', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
-          { cat: 'world', speaker: 'Sven', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },
-          { cat: 'world', speaker: 'Lucan Valerius', text: 'some lowlife broke into the Riverwood Trader and took our golden claw. reward for whoever gets it back, ask me in Riverwood', time: Date.now() - 2100 },
+          { cat: 'world', speaker: 'Lucan Valerius', target: 'trade', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
+          { cat: 'world', speaker: 'Faendal', target: 'trade', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
+          { cat: 'world', speaker: 'Sven', target: 'trade', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },
+          { cat: 'world', speaker: 'Lucan Valerius', target: 'lfm', text: 'some lowlife broke into the Riverwood Trader and took our golden claw. reward for whoever gets it back, ask me in Riverwood', time: Date.now() - 2100 },
           { cat: 'notification', speaker: '', text: 'Iron Sword added', time: Date.now() - 2000 },
           { cat: 'notification', speaker: '', text: '125 Gold added', time: Date.now() - 1500 }
         ] }));
@@ -1848,7 +1892,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
         window.cbWorld(JSON.stringify(DEMO_WORLD));
       }
       if (cmd === 'world') {
-        window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: 'you', text: data, time: Date.now() }));
+        var wl = {}; try { wl = JSON.parse(data); } catch (e) { wl = { type: 'chat', text: data }; }
+        window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: (wl.type || 'chat') + ':you', text: wl.text, time: Date.now() }));
         setTimeout(function () {
           window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Balgruuf the Greater', text: 'lol gz Dragonborn :mead:', time: Date.now() }));
         }, 1200);

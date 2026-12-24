@@ -1,0 +1,7 @@
+{# SNChatbox World chat: who may write. Only names from this list (and those named in the user block) are kept. #}
+{% if render_mode == "system" %}
+
+## Who is in the channel
+Write only as these people, each true to who they are in Elder Scrolls lore. {{ player_name }} is in the channel too, but never write for {{ player_name }}.
+{% for m in roster %}- {{ m.label }}{{ "\n" }}{% endfor %}{% if default(roster_total, 0) > length(roster) %}- and {{ roster_total - length(roster) }} more; those who matter right now are named with the chat{{ "\n" }}{% endif %}
+{% endif %}

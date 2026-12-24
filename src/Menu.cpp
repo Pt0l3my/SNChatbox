@@ -159,15 +159,150 @@ namespace
         TextDisabled("Saved at once to SKSE/Plugins/SNChatbox_Settings.json.");
     }
 
+    // Roster groups in menu order: key, name in the table.
+    constexpr std::pair<const char*, const char*> kGroups[] = { { "court", "court" }, { "faction", "faction" },
+        { "notable", "townsfolk" }, { "legend", "legend" }, { "divine", "Daedra/god" }, { "follower", "follower" },
+        { "met", "met" }, { "local", "local trade" }, { "questgiver", "quest giver" }, { "added", "added" } };
+
     const char* GroupName(const std::string& a_group)
     {
-        if (a_group == "court") return "court";
-        if (a_group == "faction") return "faction";
-        if (a_group == "legend") return "legend";
-        if (a_group == "divine") return "Daedra/god";
-        if (a_group == "follower") return "follower";
-        if (a_group == "met") return "met";
-        return "added";
+        for (const auto& [key, name] : kGroups) {
+            if (a_group == key) return name;
+        }
+        return a_group.empty() ? "-" : "added";
+    }
+
+    // Case-insensitive "contains" for the roster search (UTF-8 bytes compared as they are; ASCII folded).
+    bool Contains(std::string_view a_hay, std::string_view a_needle)
+    {
+        if (a_needle.empty()) return true;
+        const auto it = std::search(a_hay.begin(), a_hay.end(), a_needle.begin(), a_needle.end(), [](char a, char b) {
+            return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+        });
+        return it != a_hay.end();
+    }
+
+    // The roster as one table: search, filters by group and by status, sorting by any column (click its header).
+    void RosterTable(const json& a_v)
+    {
+        struct Row
+        {
+            int order;
+            std::string name, group, role;
+            int status;   // 0 in the channel, 1 taken out or ignored, 2 dead in this game
+        };
+        std::vector<Row> rows;
+        for (const auto& m : WorldChat::Roster()) rows.push_back({ static_cast<int>(rows.size()), m.name, m.group, m.role, 0 });
+        const auto removed = a_v.value("wcRemoved", json::array());
+        if (removed.is_array()) {
+            for (const auto& r : removed) {
+                if (r.is_string()) rows.push_back({ static_cast<int>(rows.size()), r.get<std::string>(), "", "", 1 });
+            }
+        }
+        const auto dead = WorldChat::Dead();
+        for (const auto& d : dead) rows.push_back({ static_cast<int>(rows.size()), d, "", "", 2 });
+
+        static char search[96] = {};
+        static std::string group;   // "" = all
+        static int status = 0;      // 0 in the channel, 1 taken out, 2 dead, 3 everyone
+        static const char* kStatus[] = { "In the channel", "Taken out or ignored", "Dead in this game", "Everyone" };
+
+        SetNextItemWidth(220.0f);
+        InputTextWithHint("##wcSearch", "Search name or role", search, sizeof(search));
+        Tip("Shows only those whose name, role or group contains this.");
+        SameLine();
+        SetNextItemWidth(160.0f);
+        if (BeginCombo("##wcStatus", kStatus[status])) {
+            for (int i = 0; i < 4; ++i) {
+                if (Selectable(kStatus[i], status == i)) status = i;
+            }
+            EndCombo();
+        }
+        SameLine();
+        std::map<std::string, int> counts;
+        for (const auto& r : rows) {
+            if (r.status == 0) ++counts[r.group];
+        }
+        const std::string preview = group.empty() ? "All groups" : std::format("{} ({})", GroupName(group), counts[group]);
+        SetNextItemWidth(170.0f);
+        if (BeginCombo("##wcGroup", preview.c_str())) {
+            if (Selectable("All groups", group.empty())) group.clear();
+            for (const auto& [key, name] : kGroups) {
+                const auto it = counts.find(key);
+                if (it == counts.end()) continue;
+                if (Selectable(std::format("{} ({})", name, it->second).c_str(), group == key)) group = key;
+            }
+            EndCombo();
+        }
+        Tip("Groups apply to those in the channel; the taken out and the dead are listed by name only.");
+        if (search[0] || !group.empty() || status != 0) {
+            SameLine();
+            if (SmallButton("Clear")) {
+                search[0] = 0;
+                group.clear();
+                status = 0;
+            }
+        }
+
+        std::vector<Row*> shown;
+        for (auto& r : rows) {
+            if (status != 3 && r.status != status) continue;
+            if (!group.empty() && r.group != group) continue;
+            if (!Contains(r.name, search) && !Contains(r.role, search) && !Contains(GroupName(r.group), search)) continue;
+            shown.push_back(&r);
+        }
+
+        TextDisabled("%zu shown of %zu in the channel. Click a column to sort by it, again to reverse.", shown.size(),
+            static_cast<std::size_t>(std::count_if(rows.begin(), rows.end(), [](const Row& r) { return r.status == 0; })));
+        constexpr ImGuiTableFlags flags = ImGuiTableFlags_Sortable | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
+                                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_SizingStretchProp;
+        const float height = std::min(24.0f + 22.0f * static_cast<float>(std::max<std::size_t>(shown.size(), 1)), 360.0f);
+        if (!BeginTable("##wcRosterTable", 5, flags, ImVec2(0.0f, height))) return;
+        TableSetupScrollFreeze(0, 1);
+        TableSetupColumn("#", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthFixed, 34.0f, 0);
+        TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.4f, 1);
+        TableSetupColumn("Group", ImGuiTableColumnFlags_WidthFixed, 90.0f, 2);
+        TableSetupColumn("Role", ImGuiTableColumnFlags_WidthStretch, 2.2f, 3);
+        TableSetupColumn("##action", ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthFixed, 64.0f, 4);
+        TableHeadersRow();
+
+        if (auto* specs = TableGetSortSpecs(); specs && specs->SpecsCount > 0 && specs->Specs) {
+            const auto column = specs->Specs[0].ColumnUserID;
+            const bool asc = specs->Specs[0].SortDirection != ImGuiSortDirection_Descending;
+            const auto key = [&](const Row* r) -> std::tuple<std::string, int> {
+                switch (column) {
+                case 1: return { Util::Lower(r->name), r->order };
+                case 2: return { std::format("{}{}", r->status, GroupName(r->group)), r->order };
+                case 3: return { Util::Lower(r->role), r->order };
+                default: return { {}, r->order };
+                }
+            };
+            std::stable_sort(shown.begin(), shown.end(), [&](const Row* a, const Row* b) { return asc ? key(a) < key(b) : key(b) < key(a); });
+        }
+
+        for (const auto* r : shown) {
+            PushID(r->name.c_str());
+            TableNextRow();
+            TableNextColumn();
+            TextDisabled("%d", r->order + 1);
+            TableNextColumn();
+            Text("%s", r->name.c_str());
+            TableNextColumn();
+            if (r->status == 0) {
+                TextDisabled("%s", GroupName(r->group));
+            } else {
+                TextDisabled("%s", r->status == 1 ? "taken out" : "dead");
+            }
+            TableNextColumn();
+            TextDisabled("%s", r->role.c_str());
+            if (IsItemHovered() && !r->role.empty()) SetTooltip("%s", r->role.c_str());
+            TableNextColumn();
+            if (r->status == 0 && SmallButton("Remove")) WorldChat::Remove(r->name);
+            if (r->status == 1 && SmallButton("Restore")) WorldChat::Restore(r->name);
+            PopID();
+        }
+        EndTable();
+        if (!dead.empty() && (status == 2 || status == 3) && Button("Let the dead back in")) WorldChat::ClearDead();
     }
 
     void __stdcall RenderWorld()
@@ -216,9 +351,13 @@ namespace
         EndDisabled();
 
         SeparatorText("How they write");
-        Toggle(v, "wcWow", "WoW chat speak", "lol, lmao, rofl, gg, glhf, nm, brb, afk, wts, lfg, noob... and typos, caps and !!!1.");
-        Toggle(v, "wcBrainrot", "Brainrot", "skibidi, rizz, gigachad, sigma, no cap, fr fr, bussin, soygoi... Both can be on.");
-        Toggle(v, "wcEmoji", "Emojis", "Ordinary emojis and Skyrim ones (:sweetroll:, :fusrodah:, :arrowknee:...), drawn in the box.");
+        Toggle(v, "wcWow", "WoW chat speak",
+            "lol, lmao, gg, glhf, brb, afk, wts, lfg, noob... and gamer slang (poggers, sadge, copium, kekw, skill issue...), "
+            "typos, caps and !!!1. Used for emphasis, not in every line.");
+        Toggle(v, "wcBrainrot", "Brainrot", "skibidi, rizz, gigachad, sigma, no cap, fr fr, bussin, aura, cooked, rent free... Both can be on.");
+        Toggle(v, "wcEmoji", "Emojis",
+            "Ordinary emojis and 32 Skyrim ones (:sweetroll:, :fusrodah:, :arrowknee:, :chicken:, :bucket:, :wabbajack:...), drawn in the box.");
+        Toggle(v, "wcAscii", "Text faces", "¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ( ͡° ͜ʖ ͡°), ಠ_ಠ, (づ｡◕‿‿◕｡)づ, o7, <3 and other kaomoji, now and then.");
 
         SeparatorText("The network in the world");
         Toggle(v, "wcRemember", "They remember the chat",
@@ -240,6 +379,26 @@ namespace
         Toggle(v, "wcDivines", "Daedric Princes and the Divines", "All seventeen Princes and the Nine Divines. They post rarely.");
         Toggle(v, "wcFollowers", "Your followers", "While they follow you.");
         Toggle(v, "wcMet", "Unique NPCs you have talked to", "Through SkyrimNet, the last 40.");
+        Toggle(v, "wcNotables", "Notable townsfolk",
+            "Housecarls, the great families' kin, smiths, innkeepers, bards and the people Skyrim's stories keep coming "
+            "back to: Lydia, Nazeem, Ysolda, Belethor, Mjoll, Erandur, Uthgerd and many more.");
+        Toggle(v, "wcQuestGivers", "Quest givers of your hold",
+            "Those in the hold you are in who have a quest you have not begun (SkyrimNet's quest leads), so they can "
+            "ask for help themselves. They leave once their quest is begun.");
+        {
+            static const char* kLocals[] = { "None", "Of your hold", "All of Skyrim" };
+            const auto lv = v.value("wcLocals", 1);
+            int locals = lv >= 0 && lv <= 2 ? lv : 1;
+            SetNextItemWidth(160.0f);
+            if (BeginCombo("Merchants, trainers and services", kLocals[locals])) {
+                for (int i = 0; i < 3; ++i) {
+                    if (Selectable(kLocals[i], locals == i)) Save("wcLocals", i);
+                }
+                EndCombo();
+            }
+            Tip("Every unique merchant, trainer, innkeeper, bard, carriage driver, stablemaster, sword for hire and "
+                "fence: of the hold you are in (they change as you travel), or of all Skyrim (several hundred).");
+        }
 
         if (Button("Add the NPC under your crosshair")) WorldChat::AddCrosshair();
         static char addName[96] = {};
@@ -253,37 +412,13 @@ namespace
         Tip("Anyone, even someone who is not in the game: they join under that name.");
         if (const auto note = WorldChat::MenuNote(); !note.empty()) TextDisabled("%s", note.c_str());
 
-        const auto roster = WorldChat::Roster();
-        if (CollapsingHeader(std::format("In the channel ({})###wcRoster", roster.size()).c_str())) {
-            for (const auto& m : roster) {
-                PushID(m.name.c_str());
-                if (Button("Remove")) WorldChat::Remove(m.name);
-                SameLine();
-                Text("%s", m.name.c_str());
-                SameLine();
-                TextDisabled("%s%s%s", GroupName(m.group), m.role.empty() ? "" : " - ", m.role.c_str());
-                PopID();
-            }
-        }
-        const auto removed = v.value("wcRemoved", json::array());
-        if (removed.is_array() && !removed.empty() && CollapsingHeader(std::format("Taken out or ignored ({})###wcRemoved", removed.size()).c_str())) {
-            for (const auto& r : removed) {
-                if (!r.is_string()) continue;
-                const auto name = r.get<std::string>();
-                PushID(name.c_str());
-                if (Button("Restore")) WorldChat::Restore(name);
-                SameLine();
-                Text("%s", name.c_str());
-                PopID();
-            }
-        }
-        const auto dead = WorldChat::Dead();
-        if (!dead.empty() && CollapsingHeader(std::format("Dead in this game ({})###wcDead", dead.size()).c_str())) {
-            for (const auto& d : dead) TextDisabled("%s", d.c_str());
-            if (Button("Let them back in")) WorldChat::ClearDead();
-        }
+        const auto rosterSize = WorldChat::Roster().size();
+        if (CollapsingHeader(std::format("The roster ({} in the channel)###wcRoster", rosterSize).c_str())) RosterTable(v);
 
         SeparatorText("Advanced");
+        Slider(v, "wcPromptRoster", "People named in a prompt", 20.0f, 400.0f, "%.0f", true,
+            "A bigger channel is listed to the model by a sample of this many, the same for a quarter of an hour so a "
+            "server's prompt cache keeps it; whoever is part of the talk is always named too. More costs more tokens.");
         static char variant[64] = {};
         static bool variantLoaded = false;
         if (!variantLoaded || !IsAnyItemActive()) {

@@ -7,7 +7,7 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 ## Requirements
 
 - SKSE and Address Library
-- SkyrimNet (built against 1.4.2's plugin API; World chat needs plugin API 8 or later)
+- SkyrimNet (built against 1.5.0-rc1's plugin API and works with 1.4.2; World chat needs plugin API 8 or later, quest givers 19)
 - Magelight UI 0.30.1 or later (recommended), or PrismaUI
 
 ## Use
@@ -20,7 +20,28 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - Game notifications are bright, upright and in the UI font, so they stay readable on their own; colours set by mods still show
 - The text size setting changes only the chat lines; the title bar, input and settings keep their size and follow the screen resolution
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
-- `/1 text` writes in World chat, `/w Name text` whispers, `/r` answers the last whisper; `/1` alone switches the box to World and `/s` back to Say
+- `/1 text` writes in World chat as [Chat] (`/2` Trade, `/3` LFM, `/4` LFG, `/5` Defense, `/6` Guild), `/w Name text` whispers, `/r` answers the last whisper; `/1` to `/6` alone switch the box to World with that chat type and `/s` back to Say
+
+### New in 1.7.0: chat types, a fuller channel, no repeats
+
+- **Chat types inside World**: everything is still one World channel, but every message carries the type of its subject, as in WoW: **[Chat]** for talk, **[Trade]** for buying, selling and services, **[LFM]** for recruiting and asking around, **[LFG]** for those looking to join, **[Defense]** for attacks and threats, **[Guild]** for guilds recruiting. Lines read `[Trade] [Name]: text`. The prompt tells everyone to use the type that fits; merchants and services post in [Trade], swords for hire in [LFG], quest givers in [LFM]. You pick yours with `/1` to `/6` (or `/chat`, `/trade`, `/lfm`, `/lfg`, `/defense`, `/guild`); alone they switch the box to that type
+- **No more repeats**: the model sometimes posted an earlier message again word for word. Now the history goes to it numbered as already posted, with who has talked most lately; the prompt asks for something new in every message and for subjects to be dropped after a few exchanges (after two follow-ups in a row someone starts something new). And the plugin drops any message that repeats one of the last 80, word for word or nearly, before it is posted
+- **Slang for emphasis**: slang no longer gets tacked onto every line. Most messages carry one slang word or none, nobody ends every message with the same tag (lol, fr fr), and the stiff and proud use little. Many more words to pick from: poggers, sadge, copium, hopium, kekw, monkaS, pepega, skill issue, git gud, touch grass... and for brainrot aura, cooked, chopped, rent free, ate and left no crumbs, pookie...
+- **Text faces**: new switch **Text faces** for ¯\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ( ͡° ͜ʖ ͡°), ಠ_ಠ, (づ｡◕‿‿◕｡)づ, o7 and other kaomoji (on by default)
+- **16 more Skyrim emojis**: :chicken: :bucket: :cabbage: :lute: :crown: :wabbajack: :mammoth: :giant: :draugr: :wolf: :fang: :moons: :potion: :lockpick: :sword: :bow:, plus a longer list of ordinary ones
+- **A much fuller channel** (it was about 100 people):
+  - **Notable townsfolk**: housecarls, the great families' kin, smiths, innkeepers, bards and the people Skyrim's stories keep coming back to (Lydia, Nazeem, Ysolda, Belethor, Mjoll, Erandur, Uthgerd, Viola Giordano...)
+  - **More guild and faction members**: the Companions, the College's masters and apprentices, the Thieves Guild, the Dark Brotherhood, the Bards College's teachers, the Greybeards, the Dawnguard, the Volkihar court, Raven Rock
+  - **Merchants, trainers and services of your hold** (or of all Skyrim, or none): they change as you travel
+  - **Quest givers of your hold** while their quest is not begun
+  - Characters the game does not mark as unique (Odahviing, Harkon, the Night Mother...) are now found too
+- **The roster in the in-game menu** is a table with a search box, filters by group and by status (in the channel, taken out or ignored, dead) and sorting by any column; Remove and Restore on each row
+- **Editable prompt**: the World chat prompt is now in parts, one file each, so each can be opened, edited and restored to the default on SkyrimNet's **Prompts** page (**submodules > snchatbox_world**). SkyrimNet's plugin settings page can only hold single-line values, so it now just points there
+- **The LLM fields are gone from Settings > Plugins > SNChatbox.** Set World chat's model, temperature and the rest on its row, `snchatbox_world_chat`, on the **AI > LLMs** page. The old Temperature field's 0 was sent as a temperature of 0, which makes the chat repeat itself; if the row has no temperature of its own, give it one (about 0.9 to 1.1)
+- **Big channels stay cheap**: the model gets a sample of the channel ("People named in a prompt", 80 by default) that stays the same for a quarter of an hour so a server's prompt cache keeps it, plus whoever is part of the talk
+- **Special characters**: names, places and items now keep their apostrophes, accents and umlauts (Arcadia's Cauldron, not Arcadia�s Cauldron); item names lose mod sorting tags such as `[IW]`
+- **The World tab uses the box's full width** again outside Split
+- **Lighter on other prompts**: the "everyone knows the network exists" world knowledge entry is shorter, and a duplicate copy that could appear in NPC prompts is removed; the lore entry now only comes up when a conversation touches on it instead of being in every NPC prompt
 
 ### New in 1.6.0: services and quest givers
 
@@ -64,7 +85,7 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 
 - **A World channel in the box**, like a World of Warcraft world chat. Jarls and their courts, guild and faction leaders, main quest and DLC figures (Alduin, Paarthurnax, Miraak, Harkon, Valerica, Serana...), the Daedric Princes and the Divines, your followers and the unique NPCs you have talked to write short lines, banter, gossip, boast, trade and feud with each other
 - **They react to the world**: quests you take up, move on or end, notable deaths and dragon souls get talked about by those they concern. They answer you when you write, start topics on their own every few minutes, and keep conversations going
-- **Join in** with `/1` in front of a line, the new **World** tab, or by clicking the channel name left of the input. Lines read `[World] [Name]: text`, names in WoW class colours, the Princes and Divines in legendary orange. Your followers read the channel and take part
+- **Join in** with `/1` in front of a line, the new **World** tab, or by clicking the channel name left of the input. Lines read `[World] [Name]: text` (since 1.7.0 `[Chat] [Name]: text` and the other chat types), names in WoW class colours, the Princes and Divines in legendary orange. Your followers read the channel and take part
 - **How they write**: switches for WoW chat speak (lol, gg, glhf, nm, brb, wts, lfg...), Brainrot (skibidi, rizz, gigachad, no cap, fr fr...), both or neither, and emojis, including sixteen Skyrim emojis the box draws (:sweetroll:, :fusrodah:, :arrowknee:, :mudcrab:, :skooma:, :elderscroll:...)
 - **The network in the world**: switches for SkyrimNet memories of each conversation (for those who wrote and your followers), for every NPC knowing the network exists (SkyrimNet world knowledge), and for a lore reason for it (the Tonal Lattice: Dwemer resonance stones woken by Calcelmo and the College after the Eye of Magnus)
 - **Settings** in SKSE Menu Framework's menu, **SNChatbox > World chat**: how often they start topics, answering you, reacting to events and its cooldown, how likely conversations go on, messages per turn, languages, emojis, the network switches, who is in the channel (groups on or off, add the NPC under your crosshair or any name, take out and restore), and the SkyrimNet LLM variant

@@ -1,0 +1,39 @@
+{# SNChatbox World chat, user block: what to write this turn (a player message, a whisper, an ad, an event...). #}
+{% if render_mode == "user" %}
+
+{% if trigger.kind == "whisper" %}This is a whisper, not World: a private message between {{ player_name }} and {{ trigger.to }} that nobody else sees.
+{% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}{{ player_name }} just whispered to {{ trigger.to }}: "{{ trigger.text }}"
+Only {{ trigger.to }} answers, privately and in their own way, in 1 or 2 short messages, each as
+{{ trigger.to }}: message
+No chat type in a whisper. Nobody else writes.
+{% else if trigger.kind == "ad" and trigger.ad.type == "quest" %}{{ trigger.to }}{% if trigger.ad.where != "" %}{{ " of " }}{{ trigger.ad.where }}{% endif %}{{ " posts in World" }} looking for help, as players post requests in a WoW chat. {{ trigger.to }} may not be in the list above; write as them all the same.
+{% if trigger.ad.quest != "" %}It is about what the journal calls "{{ trigger.ad.quest }}". {% endif %}Asked in person, they would say: "{{ trigger.ad.pitch }}"{% if trigger.ad.line != "" %}{{ " The offer of help: " }}"{{ trigger.ad.line }}"{% endif %}{% if trigger.ad.reply != "" %}{{ " Their answer: " }}"{{ trigger.ad.reply }}"{% endif %}{{ "\n" }}Write exactly one message, as
+[LFM] {{ trigger.to }}: <their request in their own voice: what happened or what they need, and that whoever helps should find them{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}>
+Say only what they would tell strangers; no quest names, no game terms. Use [Defense] instead if it is about a threat to a place, [Guild] if it is a guild looking for members. If it is not a request for help (a lesson, a rumour, a pointer to a guild), post about that in their voice under the type that fits.
+Nobody else writes.
+{% else if trigger.kind == "ad" and trigger.ad.type == "service" %}{{ trigger.to }} advertises in World, as players and vendors do in a WoW trade chat. {{ trigger.to }} may not be in the list above; write as them all the same.
+{{ trigger.to }} {{ trigger.ad.facts }}.
+Write exactly one message, as
+{% if trigger.ad.service == "hireling" %}[LFG]{% else %}[Trade]{% endif %}{{ " " }}{{ trigger.to }}: <a short, catchy ad in their own voice>
+Keep every price and name exactly as given.
+Nobody else writes.
+{% else if trigger.kind == "ad" %}{{ trigger.to }} advertises in World, as merchants and trainers do in a WoW trade chat. {{ trigger.to }} may not be in the list above; write as them all the same.
+{% if trigger.ad.type == "sell" %}They sell {{ trigger.ad.item }} for {{ trigger.ad.price }} gold{% if trigger.ad.place != "" %}{{ " at " }}{{ trigger.ad.place }}{% if trigger.ad.area != "" %}, {{ trigger.ad.area }}{% endif %}{% endif %}.
+Write exactly one message, as
+[Trade] {{ trigger.to }}: WTS {{ trigger.ad.item }} for {{ trigger.ad.price }} gold! <a short, catchy extra in their own voice to draw buyers>
+The item name and the price exactly as given.
+{% else %}They train {{ trigger.ad.skill }} up to {{ trigger.ad.tier }} level{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}.
+Write exactly one message, as
+[Trade] {{ trigger.to }}: {{ trigger.ad.tier }} level {{ trigger.ad.skill }} for reasonable fees{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}! <a short extra in their own voice, if any>
+The skill and level exactly as given.
+{% endif %}Nobody else writes.
+{% else if trigger.kind == "player" %}{{ player_name }} just wrote in World: "{{ trigger.text }}"
+Whoever is addressed answers; others chime in if they have something to say. Answers keep the chat type of {{ player_name }}'s message unless they change the subject.
+{% else if trigger.kind == "event" %}Just now: {{ trigger.text }}
+Those it concerns, or who have an opinion on it, bring it up in World.
+{% else if trigger.kind == "followup" and default(followups, 0) >= 2 %}This subject has gone on long enough. Someone starts something new now (news, gossip, an offer, a question, a jab at a rival), unless someone was just asked something directly; then they answer it briefly and move on.
+{% else if trigger.kind == "followup" %}The conversation goes on: someone answers the last messages with something new, or another person chimes in. Nothing already said is said again.
+{% else %}World has been quiet for a while. Someone starts something new: gossip, a complaint, a question, a boast, an offer, recruiting for a task, news from their hold, or a jab at a rival.
+{% endif %}
+Write the next messages now.
+{% endif %}

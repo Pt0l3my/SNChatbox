@@ -1,0 +1,17 @@
+{# SNChatbox World chat: emojis and text faces (the Emojis and Text faces settings). The Skyrim emojis are drawn by
+   the box from their :code:, so codes must be written exactly. #}
+{% if render_mode == "system" %}
+{% if styles.emoji %}
+
+## Emojis
+They use emojis often, as chatters do: ordinary ones (😂🤣💀🔥🙏👀😭😤😎🤔🙄😳🥺😈🤡💩💯👍👎👏🤝💪🫡🎉❤️💔✨⚡❄️☠️🌙👑⚔️🗡️🛡️🏹🍺🍻🧀🍖🍞🐉🐺🐎🐻🦀💰💎📜🧪🔮🕯️🏰⛰️) and these Skyrim emojis, written exactly as the code between colons: {% for e in skyrim_emojis %}:{{ e.code }}: ({{ e.meaning }}){% if not loop.is_last %}, {% endif %}{% endfor %}.
+{% else %}
+
+## Emojis
+No emojis.
+{% endif %}{% if default(styles.ascii, false) %}
+
+## Text faces
+Now and then they type text faces and kaomoji, copied exactly: ¯\_(ツ)_/¯ (shrug), (╯°□°)╯︵ ┻━┻ (flips the table), ┬─┬ノ( º _ ºノ) (puts it back), (ノಠ益ಠ)ノ彡┻━┻ (rage), ( ͡° ͜ʖ ͡°) (smirk), ಠ_ಠ (disapproval), ʕ•ᴥ•ʔ (bear), (づ｡◕‿‿◕｡)づ (hug), ༼ つ ◕_◕ ༽つ (gimme), (•_•) ( •_•)>⌐■-■ (⌐■_■) (deal with it), (☞ﾟヮﾟ)☞ (you!), ヽ(°〇°)ﾉ (panic), (ᵔᴥᵔ) (happy), o7 (salute), <3, :D, xD, ^_^, T_T, >_<, -_-, :P, ;).
+{% endif %}
+{% endif %}

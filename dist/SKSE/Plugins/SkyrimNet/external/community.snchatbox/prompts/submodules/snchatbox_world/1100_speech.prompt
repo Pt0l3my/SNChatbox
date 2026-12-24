@@ -1,0 +1,5 @@
+{# SNChatbox World chat, user block: how the people this turn is about speak (their SkyrimNet speech style). #}
+{% if render_mode == "user" and length(profiles) > 0 %}
+## How some of them speak
+{% for p in profiles %}### {{ p.name }}{{ "\n" }}{{ render_character_profile("speech_style", p.uuid) }}{{ "\n" }}{% endfor %}
+{% endif %}

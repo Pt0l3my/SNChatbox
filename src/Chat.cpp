@@ -62,9 +62,13 @@ namespace
 
 namespace Chat
 {
-    void Add(std::string_view category, std::string_view speaker, std::string_view text, std::string_view target, bool old)
+    void Add(std::string_view category, std::string_view a_speaker, std::string_view a_text, std::string_view target, bool old)
     {
-        auto clean = Util::Trim(text);
+        // Every line passes here: whatever came from game data in another code page reaches the page as UTF-8.
+        const auto speakerText = Util::GameText(a_speaker);
+        const auto bodyText = Util::GameText(a_text);
+        const std::string_view speaker = speakerText;
+        auto clean = Util::Trim(bodyText);
         if (clean.empty()) return;
 
         Line line;

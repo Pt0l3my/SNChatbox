@@ -52,6 +52,11 @@ namespace
             { "wcDivines", true },
             { "wcFollowers", true },
             { "wcMet", true },
+            { "wcNotables", true },           // notable townsfolk (housecarls, great families, smiths, innkeepers...)
+            { "wcQuestGivers", true },        // quest givers of the player's hold (SkyrimNet's quest leads)
+            { "wcLocals", 1 },                // merchants, trainers, services: 0 none, 1 of the player's hold, 2 all Skyrim
+            { "wcAscii", true },
+            { "wcPromptRoster", 80 },         // most people listed in a World chat prompt (a sample of a bigger channel)              // ASCII and kaomoji faces: ¯\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ಠ_ಠ
             { "wcAdded", json::array() },     // names added from the menu
             { "wcRemoved", json::array() },   // names taken out from the menu
             { "prefillHistory", true },

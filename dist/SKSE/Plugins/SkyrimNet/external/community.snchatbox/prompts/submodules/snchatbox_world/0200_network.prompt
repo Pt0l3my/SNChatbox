@@ -1,0 +1,6 @@
+{# SNChatbox World chat: why the chat exists (the lore setting; the text is lore_text from the DLL). #}
+{% if render_mode == "system" and network.lore %}
+
+## The network
+{{ lore_text }}
+{% endif %}

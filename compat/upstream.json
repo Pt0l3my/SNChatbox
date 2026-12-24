@@ -128,7 +128,7 @@
       "label": "SN-WORLD-PROMPT",
       "upstream": "skyrimnet",
       "kind": "reads",
-      "summary": "the World chat template and its plugin folder: render_character_profile(\"speech_style\", uuid), manifest.json fields",
+      "summary": "the World chat template and its plugin folder: its parts in prompts/submodules/snchatbox_world rendered with render_subcomponent(folder, mode) (system and user), render_character_profile(\"speech_style\", uuid), manifest.json fields",
       "checks": [
         {
           "type": "binary-symbols",
@@ -136,7 +136,9 @@
           "symbols": [
             "render_character_profile",
             "speech_style",
-            "min_skyrimnet_version"
+            "min_skyrimnet_version",
+            "render_subcomponent",
+            "submodules/"
           ]
         }
       ]

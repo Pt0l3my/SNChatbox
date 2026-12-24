@@ -1,0 +1,8 @@
+{# SNChatbox World chat: the answer's format. The DLL reads "[Type] Name: message" lines; change with care. #}
+{% if render_mode == "system" %}
+
+## Output
+Write 1 to {{ max_lines }} messages, one per line, each exactly as
+[Type] Name: message
+with the chat type from the list above and the name written as in the list of people. Nothing else: no headings, no notes.
+{% endif %}

@@ -4,8 +4,9 @@ import copy, json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 H = os.path.abspath(sys.argv[1])
-TPL = os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external", "community.snchatbox", "prompts",
-                   "snchatbox_world_chat.prompt")
+PROMPTS = os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external", "community.snchatbox", "prompts")
+TPL = os.path.join(PROMPTS, "snchatbox_world_chat.prompt")
+SUBDIR = os.path.join(PROMPTS, "submodules", "snchatbox_world")
 SRC = open(os.path.join(ROOT, "src", "WorldChat.cpp"), encoding="utf-8").read()
 PAGE = open(os.path.join(ROOT, "dist", "PrismaUI", "views", "SNChatbox", "index.html"), encoding="utf-8").read()
 tmp = tempfile.mkdtemp()
@@ -20,11 +21,12 @@ BASE = {
                {"name": "Ulfric Stormcloak", "role": "Jarl of Windhelm", "group": "court"},
                {"name": "Lydia", "role": "follower of Dragonborn", "group": "follower"},
                {"name": "Sheogorath", "role": "Daedric Prince of madness", "group": "divine"}],
+    "roster_total": 4, "roster_more": [], "talkative": [], "followups": 0,
     "followers": ["Lydia"], "profiles": [{"name": "Ulfric Stormcloak", "uuid": 12345678901234567}],
-    "chat": [{"who": "Ulfric Stormcloak", "text": "skyrim belongs to the nords"}, {"who": "Dragonborn", "text": "lol"}],
+    "chat": [{"who": "Ulfric Stormcloak", "text": "skyrim belongs to the nords", "tag": "Chat"}, {"who": "Dragonborn", "text": "lol", "tag": "Trade"}],
     "events": ["Dragonborn absorbed the soul of a dragon."],
     "trigger": {"kind": "player", "text": "who wants to buy cheese", "to": "", "ad": {}}, "max_lines": 3, "whispers": [],
-    "styles": {"wow": True, "brainrot": False, "emoji": True},
+    "styles": {"wow": True, "brainrot": False, "emoji": True, "ascii": False},
     "skyrim_emojis": [{"code": c, "meaning": m} for c, m in emojis],
     "network": {"aware": True, "lore": True}, "lore_text": lore,
 }
@@ -43,43 +45,45 @@ passed = failed = 0
 def check(name, c, want=(), absent=()):
     global passed, failed
     p = os.path.join(tmp, "v.json"); json.dump(c, open(p, "w"))
-    for trim in (False, True):
-        r = subprocess.run([H, TPL, p] + (["trim"] if trim else []), capture_output=True, text=True, timeout=10)
+    for trim, nl in ((False, False), (True, False), (False, True), (True, True)):
+        r = subprocess.run([H, TPL, p] + (["trim"] if trim else []) + (["nl"] if nl else []), capture_output=True, text=True, timeout=10)
         out = r.stdout
         bad = [s for s in want if s not in out] + [s for s in absent if s in out]
         # what changes every turn is in the user block, so the system block stays cacheable
-        for vol in ("## How some of them speak", "The World channel so far", "Recent happenings"):
+        for vol in ("## How some of them speak", "The World channel so far", "Recent happenings", "Also in the channel and part", "Talked most lately"):
             if vol in out and "[ user ]" in out and out.index(vol) < out.index("[ user ]"):
                 bad.append("in the system block: " + vol)
         if r.returncode == 0 and not bad: passed += 1
         else:
             failed += 1
-            print(f"FAIL {name} (trim={trim}) rc={r.returncode} missing/present: {bad}\n---\n{out[:3000]}\n---")
+            print(f"FAIL {name} (trim={trim}, nl={nl}) rc={r.returncode} missing/present: {bad}\n---\n{out[:3000]}\n---")
 
 check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf the Greater (Jarl of Whiterun)\n- Ulfric Stormcloak (Jarl of Windhelm)\n",
       "(Daedric Prince of madness)\n", "\n## How some of them speak\n### Ulfric Stormcloak\n", "\n## Rules\n", "\n## Emojis\n",
-      "\n## Output\n", "\nThe World channel so far (newest last):\n", "[ user ]\n## How some of them speak\n", "never write for Dragonborn",
-      'Dragonborn just wrote in World: "who wants to buy cheese"', "[Ulfric Stormcloak]: skyrim belongs to the nords",
+      "\n## Output\n", "\nThe World channel so far (oldest first, newest last). All of it is already posted", "## How some of them speak\n", "never write for Dragonborn",
+      'Dragonborn just wrote in World: "who wants to buy cheese"', "\n#1 [Chat] Ulfric Stormcloak: skyrim belongs to the nords\n#2 [Trade] Dragonborn: lol\n",
+      "\n## Chat types\n", "- [Trade]: buying, selling", "- [LFM]: looking for more", "\n[Type] Name: message\n", "Answers keep the chat type",
+      "Never post a message that is already in the channel", "Subjects do not drag on", "\n## Using slang\n", "poggers", "sadge", "copium",
       "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
       "<speech_style profile of 12345678901234567>", "Dwemer resonators", "carried by the Dwemer machinery beneath Skyrim", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
-      absent=["brainrot", "No modern slang", "No emojis."])
+      absent=["brainrot", "No modern slang", "No emojis.", "## Text faces", "more; those who matter", "Also in the channel", "Talked most lately", "RENDER ERROR"])
 check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannered Mare", "to": "Ulfric Stormcloak"},
       whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
       want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
-            "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nNobody else writes."], absent=["just wrote in World"])
+            "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nNo chat type in a whisper. Nobody else writes."], absent=["just wrote in World"])
 SELL = {"service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": "", "type": "sell", "name": "Lucan Valerius", "item": "Steel Battleaxe", "price": 150, "skill": "", "tier": "",
         "place": "Riverwood Trader", "area": "Riverwood", "where": "Riverwood"}
 TRAIN = {"service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": "", "type": "train", "name": "Faendal", "item": "", "price": 0, "skill": "Archery", "tier": "Adept",
          "place": "Faendal's House", "area": "Riverwood", "where": "Riverwood"}
 check("merchant ad", ctx(trigger={"kind": "ad", "text": "", "to": "Lucan Valerius", "ad": SELL}),
       want=["Lucan Valerius advertises in World", "They sell Steel Battleaxe for 150 gold at Riverwood Trader, Riverwood.",
-            "\nLucan Valerius: WTS Steel Battleaxe for 150 gold! <a short, catchy extra", "Nobody else writes."],
+            "\n[Trade] Lucan Valerius: WTS Steel Battleaxe for 150 gold! <a short, catchy extra", "Nobody else writes."],
       absent=["They train", "just wrote in World"])
 check("trainer ad", ctx(trigger={"kind": "ad", "text": "", "to": "Faendal", "ad": TRAIN}),
-      want=["They train Archery up to Adept level in Riverwood.", "\nFaendal: Adept level Archery for reasonable fees in Riverwood! <a short extra"],
+      want=["They train Archery up to Adept level in Riverwood.", "\n[Trade] Faendal: Adept level Archery for reasonable fees in Riverwood! <a short extra"],
       absent=["They sell", "WTS Steel"])
 check("trainer ad, nowhere known", ctx(trigger={"kind": "ad", "text": "", "to": "Faendal", "ad": dict(TRAIN, place="", area="", where="")}),
-      want=["They train Archery up to Adept level.", "Faendal: Adept level Archery for reasonable fees! <"], absent=[" in !"])
+      want=["They train Archery up to Adept level.", "[Trade] Faendal: Adept level Archery for reasonable fees! <"], absent=[" in !"])
 def ad(**kw):
     base = {"type": "sell", "name": "", "item": "", "price": 0, "skill": "", "tier": "", "place": "", "area": "", "where": "",
             "service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": ""}
@@ -87,27 +91,39 @@ def ad(**kw):
     return base
 check("service ad", ctx(trigger={"kind": "ad", "text": "", "to": "Sven", "ad": ad(type="service", name="Sven", service="bard",
       facts="plays and sings at Sleeping Giant Inn: songs on request", place="Sleeping Giant Inn", area="Riverwood", where="Riverwood")}),
-      want=["Sven advertises in World", "\nSven plays and sings at Sleeping Giant Inn: songs on request.\n", "\nSven: <a short, catchy ad",
+      want=["Sven advertises in World", "\nSven plays and sings at Sleeping Giant Inn: songs on request.\n", "\n[Trade] Sven: <a short, catchy ad",
             "Keep every price and name exactly as given."], absent=["They sell", "They train", "looking for help"])
 check("quest ad", ctx(trigger={"kind": "ad", "text": "", "to": "Lucan Valerius", "ad": ad(type="quest", name="Lucan Valerius", quest="The Golden Claw",
       pitch="We had a break-in. They only took the golden claw.", line="Maybe I can help.", reply="Bleak Falls Barrow, they went.", place="Riverwood", where="Riverwood")}),
       want=["Lucan Valerius of Riverwood posts in World looking for help", 'what the journal calls "The Golden Claw"',
             '"We had a break-in. They only took the golden claw." The offer of help: "Maybe I can help." Their answer: "Bleak Falls Barrow, they went."',
-            "find them in Riverwood>", "no quest names"], absent=["They sell", "advertises in World"])
+            "find them in Riverwood>", "no quest names", "\n[LFM] Lucan Valerius: <their request", "Use [Defense] instead"], absent=["They sell", "advertises in World"])
 check("misc quest ad", ctx(trigger={"kind": "ad", "text": "", "to": "Ysolda", "ad": ad(type="quest", name="Ysolda", misc=True, pitch="I want a mammoth tusk.")}),
-      want=['they would say: "I want a mammoth tusk."\n', "Ysolda: <their request"], absent=["journal calls", "The offer of help", " in >"])
+      want=['they would say: "I want a mammoth tusk."\n', "[LFM] Ysolda: <their request"], absent=["journal calls", "The offer of help", " in >"])
 check("first whisper", ctx(trigger={"kind": "whisper", "text": "hi", "to": "Sheogorath"}), want=["Only Sheogorath answers"],
       absent=["Their whispers so far"])
 check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died.", "to": ""}),
       want=["Just now: Kodlak Whitemane died.", "Those it concerns"], absent=["just wrote in World"])
 check("ambient turn, quiet channel", ctx(trigger={"kind": "ambient", "text": "", "to": ""}, chat=[], events=[], location=""),
       want=["World has been quiet", "(nothing yet)"], absent=["is at", "Recent happenings"])
-check("followup", ctx(trigger={"kind": "followup", "text": "", "to": ""}), want=["The conversation goes on"])
-check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi"],
+check("followup", ctx(trigger={"kind": "followup", "text": "", "to": ""}, followups=1), want=["The conversation goes on", "Nothing already said is said again."],
+      absent=["gone on long enough"])
+check("long followup", ctx(trigger={"kind": "followup", "text": "", "to": ""}, followups=2), want=["This subject has gone on long enough"],
+      absent=["The conversation goes on"])
+check("hireling ad", ctx(trigger={"kind": "ad", "text": "", "to": "Jenassa", "ad": ad(type="service", name="Jenassa", service="hireling",
+      facts="fights for whoever pays: 500 gold", place="The Drunken Huntsman", area="Whiterun", where="Whiterun")}),
+      want=["\n[LFG] Jenassa: <a short, catchy ad"], absent=["[Trade] Jenassa"])
+check("big channel", ctx(roster_total=230, roster_more=[{"name": "Nazeem", "role": "a Whiterun snob", "group": "notable", "label": "Nazeem (a Whiterun snob)"}],
+      talkative=[{"name": "Galmar Stone-Fist", "count": 3}, {"name": "Ulfric Stormcloak", "count": 2}]),
+      want=["- and 226 more; those who matter right now are named with the chat\n", "Also in the channel and part of this: Nazeem (a Whiterun snob).\n",
+            "Talked most lately: Galmar Stone-Fist (3), Ulfric Stormcloak (2). Let others have their say"])
+check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
+check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])
+check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi", "## Using slang", "rent free"],
       absent=["## Chat language: WoW", "No modern slang"])
 check("both languages", ctx(styles={"wow": True, "brainrot": True}), want=["## Chat language: WoW", "## Chat language: brainrot"])
 check("plain language, no emojis", ctx(styles={"wow": False, "brainrot": False, "emoji": False}),
-      want=["No modern slang", "No emojis."], absent=[":sweetroll:", "lol, lmao", "skibidi"])
+      want=["No modern slang", "No emojis."], absent=[":sweetroll:", "lol, lmao", "skibidi", "## Using slang", "## Text faces"])
 check("no lore", ctx(network={"aware": True, "lore": False}), absent=["Dwemer resonators", "Dwemer machinery", "## The network"])
 check("no profiles, no followers", ctx(profiles=[], followers=[]), absent=["## How some of them speak"], want=["none right now"])
 
@@ -127,6 +143,20 @@ if declared == [sent]: passed += 1
 else:
     failed += 1
     print("FAIL the LLM row the DLL uses", sent, "is not the one settings/SNChatbox.yaml declares", declared)
+
+if "llm." not in SETTINGS and "World chat LLM" not in SETTINGS: passed += 1
+else:
+    failed += 1
+    print("FAIL settings/SNChatbox.yaml still has World chat LLM fields")
+
+# Each part prints in one block only: every file checks render_mode.
+for f in sorted(os.listdir(SUBDIR)):
+    body = open(os.path.join(SUBDIR, f), encoding="utf-8").read()
+    mode = "system" if f[0] == "0" else "user"
+    if f.endswith(".prompt") and f'render_mode == "{mode}"' in body: passed += 1
+    else:
+        failed += 1
+        print("FAIL", f, "does not check render_mode ==", mode)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

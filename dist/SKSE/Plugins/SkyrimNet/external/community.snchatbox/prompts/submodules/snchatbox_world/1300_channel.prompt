@@ -1,0 +1,6 @@
+{# SNChatbox World chat, user block: the channel so far, and who else matters this turn. #}
+{% if render_mode == "user" %}
+{% if length(default(roster_more, [])) > 0 %}{{ "\n" }}Also in the channel and part of this: {% for m in roster_more %}{{ m.label }}{% if not loop.is_last %}, {% endif %}{% endfor %}.{{ "\n" }}{% endif %}
+The World channel so far (oldest first, newest last). All of it is already posted: none of it is written again, not even reworded.
+{% if length(chat) == 0 %}(nothing yet){{ "\n" }}{% else %}{% for c in chat %}#{{ loop.index1 }} [{{ default(c.tag, "Chat") }}] {{ c.who }}: {{ c.text }}{{ "\n" }}{% endfor %}{% endif %}{% if length(default(talkative, [])) > 0 %}Talked most lately: {% for t in talkative %}{{ t.name }} ({{ t.count }}){% if not loop.is_last %}, {% endif %}{% endfor %}. Let others have their say unless one of these is asked something.{{ "\n" }}{% endif %}
+{% endif %}

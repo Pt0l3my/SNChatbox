@@ -3,65 +3,23 @@
 # World chat gets its own LLM row on SkyrimNet's AI > LLMs page, snchatbox_world_chat, so it can run on its own model,
 # provider, temperature, token limit and other settings, apart from NPC dialogue. SNChatbox.dll sends every World chat
 # turn and whisper answer on this row (SKSE Menu Framework > SNChatbox > World chat > Advanced can point it at another row instead).
+#
+# The prompt is in parts under prompts/submodules/snchatbox_world/, one file per part, so each can be opened, edited
+# and reverted to the default on SkyrimNet's Prompts page. This page has no fields: SkyrimNet's plugin settings only
+# hold single-line values.
 plugin:
   name: SNChatbox
-  version: "1.6.0"
-  description: "SNChatbox: the chatbox and its World chat, where Skyrim's notable people talk like a World of Warcraft world channel."
+  version: "1.7.0"
+  description: "SNChatbox: the chatbox and its World chat, where Skyrim's notable people talk like a World of Warcraft world channel. The World chat prompt is on SkyrimNet's Prompts page, in parts under submodules > snchatbox_world (open a part to edit it; deleting your edit restores the default). Its model, temperature and other LLM settings are its own row on the AI > LLMs page, snchatbox_world_chat (a temperature around 0.9 to 1.1 suits chat banter). Everything else is in SKSE Menu Framework > SNChatbox."
   icon: "\U0001F30D"
 
-# Each variant is its own row on the AI > LLMs page. A row with no saved settings starts from the fields below, or
-# from SkyrimNet's base model where they are empty; after that the row's own settings win.
+# Each variant is its own row on the AI > LLMs page. A row with no saved settings starts from SkyrimNet's base model;
+# after that the row's own settings win.
 variants:
   - name: snchatbox_world_chat
-    description: "SNChatbox World chat: a few short chat messages per turn (1 to 6 lines of \"Name: message\"), written when you post in World (/1), when something happens in the world, now and then on their own and as follow-ups, the answer when you whisper someone (/w, one person, 1 or 2 lines), and one-line ads and requests from merchants, trainers, services and quest givers. Plain text, no reasoning needed."
+    description: "SNChatbox World chat: a few short chat messages per turn (1 to 6 lines of \"[Type] Name: message\"), written when you post in World, when something happens in the world, now and then on their own and as follow-ups, the answer when you whisper someone (/w, one person, 1 or 2 lines), and one-line ads and requests from merchants, trainers, services and quest givers. Plain text, no reasoning needed. A temperature around 0.9 to 1.1 reads best; at 0 the chat repeats itself."
 
+# No fields: the dashboard then shows this description in their place.
 schema:
-  fields:
-    # Starting values for the row above while it has no saved settings. Empty / 0 = SkyrimNet's base config.
-    - name: "API Endpoint"
-      path: "llm.endpoint"
-      type: "string"
-      description: "Starting API endpoint for the World chat row (snchatbox_world_chat on the AI > LLMs page) while it has no saved settings (e.g. http://localhost:5000/v1 for a local model). Change the row there afterwards. Empty uses the base endpoint."
-      defaultValue: ""
-      category: "World chat LLM"
-
-    - name: "API Key"
-      path: "llm.api_key"
-      type: "string"
-      description: "API key for the endpoint above, used the same way. Empty uses the base API key."
-      defaultValue: ""
-      category: "World chat LLM"
-
-    - name: "Model Name"
-      path: "llm.model_name"
-      type: "string"
-      description: "Starting model for the World chat row while it has no saved settings (any OpenRouter model id, or your local server's). Change the row there afterwards. Empty uses the same model as dialogue."
-      defaultValue: ""
-      category: "World chat LLM"
-
-    - name: "Temperature"
-      path: "llm.temperature"
-      type: "float"
-      description: "Starting temperature for the World chat row. Chat banter reads best a little warm (0.9 to 1.1). 0 uses the base config value."
-      defaultValue: 0
-      min: 0.0
-      max: 2.0
-      category: "World chat LLM"
-
-    - name: "Max Tokens"
-      path: "llm.max_tokens"
-      type: "int"
-      description: "Starting max response tokens for the World chat row. A turn is at most 6 short lines; 400 is plenty. 0 uses the base config value."
-      defaultValue: 0
-      min: 0
-      max: 4096
-      category: "World chat LLM"
-
-    - name: "Request Timeout (seconds)"
-      path: "llm.timeout"
-      type: "int"
-      description: "Starting request timeout in seconds for the World chat row. 0 uses the base config value."
-      defaultValue: 0
-      min: 0
-      max: 120
-      category: "World chat LLM"
+  description: "World chat's prompt is on SkyrimNet's Prompts page, in parts under submodules > snchatbox_world: open a part to read or edit it, and delete your edit to restore the default. Its model, temperature and other LLM settings are the snchatbox_world_chat row on the AI > LLMs page (a temperature around 0.9 to 1.1 suits chat banter; at 0 it repeats itself). Everything else, from who is in the channel to slang and emojis, is in SKSE Menu Framework > SNChatbox."
+  fields: []

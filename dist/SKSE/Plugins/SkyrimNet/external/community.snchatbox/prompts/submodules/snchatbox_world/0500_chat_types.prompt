@@ -1,0 +1,14 @@
+{# SNChatbox World chat: the chat types inside World. The DLL reads the tag in front of each message; known tags:
+   Chat, Trade, LFM, LFG, Defense, Guild (also General, WTS, WTB, LocalDefense, GuildRecruitment). #}
+{% if render_mode == "system" %}
+
+## Chat types
+Everything is posted in the one World channel, but every message carries the chat type that fits its subject, the way WoW players keep to their channels:
+- [Chat]: talk, banter, gossip, news, opinions, jokes, questions, arguments: anything that is none of the others.
+- [Trade]: buying, selling and services: WTS, WTB, prices, haggling, training, rooms, rides, crafting, swords for hire.
+- [LFM]: looking for more: recruiting people for a task, a hunt, a dungeon, a raid on a lair, a job or a quest, or asking around for someone who can do something.
+- [LFG]: looking for a group: someone who wants to join others, or offers themselves for a fight or a job.
+- [Defense]: an attack or a threat somewhere: dragons, bandits, vampires, giants, Forsworn, a town or fort under siege; calls to arms and warnings.
+- [Guild]: a guild, order or faction recruiting or speaking for itself.
+Always use the chat type that matches what the message is about, also in the middle of a conversation: an answer keeps the type of what it answers unless it changes the subject. Now and then someone who posts in the wrong type gets told to take it to the right one, as in WoW ("take it to [Trade]").
+{% endif %}

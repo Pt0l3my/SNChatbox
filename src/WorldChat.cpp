@@ -2,7 +2,11 @@
 
 #include "PublicAPI.h"
 
+#include <iterator>
+#include <map>
+#include <numeric>
 #include <random>
+#include <set>
 #include <sstream>
 
 // SNC:SN-WORLD-API: the World channel. The notable people of Skyrim (and whoever the player adds) talk in it like a
@@ -127,6 +131,144 @@ namespace
         { "Hakon One-Eye", "ancient Nord hero", "legend" },
         { "Lucien Lachance", "spectral assassin of the Dark Brotherhood", "legend" },
         { "Night Mother", "Unholy Matron of the Dark Brotherhood", "legend" },
+        // Notable townsfolk (wcNotables): the people Skyrim's stories keep coming back to
+        { "Lydia", "housecarl of Whiterun", "notable" },
+        { "Iona", "housecarl of Riften", "notable" },
+        { "Jordis the Sword-Maiden", "housecarl of Solitude", "notable" },
+        { "Argis the Bulwark", "housecarl of Markarth", "notable" },
+        { "Calder", "housecarl of Windhelm", "notable" },
+        { "Olfrid Battle-Born", "head of the Battle-Born clan of Whiterun", "notable" },
+        { "Idolaf Battle-Born", "of the Battle-Born clan of Whiterun", "notable" },
+        { "Jon Battle-Born", "a Battle-Born who wants to be a bard", "notable" },
+        { "Avulstein Gray-Mane", "of the Gray-Mane clan of Whiterun", "notable" },
+        { "Fralia Gray-Mane", "matriarch of the Gray-Mane clan of Whiterun", "notable" },
+        { "Eorlund Gray-Mane", "smith of the Skyforge", "notable" },
+        { "Heimskr", "preacher of Talos in Whiterun", "notable" },
+        { "Nazeem", "a Whiterun snob who asks if you get to the Cloud District very often", "notable" },
+        { "Adrianne Avenicci", "blacksmith of Whiterun", "notable" },
+        { "Belethor", "general goods merchant of Whiterun", "notable" },
+        { "Arcadia", "alchemist of Whiterun", "notable" },
+        { "Ysolda", "a Whiterun trader who dreams of running caravans", "notable" },
+        { "Carlotta Valentia", "a Whiterun market trader", "notable" },
+        { "Uthgerd the Unbroken", "a Whiterun brawler", "notable" },
+        { "Saadia", "a Redguard woman hiding in Whiterun", "notable" },
+        { "Kematu", "leader of the Alik'r warriors", "notable" },
+        { "Mikael", "bard of the Bannered Mare", "notable" },
+        { "Hulda", "innkeeper of the Bannered Mare", "notable" },
+        { "Alvor", "blacksmith of Riverwood", "notable" },
+        { "Gerdur", "owner of the Riverwood mill", "notable" },
+        { "Hod", "Gerdur's husband, of Riverwood", "notable" },
+        { "Lucan Valerius", "owner of the Riverwood Trader", "notable" },
+        { "Camilla Valerius", "Lucan's sister, of Riverwood", "notable" },
+        { "Sven", "bard of Riverwood", "notable" },
+        { "Faendal", "a Bosmer archer of Riverwood", "notable" },
+        { "Orgnar", "innkeeper of the Sleeping Giant", "notable" },
+        { "Ralof", "a Stormcloak soldier from Riverwood", "notable" },
+        { "Hadvar", "an Imperial soldier from Riverwood", "notable" },
+        { "Erikur", "thane of Solitude", "notable" },
+        { "Vittoria Vici", "the Emperor's cousin, East Empire Company in Solitude", "notable" },
+        { "Jaree-Ra", "an Argonian schemer at the Solitude docks", "notable" },
+        { "Gulum-Ei", "an Argonian smuggler of Solitude", "notable" },
+        { "Lisette", "bard of the Winking Skeever", "notable" },
+        { "Ahtar", "the headsman of Solitude", "notable" },
+        { "Thonar Silver-Blood", "of the Silver-Blood family of Markarth", "notable" },
+        { "Betrid Silver-Blood", "Thonar's wife, of Markarth", "notable" },
+        { "Eltrys", "a Markarth man looking into the Forsworn", "notable" },
+        { "Madanach", "the King in Rags, leader of the Forsworn", "notable" },
+        { "Mulush gro-Shugurz", "foreman of Cidhna Mine", "notable" },
+        { "Torbjorn Shatter-Shield", "of the Shatter-Shield clan of Windhelm", "notable" },
+        { "Tova Shatter-Shield", "of the Shatter-Shield clan of Windhelm", "notable" },
+        { "Viola Giordano", "a busybody of Windhelm", "notable" },
+        { "Rolff Stone-Fist", "Galmar's brother, a Windhelm drunk", "notable" },
+        { "Revyn Sadri", "a Dunmer trader of Windhelm's Gray Quarter", "notable" },
+        { "Calixto Corrium", "keeper of the House of Curiosities in Windhelm", "notable" },
+        { "Hemming Black-Briar", "son of Maven Black-Briar", "notable" },
+        { "Ingun Black-Briar", "Maven's daughter, an alchemist", "notable" },
+        { "Sibbi Black-Briar", "Maven's son", "notable" },
+        { "Mjoll the Lioness", "a warrior of Riften who fights its corruption", "notable" },
+        { "Aerin", "Mjoll's companion in Riften", "notable" },
+        { "Bersi Honey-Hand", "owner of the Pawned Prawn in Riften", "notable" },
+        { "Madesi", "an Argonian jeweller in Riften", "notable" },
+        { "Keerava", "innkeeper of the Bee and Barb", "notable" },
+        { "Maramal", "priest of Mara in Riften", "notable" },
+        { "Lami", "an alchemist of Morthal", "notable" },
+        { "Falion", "court wizard of Morthal", "notable" },
+        { "Jonna", "innkeeper of Morthal", "notable" },
+        { "Lurbuk", "a tone-deaf bard of Morthal", "notable" },
+        { "Silus Vesuius", "a Dawnstar collector of Mythic Dawn relics", "notable" },
+        { "Erandur", "a priest of Mara in Dawnstar", "notable" },
+        { "Karita", "bard of Dawnstar", "notable" },
+        { "Beitild", "a mine owner of Dawnstar", "notable" },
+        { "Lod", "blacksmith of Falkreath", "notable" },
+        { "Runil", "priest of Arkay in Falkreath", "notable" },
+        { "Ranmir", "a heartbroken drunk of Winterhold", "notable" },
+        { "Birna", "a trader of Winterhold", "notable" },
+        { "Wilhelm", "innkeeper of Ivarstead", "notable" },
+        { "Klimmek", "of Ivarstead, who carries supplies to the Greybeards", "notable" },
+        { "Mralki", "innkeeper of Rorikstead", "notable" },
+        { "Erik the Slayer", "a farmer's son of Rorikstead who wants adventure", "notable" },
+        { "Talsgar the Wanderer", "a wandering bard", "notable" },
+        // more guild and faction members
+        { "Athis", "a Companion", "faction" },
+        { "Njada Stonearm", "a Companion", "faction" },
+        { "Ria", "a Companion", "faction" },
+        { "Torvar", "a Companion", "faction" },
+        { "Faralda", "master of Destruction at the College", "faction" },
+        { "Phinis Gestor", "master of Conjuration at the College", "faction" },
+        { "Drevis Neloren", "master of Illusion at the College", "faction" },
+        { "Colette Marence", "master of Restoration at the College", "faction" },
+        { "Sergius Turrianus", "master enchanter at the College", "faction" },
+        { "Urag gro-Shub", "keeper of the Arcanaeum", "faction" },
+        { "Enthir", "a College mage who deals in rare goods", "faction" },
+        { "Arniel Gane", "a Dwemer scholar at the College", "faction" },
+        { "Brelyna Maryon", "an apprentice at the College", "faction" },
+        { "J'zargo", "an ambitious apprentice at the College", "faction" },
+        { "Onmund", "an apprentice at the College", "faction" },
+        { "Tonilia", "fence of the Thieves Guild", "faction" },
+        { "Vekel the Man", "barkeep of the Ragged Flagon", "faction" },
+        { "Dirge", "bouncer of the Ragged Flagon", "faction" },
+        { "Sapphire", "a thief of the Thieves Guild", "faction" },
+        { "Niruin", "a thief of the Thieves Guild", "faction" },
+        { "Rune", "a thief of the Thieves Guild", "faction" },
+        { "Cynric Endell", "a thief of the Thieves Guild", "faction" },
+        { "Vipir the Fleet", "a thief of the Thieves Guild", "faction" },
+        { "Thrynn", "a thief of the Thieves Guild", "faction" },
+        { "Arnbjorn", "Astrid's husband, of the Dark Brotherhood", "faction" },
+        { "Gabriella", "an assassin of the Dark Brotherhood", "faction" },
+        { "Veezara", "an assassin of the Dark Brotherhood", "faction" },
+        { "Inge Six Fingers", "lute teacher at the Bards College", "faction" },
+        { "Aia Arria", "teacher at the Bards College", "faction" },
+        { "Jorn", "drum teacher at the Bards College", "faction" },
+        { "Pantea Ateia", "flute teacher at the Bards College", "faction" },
+        { "Giraud Gemane", "lore teacher at the Bards College", "faction" },
+        { "Rulindil", "a Thalmor agent of the Embassy", "faction" },
+        { "Borri", "a Greybeard", "faction" },
+        { "Einarth", "a Greybeard", "faction" },
+        { "Wulfgar", "a Greybeard", "faction" },
+        { "Agmaer", "a Dawnguard recruit", "faction" },
+        { "Celann", "a Dawnguard veteran", "faction" },
+        { "Beleval", "a Dawnguard scout", "faction" },
+        { "Durak", "an Orc of the Dawnguard", "faction" },
+        { "Florentius Baenius", "a priest of Arkay in the Dawnguard", "faction" },
+        { "Gunmar", "beast tamer of the Dawnguard", "faction" },
+        { "Sorine Jurard", "inventor of the Dawnguard", "faction" },
+        { "Ingjard", "a Dawnguard warrior", "faction" },
+        { "Vingalmo", "a Volkihar vampire", "faction" },
+        { "Orthjolf", "a Volkihar vampire", "faction" },
+        { "Fura Bloodmouth", "a Volkihar vampire", "faction" },
+        { "Garan Marethi", "a Volkihar vampire", "faction" },
+        { "Rargal Thrall-Master", "a Volkihar vampire", "faction" },
+        { "Feran Sadri", "a Volkihar vampire", "faction" },
+        { "Lleril Morvayn", "councilor of Raven Rock", "faction" },
+        { "Adril Arano", "Lleril's fixer in Raven Rock", "faction" },
+        { "Mogrul", "a moneylender of Raven Rock", "faction" },
+        { "Glover Mallory", "a smith of Raven Rock, Delvin's brother", "faction" },
+        { "Teldryn Sero", "a Dunmer sellsword of Raven Rock", "faction" },
+        { "Talvas Fathryon", "Neloth's apprentice", "faction" },
+        { "Quaranir", "a monk of the Psijic Order", "legend" },
+        { "Mirmulnir", "a dragon", "legend" },
+        { "Sahloknir", "a dragon", "legend" },
+        { "Vulthuryol", "a dragon", "legend" },
         { "Barbas", "Clavicus Vile's talking dog", "legend" },
         { "M'aiq the Liar", "wandering Khajiit", "legend" },
 
@@ -167,6 +309,12 @@ namespace
         { "dwemer", "a Dwemer gear" }, { "mead", "a tankard of mead" }, { "nordhelm", "a horned Nord helmet" },
         { "elderscroll", "an Elder Scroll" }, { "soulgem", "a soul gem" }, { "daedra", "a Daedric eye" },
         { "nirnroot", "a glowing nirnroot" },
+        { "chicken", "a chicken (never hit one)" }, { "bucket", "a bucket on the head" }, { "cabbage", "a cabbage" },
+        { "lute", "a lute" }, { "crown", "a jarl's crown" }, { "wabbajack", "the Wabbajack" },
+        { "mammoth", "a mammoth" }, { "giant", "a giant" }, { "draugr", "a draugr" },
+        { "wolf", "a wolf" }, { "fang", "vampire fangs" }, { "moons", "Masser and Secunda" },
+        { "potion", "a health potion" }, { "lockpick", "a broken lockpick" }, { "sword", "a steel sword" },
+        { "bow", "a bow and arrow" },
     };
 
     // wcLore: why the network exists, in Elder Scrolls terms (the prompt, and the world knowledge entry). It is
@@ -182,12 +330,12 @@ namespace
         "them. The Daedric Princes and the Divines can speak into the hum when they please, as they reach mortals "
         "through shrines and dreams. Common folk know of resonators only as a rumour, and few have ever seen "
         "Blackreach.";
-    // wcAware: that the network exists, for every NPC's prompts (SkyrimNet world knowledge).
+    // wcAware: that the network exists, in every NPC's prompts (SkyrimNet world knowledge, always injected), so it is
+    // kept short; the lore (wcLore) is a second entry that only comes up when a talk touches on it.
     constexpr auto kAware =
-        "Across Skyrim, its notable people (the jarls and their courts, the leaders of the guilds and factions, "
-        "famous heroes and villains, even some Daedric Princes and gods) and a few adventurers share a world chat: "
-        "anything written in it is read at once by everyone in it, wherever they are, and two of them can also "
-        "whisper privately. Common folk have heard of it but are not part of it.";
+        "Skyrim's notable people (jarls and courts, guild and faction leaders, merchants, famous heroes and villains, "
+        "even Daedric Princes and gods) share a world chat that everyone in it reads at once, wherever they are; two "
+        "can also whisper privately. Common folk only know it as a rumour.";
     constexpr auto kAwareName = "SNChatbox: World chat";
     constexpr auto kLoreName = "SNChatbox: World chat lore";
     constexpr auto kPrompt = "snchatbox_world_chat";
@@ -200,7 +348,7 @@ namespace
     {
         std::string name;
         std::string role;
-        std::string group;   // court, faction, legend, divine, follower, met, added
+        std::string group;   // court, faction, legend, notable, divine, follower, met, added, local, questgiver
         RE::FormID base = 0;
         RE::FormID ref = 0;  // followers only
     };
@@ -212,11 +360,58 @@ namespace
         bool player = false;
         std::string group;
         std::string with;     // whispers only: the other person (the player's whisper and the answer both carry it)
+        std::string type;     // World lines: the chat type (chat, trade, lfm, lfg, defense, guild); empty = chat
     };
+
+    // The chat types inside World, as WoW's channels: each message goes in the one that fits its subject.
+    constexpr std::pair<const char*, const char*> kTypes[] = { { "chat", "Chat" }, { "trade", "Trade" }, { "lfm", "LFM" },
+        { "lfg", "LFG" }, { "defense", "Defense" }, { "guild", "Guild" } };
+
+    // A tag as the model or the player writes it ("Trade", "WTS", "General", "LocalDefense"...) to a type key, or "".
+    std::string TypeOf(std::string a_tag)
+    {
+        std::string key;
+        for (const char c : a_tag) {
+            if (std::isalnum(static_cast<unsigned char>(c))) key += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        while (!key.empty() && std::isdigit(static_cast<unsigned char>(key.front()))) key.erase(0, 1);   // "2. Trade"
+        static const std::unordered_map<std::string, std::string> kAlias = { { "chat", "chat" }, { "general", "chat" },
+            { "world", "chat" }, { "say", "chat" }, { "trade", "trade" }, { "wts", "trade" }, { "wtb", "trade" },
+            { "lfm", "lfm" }, { "lookingformore", "lfm" }, { "recruit", "lfm" }, { "recruiting", "lfm" }, { "help", "lfm" },
+            { "lfg", "lfg" }, { "lookingforgroup", "lfg" }, { "defense", "defense" }, { "localdefense", "defense" },
+            { "worlddefense", "defense" }, { "defence", "defense" }, { "guild", "guild" }, { "guildrecruitment", "guild" } };
+        const auto it = kAlias.find(key);
+        return it == kAlias.end() ? std::string{} : it->second;
+    }
+
+    const char* TypeTag(const std::string& a_type)
+    {
+        for (const auto& [key, tag] : kTypes) {
+            if (a_type == key) return tag;
+        }
+        return "Chat";
+    }
+
+    // Takes chat-type tags ("[Trade] ") off the front of a_text; the last one found wins. Other bracketed text stays.
+    std::string TakeType(std::string& a_text)
+    {
+        std::string type;
+        while (a_text.size() > 2 && a_text.front() == '[') {
+            const auto close = a_text.find(']');
+            if (close == std::string::npos || close > 24) break;
+            const auto inner = a_text.substr(1, close - 1);
+            const auto t = TypeOf(inner);
+            if (t.empty()) break;
+            type = t;
+            a_text = Util::Trim(a_text.substr(close + 1));
+        }
+        return type;
+    }
 
     std::mutex g_lock;
     std::vector<Member> g_seeded;                       // kSeeds found in the game (divines always)
     std::unordered_map<std::string, RE::FormID> g_uniqueByName;   // lowercase name -> unique TESNPC
+    std::unordered_map<std::string, RE::FormID> g_anyByName;      // lowercase name -> a TESNPC not flagged unique
     std::vector<Member> g_followers;
     std::vector<Member> g_met;                          // unique NPCs the player has talked to (saved)
     std::set<std::string> g_dead;                       // lowercase names (saved)
@@ -319,6 +514,34 @@ namespace
     };
     std::deque<Trader> g_traders;                       // who advertised lately: valid speakers, and in the page's list
     Clock::time_point g_nextAd{};
+    struct VendorInfo
+    {
+        std::string name;
+        std::string role;
+        RE::FormID hold = 0;    // the hold the vendor was placed in
+    };
+    std::unordered_map<RE::FormID, VendorInfo> g_vendorInfo;   // base -> who and where, per game load
+    std::vector<Member> g_questGivers;                        // the player's hold's quest givers (quest leads)
+    std::atomic<RE::FormID> g_playerHold{ 0 };                // the hold the player was last in (game thread sets it)
+
+    // The hold a location lies in: itself or the first parent with the LocTypeHold keyword (keywords keep their EDIDs).
+    RE::FormID HoldOf(RE::BGSLocation* a_loc)
+    {
+        for (int i = 0; a_loc && i < 16; ++i, a_loc = a_loc->parentLoc) {
+            if (a_loc->HasKeywordString("LocTypeHold")) return a_loc->GetFormID();
+        }
+        return 0;
+    }
+
+    RE::FormID PlayerHold() { return g_playerHold.load(); }
+
+    // Game thread: the player's hold now; the last one is kept in the wilderness, where some cells have no location.
+    void RefreshPlayerHold()
+    {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!player) return;
+        if (const auto hold = HoldOf(player->GetCurrentLocation())) g_playerHold = hold;
+    }
 
     std::vector<Line> g_burst;    // lines since the last memory write
     Clock::time_point g_burstLast{};
@@ -395,7 +618,11 @@ namespace
         const auto removed = NameSet("wcRemoved");
         const auto added = Config::Get("wcAdded");
         const bool courts = Flag("wcCourts"), factions = Flag("wcFactions"), legends = Flag("wcLegends"),
-                   divines = Flag("wcDivines"), followers = Flag("wcFollowers"), met = Flag("wcMet");
+                   divines = Flag("wcDivines"), followers = Flag("wcFollowers"), met = Flag("wcMet"),
+                   notables = Flag("wcNotables"), questGivers = Flag("wcQuestGivers");
+        const auto localsValue = Config::Get("wcLocals");
+        const int locals = localsValue.is_number() ? localsValue.get<int>() : 1;   // 0 none, 1 the player's hold, 2 everywhere
+        const RE::FormID hold = PlayerHold();
         std::vector<Member> out;
         std::set<std::string> seen;
         bool changed = false;
@@ -420,12 +647,21 @@ namespace
         }
         for (const auto& m : g_seeded) {
             if ((m.group == "court" && courts) || (m.group == "faction" && factions) || (m.group == "legend" && legends) ||
-                (m.group == "divine" && divines)) {
+                (m.group == "divine" && divines) || (m.group == "notable" && notables)) {
                 take(m);
             }
         }
         if (met) {
             for (const auto& m : g_met) take(m);
+        }
+        if (questGivers) {
+            for (const auto& m : g_questGivers) take(m);
+        }
+        if (locals) {   // merchants, trainers and services: of the player's hold, or of all Skyrim
+            for (const auto& [base, info] : g_vendorInfo) {
+                if (locals == 1 && (!hold || info.hold != hold)) continue;
+                take(Member{ info.name, info.role, "local", base });
+            }
         }
         g_roster = std::move(out);
         std::string sig;
@@ -447,8 +683,9 @@ namespace
             for (auto& handle : lists->highActorHandles) {
                 auto actor = handle.get();
                 if (!actor || actor->IsDead() || !actor->IsPlayerTeammate()) continue;
-                const char* name = actor->GetName();
-                if (!name || !*name) continue;
+                const char* raw = actor->GetName();
+                if (!raw || !*raw) continue;
+                const auto name = Util::GameText(raw);
                 auto* base = actor->GetActorBase();
                 found.push_back({ name, "follower of " + Util::PlayerName(), "follower", base ? base->GetFormID() : 0, actor->GetFormID() });
             }
@@ -476,6 +713,12 @@ namespace
         g_burstLast = Clock::now();
     }
 
+    // The page's target for a World line: the chat type, then ":you" (the player's) or ":divine" (a Prince or a Divine).
+    std::string WorldTarget(const Line& a_line)
+    {
+        return (a_line.type.empty() ? std::string("chat") : a_line.type) + (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : "");
+    }
+
     std::string WhisperTarget(const Line& a_line)
     {
         return std::string(a_line.player ? "to" : "from") + (a_line.group == "divine" ? ":divine" : "");
@@ -491,7 +734,7 @@ namespace
             if (!a_line.player) g_lastWhisperFrom = a_line.with;
             return;
         }
-        Chat::Add(Chat::kWorld, a_line.who, a_line.text, a_line.player ? "you" : a_line.group == "divine" ? "divine" : "");
+        Chat::Add(Chat::kWorld, a_line.who, a_line.text, WorldTarget(a_line));
         std::scoped_lock lock(g_lock);
         Remember(a_line);
     }
@@ -513,6 +756,12 @@ namespace
         while (std::getline(in, raw) && static_cast<int>(out.size()) < a_max) {
             auto line = Util::Trim(raw);
             while (!line.empty() && (line.front() == '-' || line.front() == '*' || line.front() == '>')) line = Util::Trim(line.substr(1));
+            if (line.size() > 1 && line.front() == '#' && std::isdigit(static_cast<unsigned char>(line[1]))) {   // "#12 " as the log is numbered
+                std::size_t i = 1;
+                while (i < line.size() && (std::isdigit(static_cast<unsigned char>(line[i])) || line[i] == '.' || line[i] == ':')) ++i;
+                line = Util::Trim(line.substr(i));
+            }
+            auto type = TakeType(line);   // "[Trade] Name: message"
             const auto colon = line.find(':');
             if (colon == std::string::npos || colon == 0 || colon > 60) continue;
             auto who = Util::Trim(line.substr(0, colon));
@@ -524,6 +773,7 @@ namespace
             who = Util::Trim(who);
             while (!text.empty() && text.front() == '*') text = Util::Trim(text.substr(1));
             if (who.size() > 2 && who.front() == '[' && who.back() == ']') who = Util::Trim(who.substr(1, who.size() - 2));
+            if (const auto t = TakeType(text); !t.empty()) type = t;   // "Name: [Trade] message"
             if (text.size() > 1 && text.front() == '"' && text.back() == '"') text = Util::Trim(text.substr(1, text.size() - 2));
             if (who.empty() || text.empty() || Util::Lower(who) == player) continue;
             const Member* match = nullptr;
@@ -539,7 +789,7 @@ namespace
                     if (Util::Lower(m.name) == only) group = m.group;
                 }
                 if (text.size() > 400) text = text.substr(0, 400);
-                out.push_back({ a_only, text, false, group });
+                out.push_back({ a_only, text, false, group, "", type });
                 continue;
             }
             for (const auto& m : roster) {
@@ -556,9 +806,92 @@ namespace
                 continue;
             }
             if (text.size() > 400) text = text.substr(0, 400);
-            out.push_back({ match->name, text, false, match->group });
+            out.push_back({ match->name, text, false, match->group, "", type });
         }
         return out;
+    }
+
+    // ---- repeats ------------------------------------------------------------------------------------------------
+    // Models in a long chat like to post an earlier message again, word for word or nearly. Such lines are dropped
+    // before they are posted: the same text as any of the last 80 lines, or most of the same words as one (the same
+    // speaker: 60%, anyone: 75%). Short lines ("lol", "gg") may come again from someone else, not from the same person
+    // within their last few messages.
+    std::vector<std::string> Words(const std::string& a_text)
+    {
+        std::vector<std::string> out;
+        std::string word;
+        const auto flush = [&]() {
+            if (word.size() >= 2) out.push_back(word);
+            word.clear();
+        };
+        for (const char c : a_text) {
+            const auto u = static_cast<unsigned char>(c);
+            if (u >= 0x80 || std::isalnum(u)) {
+                word += static_cast<char>(u < 0x80 ? std::tolower(u) : u);
+            } else {
+                flush();
+            }
+        }
+        flush();
+        std::sort(out.begin(), out.end());
+        out.erase(std::unique(out.begin(), out.end()), out.end());
+        return out;
+    }
+
+    float Overlap(const std::vector<std::string>& a_a, const std::vector<std::string>& a_b)
+    {
+        if (a_a.empty() || a_b.empty()) return 0.0f;
+        std::vector<std::string> both;
+        std::set_intersection(a_a.begin(), a_a.end(), a_b.begin(), a_b.end(), std::back_inserter(both));
+        const auto small = std::min(a_a.size(), a_b.size());
+        const auto large = std::max(a_a.size(), a_b.size());
+        // of the shorter message, but a two-word line inside a long one is not a repeat
+        return static_cast<float>(both.size()) / static_cast<float>(std::max(small, (large + 1) / 2));
+    }
+
+    std::string Loose(const std::string& a_text);
+
+    // Caller holds g_lock. a_lines in order; each is also checked against the ones before it in the same answer.
+    std::size_t DropRepeats(std::vector<Line>& a_lines, const std::deque<Line>& a_log, const std::vector<Line>& a_queued)
+    {
+        struct Seen
+        {
+            std::string who, loose;
+            std::vector<std::string> words;
+        };
+        std::vector<Seen> seen;
+        const auto add = [&](const Line& l) { seen.push_back({ Util::Lower(l.who), Loose(l.text), Words(l.text) }); };
+        const auto start = a_log.size() > 80 ? a_log.size() - 80 : 0;
+        for (std::size_t i = start; i < a_log.size(); ++i) add(a_log[i]);
+        for (const auto& l : a_queued) add(l);
+        std::size_t dropped = 0;
+        std::vector<Line> kept;
+        for (auto& l : a_lines) {
+            const auto who = Util::Lower(l.who);
+            const auto loose = Loose(l.text);
+            const auto words = Words(l.text);
+            bool repeat = loose.empty();
+            int ownRecent = 0;
+            for (auto it = seen.rbegin(); it != seen.rend() && !repeat; ++it) {
+                const bool same = it->who == who;
+                if (same) ++ownRecent;
+                if (words.size() < 4) {   // a short line: only the same person's last few
+                    repeat = same && ownRecent <= 4 && it->loose == loose;
+                    continue;
+                }
+                if (it->loose == loose) repeat = true;
+                else if (it->words.size() >= 4) repeat = Overlap(words, it->words) >= (same ? 0.6f : 0.75f);
+            }
+            if (repeat) {
+                ++dropped;
+                logger::debug("World chat: dropped a repeat from {}: {}", l.who, l.text.substr(0, 120));
+                continue;
+            }
+            seen.push_back({ who, loose, words });
+            kept.push_back(std::move(l));
+        }
+        a_lines = std::move(kept);
+        return dropped;
     }
 
     // ---- a turn ------------------------------------------------------------------------------------------------
@@ -580,12 +913,12 @@ namespace
         std::string location;
         if (auto* player = RE::PlayerCharacter::GetSingleton()) {
             if (auto* loc = player->GetCurrentLocation()) {
-                if (const char* n = loc->GetName(); n && *n) location = n;
+                if (const char* n = loc->GetName(); n && *n) location = Util::GameText(n);
             }
         }
         ctx["location"] = location;
         ctx["max_lines"] = std::clamp(static_cast<int>(Num("wcMaxLines")), 1, 6);
-        ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") } };
+        ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") }, { "ascii", Flag("wcAscii") } };
         ctx["network"] = { { "aware", Flag("wcAware") }, { "lore", Flag("wcLore") } };
         ctx["lore_text"] = kLore;
         json emojis = json::array();
@@ -593,18 +926,66 @@ namespace
         ctx["skyrim_emojis"] = emojis;
         ctx["trigger"] = { { "kind", a_kind }, { "text", a_text }, { "to", a_to }, { "ad", a_ad.is_object() ? a_ad : json::object() } };
 
+        const auto capValue = Config::Get("wcPromptRoster");
+        const std::size_t cap = static_cast<std::size_t>(std::clamp(capValue.is_number() ? capValue.get<int>() : 80, 20, 400));
         std::scoped_lock lock(g_lock);
-        json roster = json::array(), followers = json::array();
+        json roster = json::array(), more = json::array(), followers = json::array();
+        const auto entry = [](const Member& m) {
+            return json{ { "name", m.name }, { "role", m.role }, { "group", m.group },
+                { "label", m.role.empty() ? m.name : m.name + " (" + m.role + ")" } };
+        };
+        // A big channel is listed by a sample in the system block, the same for a quarter of an hour (so a server's
+        // prompt cache keeps it); whoever matters this turn and is not in it is named in the user block instead.
+        std::vector<std::size_t> picked(g_roster.size());
+        std::iota(picked.begin(), picked.end(), std::size_t{ 0 });
+        if (g_roster.size() > cap) {
+            const auto window = std::chrono::duration_cast<std::chrono::minutes>(std::chrono::system_clock::now().time_since_epoch()).count() / 15;
+            std::mt19937 rng{ static_cast<std::uint32_t>(window) };
+            std::shuffle(picked.begin(), picked.end(), rng);
+            picked.resize(cap);
+            std::sort(picked.begin(), picked.end());
+        }
+        std::set<std::string> listed;
+        for (const auto i : picked) {
+            roster.push_back(entry(g_roster[i]));
+            listed.insert(Util::Lower(g_roster[i].name));
+        }
+        std::set<std::string> wanted;   // followers, the recent speakers, whoever the trigger names or is about
+        const auto lowerText = Util::Lower(a_text);
+        for (std::size_t i = g_log.size() > 30 ? g_log.size() - 30 : 0; i < g_log.size(); ++i) wanted.insert(Util::Lower(g_log[i].who));
+        if (!a_to.empty()) wanted.insert(Util::Lower(a_to));
         for (const auto& m : g_roster) {
-            roster.push_back({ { "name", m.name }, { "role", m.role }, { "group", m.group },
-                                { "label", m.role.empty() ? m.name : m.name + " (" + m.role + ")" } });
+            const auto key = Util::Lower(m.name);
             if (m.group == "follower") followers.push_back(m.name);
+            if (listed.contains(key)) continue;
+            const auto first = key.substr(0, key.find(' '));
+            const bool named = !lowerText.empty() && (lowerText.find(key) != std::string::npos || (first.size() > 3 && lowerText.find(first) != std::string::npos));
+            if (m.group == "follower" || named || wanted.contains(key)) more.push_back(entry(m));
         }
         ctx["roster"] = roster;
+        ctx["roster_more"] = more;
+        ctx["roster_total"] = g_roster.size();
         ctx["followers"] = followers;
+        // How long the talk has run on one thing, and who has talked most lately: the prompt asks for new subjects
+        // and new voices from these.
+        ctx["followups"] = a_kind == "followup" ? g_followups : 0;
+        std::map<std::string, int> counts;
+        const auto player = Util::PlayerName();
+        for (std::size_t i = g_log.size() > 12 ? g_log.size() - 12 : 0; i < g_log.size(); ++i) {
+            if (g_log[i].who != player) ++counts[g_log[i].who];
+        }
+        std::vector<std::pair<std::string, int>> busy(counts.begin(), counts.end());
+        std::erase_if(busy, [](const auto& a_p) { return a_p.second < 2; });
+        std::sort(busy.begin(), busy.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        if (busy.size() > 4) busy.resize(4);
+        json talkative = json::array();
+        for (const auto& [who, n] : busy) talkative.push_back({ { "name", who }, { "count", n } });
+        ctx["talkative"] = talkative;
         json chat = json::array();
         const auto start = g_log.size() > 30 ? g_log.size() - 30 : 0;
-        for (std::size_t i = start; i < g_log.size(); ++i) chat.push_back({ { "who", g_log[i].who }, { "text", g_log[i].text } });
+        for (std::size_t i = start; i < g_log.size(); ++i) {
+            chat.push_back({ { "who", g_log[i].who }, { "text", g_log[i].text }, { "tag", TypeTag(g_log[i].type) } });
+        }
         ctx["chat"] = chat;
         json events = json::array();
         for (const auto& e : g_events) events.push_back(e);
@@ -628,7 +1009,9 @@ namespace
         std::vector<std::string> out;
         if (const auto k = a_ctx["trigger"].value("kind", std::string{}); k == "whisper" || k == "ad") return { a_ctx["trigger"].value("to", std::string{}) };
         const auto trigger = Util::Lower(a_ctx["trigger"].value("text", std::string{}));
-        for (const auto& m : a_ctx["roster"]) {
+        json everyone = a_ctx["roster"];
+        for (const auto& m : a_ctx.value("roster_more", json::array())) everyone.push_back(m);
+        for (const auto& m : everyone) {
             const auto name = m.value("name", std::string{});
             if (m.value("group", std::string{}) == "divine" || name.empty()) continue;
             const auto first = Util::Lower(name.substr(0, name.find(' ')));
@@ -643,7 +1026,7 @@ namespace
             if (who.empty() || who == a_ctx.value("player_name", std::string{})) continue;
             if (std::find(out.begin(), out.end(), who) == out.end()) {
                 bool member = false;
-                for (const auto& m : a_ctx["roster"]) {
+                for (const auto& m : everyone) {
                     if (m.value("name", std::string{}) == who && m.value("group", std::string{}) != "divine") member = true;
                 }
                 if (member) out.push_back(who);
@@ -720,10 +1103,24 @@ namespace
                     if (ad) {   // the item, price or skill as offered, else a plain ad
                         const auto checked = CheckAd(adInfo, lines.empty() ? std::string{} : lines.front().text);
                         if (lines.empty() || checked != lines.front().text) logger::info("World chat: {}'s ad was rewritten plainly", to);
+                        // The type for the subject: trade for wares and services (a sword for hire looks for a group),
+                        // looking for more for a request; a quest giver's own choice (a guild recruiting) stays.
+                        const auto adType = adInfo.value("type", std::string{});
+                        std::string type = adType == "quest" ? "lfm" : adInfo.value("service", std::string{}) == "hireling" ? "lfg" : "trade";
+                        const auto chosen = lines.empty() ? std::string{} : lines.front().type;
+                        if (adType == "quest" && (chosen == "lfm" || chosen == "guild" || chosen == "defense")) type = chosen;
                         lines.clear();
-                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, "trader" });
+                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, "trader", "", type });
                     }
-                    logger::info("World chat: {} turn answered, {} message(s)", kind, lines.size());
+                    std::size_t repeats = 0;
+                    if (!whisper) {
+                        std::scoped_lock lock(g_lock);
+                        std::vector<Line> queued;
+                        for (const auto& p : g_posting) queued.push_back(p.line);
+                        repeats = DropRepeats(lines, g_log, queued);
+                    }
+                    logger::info("World chat: {} turn answered, {} message(s){}", kind, lines.size(),
+                        repeats ? std::format(" ({} repeat(s) dropped)", repeats) : std::string{});
                     if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
                     {
                         std::scoped_lock lock(g_lock);
@@ -794,10 +1191,13 @@ namespace
     }
 
     // wcAware / wcLore as SkyrimNet world knowledge, found again by display name. Worker thread.
+    std::mutex g_knowledgeLock;   // one sync at a time: two at once would both add
+
     void EnsureKnowledge()
     {
         if (!PublicGetWorldKnowledge || !PublicAddWorldKnowledge || !PublicRemoveWorldKnowledge) return;
         std::thread([]() {
+            std::scoped_lock knowledge(g_knowledgeLock);
             for (int i = 0; i < 60 && PublicIsMemorySystemReady && !PublicIsMemorySystemReady(); ++i) std::this_thread::sleep_for(1s);
             const bool on = On() && Available();
             const bool aware = on && Flag("wcAware");
@@ -808,24 +1208,38 @@ namespace
             } catch (...) {
                 return;
             }
-            const auto sync = [&](const char* a_name, const char* a_content, bool a_want) {
+            if (!list.is_array()) list = list.value("entries", json::array());
+            // Ours by name, or by the start of any text an earlier version wrote (entries added before the name was
+            // read back, or by a version whose text differed), so no copy is left behind to repeat in every prompt.
+            const auto ours = [](const json& a_e, const char* a_name, std::initializer_list<const char*> a_starts) {
+                if (!a_e.is_object()) return false;
+                if (a_e.value("display_name", std::string{}) == a_name || a_e.value("displayName", std::string{}) == a_name) return true;
+                const auto content = a_e.value("content", std::string{});
+                for (const char* start : a_starts) {
+                    if (content.starts_with(start)) return true;
+                }
+                return false;
+            };
+            const auto sync = [&](const char* a_name, const char* a_content, bool a_always, bool a_want, std::initializer_list<const char*> a_starts) {
                 bool have = false;
+                int removed = 0;
                 for (const auto& e : list) {
-                    if (e.value("display_name", std::string{}) != a_name) continue;
-                    if (a_want && !have && e.value("content", std::string{}) == a_content) {
+                    if (!ours(e, a_name, a_starts)) continue;
+                    const bool same = e.value("content", std::string{}) == a_content && e.value("always_inject", a_always) == a_always;
+                    if (a_want && !have && same) {
                         have = true;
                         continue;
                     }
-                    PublicRemoveWorldKnowledge(e.value("id", 0));
-                    logger::info("World chat: world knowledge '{}' removed", a_name);
+                    if (PublicRemoveWorldKnowledge(e.value("id", 0))) ++removed;
                 }
+                if (removed) logger::info("World chat: {} old or extra world knowledge '{}' entr{} removed", removed, a_name, removed == 1 ? "y" : "ies");
                 if (a_want && !have) {
-                    const int id = PublicAddWorldKnowledge(a_content, "", true, 0.6f, a_name);
+                    const int id = PublicAddWorldKnowledge(a_content, "", a_always, 0.6f, a_name);
                     logger::info("World chat: world knowledge '{}' {}", a_name, id > 0 ? "added" : "refused");
                 }
             };
-            sync(kAwareName, kAware, aware);
-            sync(kLoreName, kLore, lore);
+            sync(kAwareName, kAware, true, aware, { "Across Skyrim, its notable people", "Skyrim's notable people (jarls" });
+            sync(kLoreName, kLore, false, lore, { "The world chat runs" });
         }).detach();
     }
 
@@ -889,8 +1303,9 @@ namespace
             auto* actor = other ? RE::TESForm::LookupByID<RE::Actor>(other) : nullptr;
             auto* base = actor ? actor->GetActorBase() : nullptr;
             if (!base || !base->IsUnique() || actor->IsPlayerRef()) return;
-            const char* name = actor->GetName();
-            if (!name || !*name) return;
+            const char* raw = actor->GetName();
+            if (!raw || !*raw) return;
+            const auto name = Util::GameText(raw);
             std::scoped_lock lock(g_lock);
             const auto key = Util::Lower(name);
             for (const auto& m : g_seeded) {
@@ -905,16 +1320,17 @@ namespace
             auto* victim = origin ? RE::TESForm::LookupByID<RE::Actor>(origin) : nullptr;
             auto* base = victim ? victim->GetActorBase() : nullptr;
             if (!base || !base->IsUnique() || victim->IsPlayerRef()) return;
-            const char* name = victim->GetName();
-            if (!name || !*name) return;
+            const char* raw = victim->GetName();
+            if (!raw || !*raw) return;
+            const auto name = Util::GameText(raw);
             std::string killer;
-            if (auto* k = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr) killer = k->IsPlayerRef() ? player : k->GetName();
+            if (auto* k = target ? RE::TESForm::LookupByID<RE::Actor>(target) : nullptr) killer = k->IsPlayerRef() ? player : Util::GameText(k->GetName() ? k->GetName() : "");
             const bool member = !GroupOf(name).empty();
             if (member) {
                 std::scoped_lock lock(g_lock);
                 g_dead.insert(Util::Lower(name));
             }
-            AddEvent(std::string(name) + (killer.empty() ? " died." : " was killed by " + killer + "."));
+            AddEvent(name + (killer.empty() ? " died." : " was killed by " + killer + "."));
             logger::info("World chat: {} died{}", name, member ? " (leaves the channel)" : "");
             return;
         }
@@ -987,8 +1403,9 @@ namespace
         int merchants = 0, trainers = 0, services = 0;
         for (auto* npc : handler->GetFormArray<RE::TESNPC>()) {
             if (!npc || !npc->IsUnique() || npc->GetFormID() == 0x7) continue;
-            const char* name = npc->GetName();
-            if (!name || !*name) continue;
+            const char* raw = npc->GetName();
+            if (!raw || !*raw) continue;
+            const auto name = Util::GameText(raw);
             Vendor v{ name, npc->GetFormID() };
             for (const auto& fr : npc->factions) {
                 if (fr.faction && fr.rank >= 0 && fr.faction->IsVendor() && fr.faction->vendorData.merchantContainer) {
@@ -1014,8 +1431,9 @@ namespace
             g_vendors.push_back(std::move(v));
         }
         for (auto* cell : handler->interiorCells) {   // the houses stewards sell, to know when the player owns one
-            const char* n = cell ? cell->GetName() : nullptr;
-            if (!n || !*n) continue;
+            const char* rawCell = cell ? cell->GetName() : nullptr;
+            if (!rawCell || !*rawCell) continue;
+            const auto n = Util::GameText(rawCell);
             for (const auto& seed : kServices) {
                 if (std::string_view(seed.kind) == "house" && Util::Lower(seed.detail) == Util::Lower(n)) g_houseCells.try_emplace(seed.detail, cell);
             }
@@ -1024,21 +1442,51 @@ namespace
             trainers, services, g_houseCells.size());
     }
 
-    // Game thread, once per game load: the actor reference of each merchant and trainer.
+    std::string VendorRole(const Vendor& a_v, const std::string& a_place, const std::string& a_area);
+
+    // Game thread, once per game load: the actor reference of each merchant and trainer, and for the roster who they
+    // are and the hold they were placed in.
     void FindVendorRefs()
     {
         g_vendorRefsBuilt = true;
         g_vendorRefs.clear();
-        std::unordered_set<RE::FormID> bases;
-        for (const auto& v : g_vendors) bases.insert(v.base);
-        const auto& [map, lock] = RE::TESForm::GetAllForms();
-        const RE::BSReadLockGuard guard{ lock };
-        if (!map) return;
-        for (auto& [id, form] : *map) {
-            if (!form || form->GetFormType() != RE::FormType::ActorCharacter) continue;
-            auto* actor = static_cast<RE::Actor*>(form);
-            auto* base = actor->GetActorBase();
-            if (base && bases.contains(base->GetFormID())) g_vendorRefs.try_emplace(base->GetFormID(), actor->GetFormID());
+        std::unordered_map<RE::FormID, const Vendor*> bases;
+        for (const auto& v : g_vendors) bases.emplace(v.base, &v);
+        std::unordered_map<RE::FormID, VendorInfo> info;
+        {
+            const auto& [map, lock] = RE::TESForm::GetAllForms();
+            const RE::BSReadLockGuard guard{ lock };
+            if (!map) return;
+            for (auto& [id, form] : *map) {
+                if (!form || form->GetFormType() != RE::FormType::ActorCharacter) continue;
+                auto* actor = static_cast<RE::Actor*>(form);
+                auto* base = actor->GetActorBase();
+                if (!base) continue;
+                const auto it = bases.find(base->GetFormID());
+                if (it == bases.end() || !g_vendorRefs.try_emplace(base->GetFormID(), actor->GetFormID()).second) continue;
+                if (actor->IsDead()) continue;   // still known for ads (which check again), but not in the channel
+                auto* loc = actor->GetEditorLocation1();
+                if (!loc) loc = actor->GetCurrentLocation();
+                std::string place = loc && loc->GetName() ? Util::GameText(loc->GetName()) : "";
+                std::string area = loc && loc->parentLoc && loc->parentLoc->GetName() ? Util::GameText(loc->parentLoc->GetName()) : "";
+                if (place.empty()) std::swap(place, area);
+                const Vendor& v = *it->second;
+                std::string role = VendorRole(v, place, area);
+                if (v.service) {
+                    static const std::unordered_map<std::string, const char*> kKind = { { "bard", "bard" }, { "carriage", "carriage driver" },
+                        { "horse", "stablemaster" }, { "ferry", "ferryman" }, { "hireling", "sellsword for hire" }, { "house", "steward who sells a house" },
+                        { "wedding", "priest who performs weddings" }, { "job", "pays for chopped firewood" } };
+                    const auto k = kKind.find(v.service->kind);
+                    const std::string what = k != kKind.end() ? k->second : v.service->kind;
+                    role = role.empty() ? what + (place.empty() ? std::string{} : " at " + place) : role + "; " + what;
+                }
+                if (v.fence) role += (role.empty() ? "" : "; ") + std::string("fence");
+                info.emplace(base->GetFormID(), VendorInfo{ v.name, role, HoldOf(loc) });
+            }
+        }
+        {
+            std::scoped_lock lock(g_lock);
+            g_vendorInfo = std::move(info);
         }
         logger::debug("World chat: {} of {} merchants and trainers found in the world", g_vendorRefs.size(), g_vendors.size());
     }
@@ -1053,14 +1501,46 @@ namespace
         return role;
     }
 
+    // An item's name for chat: UTF-8, without the sorting tags some mods put in names ("[IW] ", "{Potion} ", a leading
+    // "(Ench) "). The name as it was when nothing else is left.
+    std::string ItemName(const char* a_raw)
+    {
+        const auto full = Util::GameText(a_raw ? a_raw : "");
+        std::string out;
+        int depth = 0;
+        char close = 0;
+        for (const char c : full) {
+            if (!depth && (c == '[' || c == '{')) {
+                depth = 1;
+                close = c == '[' ? ']' : '}';
+                continue;
+            }
+            if (depth) {
+                if (c == close) depth = 0;
+                continue;
+            }
+            out += c;
+        }
+        out = Util::Trim(out);
+        if (out.size() > 2 && out.front() == '(') {
+            if (const auto e = out.find(')'); e != std::string::npos && e + 1 < out.size()) out = Util::Trim(out.substr(e + 1));
+        }
+        std::string collapsed;
+        for (const char c : out) {
+            if (c == ' ' && !collapsed.empty() && collapsed.back() == ' ') continue;
+            collapsed += c;
+        }
+        return collapsed.empty() ? full : collapsed;
+    }
+
     // Where an actor is: its location (current, else where it was placed) and the one around it.
     std::pair<std::string, std::string> PlaceOf(RE::Actor* a_actor, RE::BGSLocation** a_loc = nullptr)
     {
         auto* loc = a_actor->GetCurrentLocation();
         if (!loc) loc = a_actor->GetEditorLocation1();
         if (a_loc) *a_loc = loc;
-        std::string place = loc && loc->GetName() ? loc->GetName() : "";
-        std::string area = loc && loc->parentLoc && loc->parentLoc->GetName() ? loc->parentLoc->GetName() : "";
+        std::string place = loc && loc->GetName() ? Util::GameText(loc->GetName()) : "";
+        std::string area = loc && loc->parentLoc && loc->parentLoc->GetName() ? Util::GameText(loc->parentLoc->GetName()) : "";
         if (place.empty()) std::swap(place, area);
         return { place, area };
     }
@@ -1134,7 +1614,7 @@ namespace
                         const auto& [count, entry] = data;
                         if (count <= 0 || (entry && entry->IsQuestObject())) continue;
                         const auto value = entry ? entry->GetValue() : obj->GetGoldValue();
-                        if (value > 0) stock.emplace_back(value, entry && entry->GetDisplayName() ? entry->GetDisplayName() : obj->GetName());
+                        if (value > 0) stock.emplace_back(value, ItemName(entry && entry->GetDisplayName() ? entry->GetDisplayName() : obj->GetName()));
                     }
                 }
                 if (stock.empty()) {
@@ -1248,6 +1728,43 @@ namespace
         return out;
     }
 
+    // The quest givers of the player's hold for the roster (wcQuestGivers): those with a lead to a quest not begun.
+    // Asking also keeps SkyrimNet scanning the hold the player is in, so the leads are ready when an ad wants one.
+    void RefreshQuestGivers()
+    {
+        json res;
+        try {
+            res = json::parse(PublicGetQuestLeads(0, 0));
+        } catch (...) {
+            return;
+        }
+        if (res.value("state", std::string{}) == "unavailable") return;
+        const auto leads = res.value("leads", json::array());
+        if (leads.empty() && res.value("state", std::string{}) != "ready") return;   // the first scan: keep the last list
+        std::vector<Member> givers;
+        std::set<std::string> seen;
+        for (const auto& l : leads) {
+            const auto name = Util::GameText(l.value("npcName", std::string{}));
+            if (name.empty() || !seen.insert(Util::Lower(name)).second) continue;
+            if (QuestBegun(RE::TESForm::LookupByID<RE::TESQuest>(static_cast<RE::FormID>(l.value("questFormId", 0u))))) continue;
+            const auto quest = l.value("questName", std::string{});
+            const auto where = l.value("locationName", std::string{});
+            Member m{ name, "of " + (where.empty() ? res.value("locationName", std::string{"the hold"}) : where) +
+                                (quest.empty() ? ", looking for help" : ", looking for help (" + quest + ")"), "questgiver" };
+            if (auto* form = RE::TESForm::LookupByID(static_cast<RE::FormID>(l.value("npcFormId", 0u)))) {
+                if (auto* actor = form->As<RE::Actor>()) {
+                    if (actor->IsDead() || actor->IsDisabled()) continue;
+                    if (auto* base = actor->GetActorBase()) m.base = base->GetFormID();
+                } else if (form->Is(RE::FormType::NPC)) {
+                    m.base = form->GetFormID();
+                }
+            }
+            givers.push_back(std::move(m));
+        }
+        std::scoped_lock lock(g_lock);
+        g_questGivers = std::move(givers);
+    }
+
     // A quest giver of the hold the player is in, from SkyrimNet's quest leads: NPCs with a line that opens a quest the
     // player has not begun, read from their dialogue as the game would offer it now (main quests left out). Each quest
     // at most twice a save, and not again within half an hour.
@@ -1319,25 +1836,45 @@ namespace
     }
 
     // An ad must carry what is offered as it is: the item and its price, or the skill. Otherwise a plain one.
+    // For comparing what the model wrote with what was offered: lowercase letters and digits only, so curly and straight
+    // apostrophes, dashes, "1,000" and "1000" all match.
+    std::string Loose(const std::string& a_text)
+    {
+        std::string out;
+        for (std::size_t i = 0; i < a_text.size(); ++i) {
+            const auto c = static_cast<unsigned char>(a_text[i]);
+            if (c < 0x80) {
+                if (std::isalnum(c)) out += static_cast<char>(std::tolower(c));
+            } else {
+                out += static_cast<char>(c);   // other letters stay as they are; punctuation in UTF-8 is dropped below
+            }
+        }
+        // Drop UTF-8 punctuation that commonly stands in for ASCII: curly quotes, dashes, ellipsis.
+        for (const char* p : { "\xE2\x80\x98", "\xE2\x80\x99", "\xE2\x80\x9C", "\xE2\x80\x9D", "\xE2\x80\x93", "\xE2\x80\x94", "\xE2\x80\xA6" }) {
+            for (std::size_t i; (i = out.find(p)) != std::string::npos;) out.erase(i, 3);
+        }
+        return out;
+    }
+
     std::string CheckAd(const json& a_ad, const std::string& a_text)
     {
-        const auto lower = Util::Lower(a_text);
+        const auto lower = Loose(a_text);
         const auto type = a_ad.value("type", std::string{});
         if (type == "service") {
             const auto must = a_ad.value("must", std::string{});
-            if (!a_text.empty() && (must.empty() || lower.find(Util::Lower(must)) != std::string::npos)) return a_text;
+            if (!a_text.empty() && (must.empty() || lower.find(Loose(must)) != std::string::npos)) return a_text;
             return a_ad.value("fallback", std::string{});
         }
         if (type == "quest") return a_text;   // nothing to check it against; an empty answer posts nothing
         if (a_ad.value("type", std::string{}) == "sell") {
             const auto item = a_ad.value("item", std::string{});
             const auto price = std::to_string(a_ad.value("price", 0));
-            if (!a_text.empty() && lower.find(Util::Lower(item)) != std::string::npos && a_text.find(price) != std::string::npos) return a_text;
+            if (!a_text.empty() && lower.find(Loose(item)) != std::string::npos && lower.find(price) != std::string::npos) return a_text;
             const auto place = a_ad.value("place", std::string{}), area = a_ad.value("area", std::string{});
             return "WTS " + item + " for " + price + " gold!" + (place.empty() ? std::string{} : " Come see me at " + place + (area.empty() ? "" : ", " + area) + ".");
         }
         const auto skill = a_ad.value("skill", std::string{});
-        if (!a_text.empty() && lower.find(Util::Lower(skill)) != std::string::npos) return a_text;
+        if (!a_text.empty() && lower.find(Loose(skill)) != std::string::npos) return a_text;
         const auto where = a_ad.value("where", std::string{});
         return a_ad.value("tier", std::string{}) + " level " + skill + " training for reasonable fees" + (where.empty() ? std::string{} : " in " + where) + "!";
     }
@@ -1358,6 +1895,8 @@ namespace
 
         if (now - g_lastFollowers > 5s) {
             g_lastFollowers = now;
+            RefreshPlayerHold();
+            if (!g_vendorRefsBuilt) FindVendorRefs();
             RefreshFollowers();
             RebuildRoster();
         }
@@ -1393,9 +1932,10 @@ namespace
         FlushBurst(false);
 
         // SkyrimNet scans a hold's quest leads in the background on first ask: keep the player's hold scanned.
-        if (On() && Flag("wcAds") && Flag("wcAdsQuests") && PublicGetQuestLeads && now - g_lastLeadsPoll > 120s) {
+        if (On() && PublicGetQuestLeads && ((Flag("wcAds") && Flag("wcAdsQuests")) || Flag("wcQuestGivers")) &&
+            now - g_lastLeadsPoll > 120s) {
             g_lastLeadsPoll = now;
-            PublicGetQuestLeads(0, 1);
+            RefreshQuestGivers();
         }
 
         if (!On() || !Available() || g_busy.load()) return;
@@ -1508,23 +2048,27 @@ namespace WorldChat
         if (g_init.exchange(true)) return;
         if (auto* handler = RE::TESDataHandler::GetSingleton()) {
             for (auto* npc : handler->GetFormArray<RE::TESNPC>()) {
-                if (!npc || !npc->IsUnique()) continue;
+                if (!npc) continue;
                 const char* name = npc->GetName();
                 if (!name || !*name) continue;
-                g_uniqueByName.try_emplace(Util::Lower(name), npc->GetFormID());
+                const auto key = Util::Lower(Util::GameText(name));
+                if (npc->IsUnique()) g_uniqueByName.try_emplace(key, npc->GetFormID());
+                else g_anyByName.try_emplace(key, npc->GetFormID());
             }
         }
         int found = 0, missing = 0;
         for (const auto& s : kSeeds) {
             Member m{ s.name, s.role, s.group };
             if (m.group != "divine") {
-                const auto it = g_uniqueByName.find(Util::Lower(m.name));
-                if (it == g_uniqueByName.end()) {
+                RE::FormID base = 0;
+                if (const auto it = g_uniqueByName.find(Util::Lower(m.name)); it != g_uniqueByName.end()) base = it->second;
+                else if (const auto any = g_anyByName.find(Util::Lower(m.name)); any != g_anyByName.end()) base = any->second;   // dragons, spirits: not flagged unique
+                if (!base) {
                     ++missing;
                     logger::debug("World chat: '{}' is not in this game", s.name);
                     continue;
                 }
-                m.base = it->second;
+                m.base = base;
                 ++found;
             }
             g_seeded.push_back(std::move(m));
@@ -1559,6 +2103,10 @@ namespace WorldChat
             g_whisperQueue.clear();
             g_rosterSig.clear();   // the page hears the roster again after the load
             g_vendorRefsBuilt = false;
+            g_vendorInfo.clear();
+            g_questGivers.clear();
+            g_playerHold = 0;
+            g_lastLeadsPoll = {};
             g_traders.clear();
             g_recentAds.clear();
             return;
@@ -1575,7 +2123,7 @@ namespace WorldChat
             g_lastEventTurn = Clock::now();
         }
         for (const auto& l : back) {
-            Chat::Add(Chat::kWorld, l.who, l.text, l.player ? "you" : l.group == "divine" ? "divine" : "", true);
+            Chat::Add(Chat::kWorld, l.who, l.text, WorldTarget(l), true);
         }
         for (const auto& l : whispers) Chat::Add(Chat::kWhisper, l.with, l.text, WhisperTarget(l), true);
         EnsureKnowledge();
@@ -1583,7 +2131,7 @@ namespace WorldChat
         PushPage();
     }
 
-    void PlayerSays(const std::string& a_text)
+    void PlayerSays(const std::string& a_text, const std::string& a_type)
     {
         const auto text = Util::Trim(a_text);
         if (text.empty()) return;
@@ -1591,7 +2139,9 @@ namespace WorldChat
             Chat::System("World chat is off (SKSE Menu Framework: SNChatbox > World chat).");
             return;
         }
-        const Line line{ Util::PlayerName(), text, true, "" };
+        auto type = TypeOf(a_type);
+        if (type.empty()) type = "chat";
+        const Line line{ Util::PlayerName(), text, true, "", "", type };
         Post(line);
         logger::debug("World chat: you wrote {} chars", text.size());
         if (!Available()) {
@@ -1600,7 +2150,7 @@ namespace WorldChat
         }
         if (!Flag("wcReplyToPlayer")) return;
         std::scoped_lock lock(g_lock);
-        g_playerText += (g_playerText.empty() ? "" : "\n") + text;
+        g_playerText += (g_playerText.empty() ? "" : "\n") + std::string("[") + TypeTag(type) + "] " + text;
         g_playerTurnAt = Clock::now() + 2s;
     }
 
@@ -1782,7 +2332,7 @@ namespace WorldChat
                 if (auto ref = pick->GetActiveTarget().get(); ref) {
                     if (auto* actor = ref->As<RE::Actor>(); actor && !actor->IsPlayerRef()) {
                         if (const char* name = actor->GetName(); name && *name) {
-                            Add(name);
+                            Add(Util::GameText(name));
                             return;
                         }
                     }
@@ -1837,7 +2387,7 @@ namespace WorldChat
         {
             std::scoped_lock lock(g_lock);
             json log = json::array(), events = json::array(), met = json::array();
-            for (const auto& l : g_log) log.push_back({ { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group } });
+            for (const auto& l : g_log) log.push_back({ { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group }, { "type", l.type } });
             for (const auto& e : g_events) events.push_back(e);
             for (const auto& m : g_met) met.push_back({ { "name", m.name }, { "base", m.base } });
             json whispers = json::array();
@@ -1870,7 +2420,8 @@ namespace WorldChat
                 std::scoped_lock lock(g_lock);
                 g_log.clear();
                 for (const auto& l : j.value("log", json::array())) {
-                    g_log.push_back({ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}) });
+                    g_log.push_back({ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}),
+                        "", l.value("type", std::string{}) });
                 }
                 g_events.clear();
                 for (const auto& e : j.value("events", json::array())) {
