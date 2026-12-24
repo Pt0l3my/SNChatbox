@@ -272,9 +272,11 @@ namespace
             variantLoaded = true;
         }
         SetNextItemWidth(200.0f);
-        InputText("SkyrimNet LLM variant", variant, sizeof(variant));
+        InputText("Use another SkyrimNet LLM row", variant, sizeof(variant));
         if (IsItemDeactivatedAfterEdit()) Save("wcVariant", std::string(variant));
-        Tip("Which of SkyrimNet's model variants writes the chat; empty uses its default.");
+        Tip("World chat has its own row on SkyrimNet's AI > LLMs page, snchatbox_world_chat: set its model, provider, "
+            "temperature and other settings there. Type another row's name here to use that one instead; empty uses "
+            "World chat's own.");
         EndDisabled();
     }
 

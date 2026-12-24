@@ -186,6 +186,10 @@ namespace
     constexpr auto kAwareName = "SNChatbox: World chat";
     constexpr auto kLoreName = "SNChatbox: World chat lore";
     constexpr auto kPrompt = "snchatbox_world_chat";
+    // SNC:SN-WORLD-VARIANT: World chat's own LLM row on SkyrimNet's AI > LLMs page, declared in the bundle's
+    // settings/SNChatbox.yaml, so its model, provider and samplers can be set apart from everything else. A SkyrimNet
+    // that does not know the row ("Specified variant ... not found") uses its default config.
+    constexpr auto kVariant = "snchatbox_world_chat";
 
     struct Member
     {
@@ -541,11 +545,12 @@ namespace
                 }
             }
             ctx["profiles"] = profiles;
-            const auto variantValue = Config::Get("wcVariant");
-            const auto variant = variantValue.is_string() ? variantValue.get<std::string>() : std::string{};
+            const auto variantValue = Config::Get("wcVariant");   // another row instead of World chat's own
+            auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
+            if (variant.empty()) variant = kVariant;
             const int maxLines = ctx.value("max_lines", 3);
-            logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s))", kind, ctx["roster"].size(),
-                ctx["chat"].size(), ctx["events"].size());
+            logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
+                ctx["roster"].size(), ctx["chat"].size(), ctx["events"].size(), variant);
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
                 [maxLines, kind](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";

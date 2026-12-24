@@ -34,7 +34,7 @@ namespace
             { "wcEventCooldown", 2.0 },       // minutes between turns about world events
             { "wcMomentum", 40 },             // % chance a conversation goes on after a turn
             { "wcMaxLines", 3 },              // messages per turn, at most
-            { "wcVariant", "" },              // SkyrimNet LLM variant ("" = its default)
+            { "wcVariant", "" },              // another SkyrimNet LLM row ("" = World chat's own, snchatbox_world_chat)
             { "wcWow", true },
             { "wcBrainrot", false },
             { "wcEmoji", true },

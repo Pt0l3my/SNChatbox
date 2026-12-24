@@ -47,6 +47,10 @@ def check(name, c, want=(), absent=()):
         r = subprocess.run([H, TPL, p] + (["trim"] if trim else []), capture_output=True, text=True, timeout=10)
         out = r.stdout
         bad = [s for s in want if s not in out] + [s for s in absent if s in out]
+        # what changes every turn is in the user block, so the system block stays cacheable
+        for vol in ("## How some of them speak", "The World channel so far", "Recent happenings"):
+            if vol in out and "[ user ]" in out and out.index(vol) < out.index("[ user ]"):
+                bad.append("in the system block: " + vol)
         if r.returncode == 0 and not bad: passed += 1
         else:
             failed += 1
@@ -54,7 +58,7 @@ def check(name, c, want=(), absent=()):
 
 check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf the Greater (Jarl of Whiterun)\n- Ulfric Stormcloak (Jarl of Windhelm)\n",
       "(Daedric Prince of madness)\n", "\n## How some of them speak\n### Ulfric Stormcloak\n", "\n## Rules\n", "\n## Emojis\n",
-      "\n## Output\n", "\nThe World channel so far (newest last):\n", "never write for Dragonborn",
+      "\n## Output\n", "\nThe World channel so far (newest last):\n", "[ user ]\n## How some of them speak\n", "never write for Dragonborn",
       'Dragonborn just wrote in World: "who wants to buy cheese"', "[Ulfric Stormcloak]: skyrim belongs to the nords",
       "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
       "<speech_style profile of 12345678901234567>", "Tonal Lattice", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
@@ -79,6 +83,15 @@ if dll_codes == page_codes and len(dll_codes) >= 12: passed += 1
 else:
     failed += 1
     print("FAIL emoji lists differ: DLL only", sorted(dll_codes - page_codes), "page only", sorted(page_codes - dll_codes))
+
+SETTINGS = open(os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external", "community.snchatbox", "settings",
+                             "SNChatbox.yaml"), encoding="utf-8").read()
+declared = re.findall(r"^  - name: ([a-z0-9_]+)$", SETTINGS, re.M)
+sent = re.search(r'constexpr auto kVariant = "([^"]+)"', SRC).group(1)
+if declared == [sent]: passed += 1
+else:
+    failed += 1
+    print("FAIL the LLM row the DLL uses", sent, "is not the one settings/SNChatbox.yaml declares", declared)
 
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -22,6 +22,12 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/w text` writes in World chat; `/w` alone switches the box to World and `/s` back to Say
 
+### New in 1.3.1: World chat's own LLM row
+
+- **World chat runs on its own row on SkyrimNet's AI > LLMs page**, `snchatbox_world_chat`. Give it its own model, provider, temperature, token limit, timeout and other settings, apart from NPC dialogue. Until the row has settings of its own it starts from **Settings > Plugins > SNChatbox** (empty or 0 = SkyrimNet's base config). The Advanced field in SKSE Menu Framework > SNChatbox > World chat can still point it at another row
+- **Better for prompt caching**: the system message now changes only with the settings and who is in the channel; the speech styles of the people in focus moved to the user message with everything else that changes every turn
+- The SNChatbox.log line for each turn names the LLM row it used
+
 ### New in 1.3.0: World chat
 
 - **A World channel in the box**, like a World of Warcraft world chat. Jarls and their courts, guild and faction leaders, main quest and DLC figures (Alduin, Paarthurnax, Miraak, Harkon, Valerica, Serana...), the Daedric Princes and the Divines, your followers and the unique NPCs you have talked to write short lines, banter, gossip, boast, trade and feud with each other

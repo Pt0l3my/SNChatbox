@@ -20,7 +20,7 @@ Install the zip with MO2 like any other mod. It contains:
 ```
 SKSE/Plugins/SNChatbox.dll
 PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here too)
-SKSE/Plugins/SkyrimNet/external/community.snchatbox/    World chat's SkyrimNet prompt (a SkyrimNet plugin bundle)
+SKSE/Plugins/SkyrimNet/external/community.snchatbox/    World chat's SkyrimNet prompt and LLM row (a SkyrimNet plugin bundle)
 ```
 
 Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not contain that file: the plugin creates it on the first start, so under MO2 it lands in **Overwrite** (or in whichever mod you move it to) and survives updating, reinstalling or removing SNChatbox. Versions before 1.2.3 kept the settings in `SNChatbox.json` inside the mod's own folder, so every update replaced them; if `SNChatbox_Settings.json` does not exist yet, those settings are taken over once.
@@ -144,13 +144,23 @@ switched off.
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet` | true | Who is in it |
 | `wcAdded`, `wcRemoved` | [] | Names you added or took out |
-| `wcVariant` | "" | SkyrimNet LLM variant for World chat (empty = its default) |
+| `wcVariant` | "" | Another SkyrimNet LLM row for World chat (empty = its own, `snchatbox_world_chat`) |
 
 The chat, recent events, the NPCs you have met and who has died are kept in your save (SKSE co-save).
 
+**Its own LLM row.** World chat has its own row on SkyrimNet's **AI > LLMs** page, `snchatbox_world_chat`, so it can
+run on its own model and provider with its own temperature, token limit, timeout and other settings, apart from NPC
+dialogue. Until you change the row it starts from **Settings > Plugins > SNChatbox** (endpoint, key, model,
+temperature, max tokens, timeout; empty or 0 means SkyrimNet's base config), and after that the row's own settings win.
+A short, warm setup suits it: temperature around 0.9 to 1.1, about 400 max tokens, no reasoning. Each request is a
+system message that changes only with the settings and who is in the channel (so a local server's prompt cache keeps
+it) and a user message with what changes every turn. To send World chat on another row instead, type that row's name
+in SKSE Menu Framework > SNChatbox > World chat > Advanced. A SkyrimNet that does not know the row uses its default
+config.
+
 **Needs** SkyrimNet with plugin API 8 or later (1.4.2 has it). The prompt is a SkyrimNet plugin bundle in this mod,
-`SKSE/Plugins/SkyrimNet/external/community.snchatbox/` (template `snchatbox_world_chat`); edit it there to change how
-they write.
+`SKSE/Plugins/SkyrimNet/external/community.snchatbox/` (template `prompts/snchatbox_world_chat.prompt`, LLM row
+`settings/SNChatbox.yaml`); edit the template there to change how they write.
 
 **Limits.** Roles are fixed: a jarl replaced in the civil war keeps the title until you take them out. The Princes and
 Divines are names only, with no actor behind them. Every turn is an LLM call, so the interval and the follow-up chance

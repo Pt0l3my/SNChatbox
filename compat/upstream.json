@@ -141,6 +141,25 @@
       ]
     },
     {
+      "label": "SN-WORLD-VARIANT",
+      "upstream": "skyrimnet",
+      "kind": "reads",
+      "summary": "World chat's own LLM row: the bundle's settings/SNChatbox.yaml (plugin settings with a variants list), sent by name; an unknown row falls back to the default config",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "SkyrimNet::Config::PluginConfig::RegisterVariants",
+            "llm.model_name",
+            "llm.max_tokens",
+            "plugin settings under settings/ were not loaded",
+            "Specified variant '{}' not found, falling back to default config"
+          ]
+        }
+      ]
+    },
+    {
       "label": "SN-PUBLICAPI-HEADER",
       "upstream": "skyrimnet-devkit",
       "kind": "vendored",
