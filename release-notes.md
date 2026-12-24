@@ -22,6 +22,18 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat as [Chat] (`/2` Trade, `/3` LFM, `/4` LFG, `/5` Defense, `/6` Guild), `/w Name text` whispers, `/r` answers the last whisper; `/1` to `/6` alone switch the box to World with that chat type and `/s` back to Say
 
+### New in 1.8.0: who writes, Network news, gods on mortals, Hardcore deaths
+
+Tuned with about 1,000 test replies from Gemma 4 31B and 26B (four rounds of the same channel moments, the old prompt against the new):
+
+- **SNChatbox now picks who writes each turn**, as many as the line limit: whoever your line or the event names, or whoever the last line addresses, then people who have not written lately, from the whole channel (the Princes and the Divines seldom). The model kept the same few people talking (26B let the busiest three carry on in over half its lines) and kept bringing in the famous names with their catchphrases (31B had Nazeem ask about the Cloud District in about one line in five). With the picks: no more same three, catchphrases down from about one line in five to about one in a hundred, and only the picked people wrote in nearly every test reply. Their SkyrimNet speech styles now go with the prompt
+- **Prompt tuning**: famous lines kept rare, no slang word twice in one answer, a reply takes the chat type of the message it answers (31B: 83% to 95% right), quest requests under 25 words, and a whisper answer with nothing in front of the name. A "[Whisper]" tag some models put there is now taken off instead of the line being dropped
+- **Network news** (new, on, about every 8 minutes): the Network itself posts harmless gossip about two people in the channel, in orange: `[News] Maven Black-Briar was served watered-down mead at the Bee and Barb, and she is furious!` Those it names answer first
+- **Gods and Princes comment on mortals** (new, on, about every 15 minutes): a Daedric Prince or a Divine speaks of one mortal, true to their sphere: you, for a recent quest or dragon soul, or someone the news or the happenings named
+- **Deaths are now a switch, off by default** (they are spoilers): off, a member who dies only "left the channel" and nobody talks of it. On, deaths are announced the WoW Hardcore way, in red, with level, race and occupation: `[Hardcore] Nazeem the level 9 Redguard Merchant has been slain by Uthgerd the Unbroken in Whiterun!`, and talked about
+- **Switches for your quests and dragon souls** (both on)
+- **Fix**: someone who just died could be picked to write about their own death
+
 ### New in 1.7.0: chat types, a fuller channel, no repeats
 
 - **Chat types inside World**: everything is still one World channel, but every message carries the type of its subject, as in WoW: **[Chat]** for talk, **[Trade]** for buying, selling and services, **[LFM]** for recruiting and asking around, **[LFG]** for those looking to join, **[Defense]** for attacks and threats, **[Guild]** for guilds recruiting. Lines read `[Trade] [Name]: text`. The prompt tells everyone to use the type that fits; merchants and services post in [Trade], swords for hire in [LFG], quest givers in [LFM]. You pick yours with `/1` to `/6` (or `/chat`, `/trade`, `/lfm`, `/lfg`, `/defense`, `/guild`); alone they switch the box to that type

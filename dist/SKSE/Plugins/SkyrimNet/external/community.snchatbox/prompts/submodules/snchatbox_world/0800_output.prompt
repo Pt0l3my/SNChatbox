@@ -4,5 +4,5 @@
 ## Output
 Write 1 to {{ max_lines }} messages, one per line, each exactly as
 [Type] Name: message
-with the chat type from the list above and the name written as in the list of people. Nothing else: no headings, no notes.
+with the chat type of the message's subject (a reply takes the type of the message it answers: a reply to a [Trade] post is [Trade]) and the name written as in the list of people. Nothing else: no headings, no notes.
 {% endif %}

@@ -10,5 +10,6 @@ Everything is posted in the one World channel, but every message carries the cha
 - [LFG]: looking for a group: someone who wants to join others, or offers themselves for a fight or a job.
 - [Defense]: an attack or a threat somewhere: dragons, bandits, vampires, giants, Forsworn, a town or fort under siege; calls to arms and warnings.
 - [Guild]: a guild, order or faction recruiting or speaking for itself.
+Lines marked [News], [Channel] or [Hardcore] are the Network's own announcements: nobody posts them, but anyone may talk about them, in [Chat].
 Always use the chat type that matches what the message is about, also in the middle of a conversation: an answer keeps the type of what it answers unless it changes the subject. Now and then someone who posts in the wrong type gets told to take it to the right one, as in WoW ("take it to [Trade]").
 {% endif %}

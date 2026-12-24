@@ -31,6 +31,13 @@ namespace
             { "wcAmbientMinutes", 5.0 },      // they start a conversation on their own about this often (0 = never)
             { "wcReplyToPlayer", true },
             { "wcReactToEvents", true },
+            { "wcEventDeaths", false },       // deaths: a Hardcore style announcement and talk (a spoiler); off: "X left the channel."
+            { "wcEventQuests", true },        // the player's quests taken up, moved on, ended
+            { "wcEventDragonSouls", true },   // dragon souls the player absorbs
+            { "wcNews", true },               // the Network's own gossip about people in the channel
+            { "wcNewsMinutes", 8.0 },         // about every so many minutes (0 = never)
+            { "wcDivineComments", true },     // a Prince or a Divine speaks of a mortal and their deeds
+            { "wcDivineMinutes", 15.0 },      // about every so many minutes (0 = never)
             { "wcEventCooldown", 2.0 },       // minutes between turns about world events
             { "wcMomentum", 40 },             // % chance a conversation goes on after a turn
             { "wcMaxLines", 3 },

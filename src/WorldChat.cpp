@@ -355,12 +355,13 @@ namespace
 
     struct Line
     {
-        std::string who;
+        std::string who;      // empty: the Network's own line (type news, system or hardcore)
         std::string text;
         bool player = false;
         std::string group;
         std::string with;     // whispers only: the other person (the player's whisper and the answer both carry it)
-        std::string type;     // World lines: the chat type (chat, trade, lfm, lfg, defense, guild); empty = chat
+        std::string type;     // World lines: the chat type (chat, trade, lfm, lfg, defense, guild), or news, system,
+                              // hardcore for the Network's own lines; empty = chat
     };
 
     // The chat types inside World, as WoW's channels: each message goes in the one that fits its subject.
@@ -379,7 +380,8 @@ namespace
             { "world", "chat" }, { "say", "chat" }, { "trade", "trade" }, { "wts", "trade" }, { "wtb", "trade" },
             { "lfm", "lfm" }, { "lookingformore", "lfm" }, { "recruit", "lfm" }, { "recruiting", "lfm" }, { "help", "lfm" },
             { "lfg", "lfg" }, { "lookingforgroup", "lfg" }, { "defense", "defense" }, { "localdefense", "defense" },
-            { "worlddefense", "defense" }, { "defence", "defense" }, { "guild", "guild" }, { "guildrecruitment", "guild" } };
+            { "worlddefense", "defense" }, { "defence", "defense" }, { "guild", "guild" }, { "guildrecruitment", "guild" },
+            { "whisper", "chat" }, { "whispers", "chat" }, { "news", "news" }, { "network", "news" } };   // a "[Whisper]" in front of a whisper answer (seen from Gemma 4 26B)
         const auto it = kAlias.find(key);
         return it == kAlias.end() ? std::string{} : it->second;
     }
@@ -389,6 +391,9 @@ namespace
         for (const auto& [key, tag] : kTypes) {
             if (a_type == key) return tag;
         }
+        if (a_type == "news") return "News";            // the Network's own lines
+        if (a_type == "system") return "Channel";
+        if (a_type == "hardcore") return "Hardcore";
         return "Chat";
     }
 
@@ -514,6 +519,8 @@ namespace
     };
     std::deque<Trader> g_traders;                       // who advertised lately: valid speakers, and in the page's list
     Clock::time_point g_nextAd{};
+    Clock::time_point g_nextNews{ Clock::time_point::max() };     // the Network's own gossip (wcNews)
+    Clock::time_point g_nextDivine{ Clock::time_point::max() };   // a Prince or a Divine on a mortal (wcDivineComments)
     struct VendorInfo
     {
         std::string name;
@@ -774,6 +781,7 @@ namespace
             while (!text.empty() && text.front() == '*') text = Util::Trim(text.substr(1));
             if (who.size() > 2 && who.front() == '[' && who.back() == ']') who = Util::Trim(who.substr(1, who.size() - 2));
             if (const auto t = TakeType(text); !t.empty()) type = t;   // "Name: [Trade] message"
+            if (type == "news") type = "chat";                         // only the Network posts news
             if (text.size() > 1 && text.front() == '"' && text.back() == '"') text = Util::Trim(text.substr(1, text.size() - 2));
             if (who.empty() || text.empty() || Util::Lower(who) == player) continue;
             const Member* match = nullptr;
@@ -809,6 +817,28 @@ namespace
             out.push_back({ match->name, text, false, match->group, "", type });
         }
         return out;
+    }
+
+    // A news turn's answer: one line of the Network's own gossip, "[News] text" (the tag and a "The Network:" in front
+    // are taken off).
+    std::vector<Line> ParseNews(const std::string& a_text)
+    {
+        std::istringstream in(a_text);
+        std::string raw;
+        while (std::getline(in, raw)) {
+            auto line = Util::Trim(raw);
+            while (!line.empty() && (line.front() == '-' || line.front() == '*' || line.front() == '>')) line = Util::Trim(line.substr(1));
+            TakeType(line);
+            for (const char* prefix : { "the network:", "network:", "[the network]", "news:", "breaking news:", "breaking:" }) {
+                if (Util::Lower(line).starts_with(prefix)) line = Util::Trim(line.substr(std::strlen(prefix)));
+            }
+            while (!line.empty() && line.back() == '*') line.pop_back();
+            if (line.size() > 1 && line.front() == '"' && line.back() == '"') line = Util::Trim(line.substr(1, line.size() - 2));
+            if (line.size() < 12) continue;
+            if (line.size() > 300) line = line.substr(0, 300);
+            return { Line{ "", line, false, "", "", "news" } };
+        }
+        return {};
     }
 
     // ---- repeats ------------------------------------------------------------------------------------------------
@@ -906,6 +936,103 @@ namespace
     }
 
     // Game thread: what the template needs, from the game and the chat as they are now.
+    // Whether a text names someone: the whole name, or a first name of four letters or more as a word of its own.
+    bool Names(const std::string& a_lowerText, const std::string& a_name)
+    {
+        if (a_lowerText.empty() || a_name.empty()) return false;
+        const auto key = Util::Lower(a_name);
+        if (a_lowerText.find(key) != std::string::npos) return true;
+        const auto first = key.substr(0, key.find(' '));
+        if (first.size() <= 3) return false;
+        const auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
+        for (auto at = a_lowerText.find(first); at != std::string::npos; at = a_lowerText.find(first, at + 1)) {
+            const bool before = at == 0 || !word(a_lowerText[at - 1]);
+            const bool after = at + first.size() >= a_lowerText.size() || !word(a_lowerText[at + first.size()]);
+            if (before && after) return true;
+        }
+        return false;
+    }
+
+    // Who writes this turn. Left to itself the model keeps the same few people talking (the busiest of the last lines,
+    // or the famous names with their catchphrases), so SNChatbox picks: whoever the player's line or the event names,
+    // or whoever the last line addresses (else one of the last writers to answer it), then people who have not
+    // written in the last 12 lines, from the whole channel, the Princes and the Divines seldom. Caller holds g_lock.
+    std::vector<std::string> PickSpeakers(const std::string& a_kind, const std::string& a_text, std::size_t a_count)
+    {
+        std::vector<std::string> out;
+        if (a_kind != "player" && a_kind != "event" && a_kind != "followup" && a_kind != "ambient" && a_kind != "news") return out;
+        const auto player = Util::Lower(Util::PlayerName());
+        // the dead are out at once: the roster drops them only at its next rebuild, and a death's own turn comes first
+        const auto has = [&](const std::string& a_name) {
+            return g_dead.contains(Util::Lower(a_name)) ||
+                   std::any_of(out.begin(), out.end(), [&](const std::string& o) { return Util::Lower(o) == Util::Lower(a_name); });
+        };
+        std::vector<std::string> recent;   // lowercase, oldest first
+        for (std::size_t i = g_log.size() > 12 ? g_log.size() - 12 : 0; i < g_log.size(); ++i) {
+            if (!g_log[i].who.empty() && Util::Lower(g_log[i].who) != player) recent.push_back(Util::Lower(g_log[i].who));
+        }
+        if (a_kind == "news") {   // whom the news is about: people of flesh and blood not in the last news either
+            for (std::size_t i = g_log.size() > 40 ? g_log.size() - 40 : 0; i < g_log.size(); ++i) {
+                if (g_log[i].type != "news") continue;
+                const auto text = Util::Lower(g_log[i].text);
+                for (const auto& m : g_roster) {
+                    if (Names(text, m.name)) recent.push_back(Util::Lower(m.name));
+                }
+            }
+            a_count = 2;
+        }
+        if (a_kind == "player" || a_kind == "event") {
+            const auto text = Util::Lower(a_text);
+            for (const auto& m : g_roster) {
+                if (out.size() >= 2) break;
+                if (Names(text, m.name) && !has(m.name)) out.push_back(m.name);
+            }
+        } else if (a_kind == "followup" && !g_log.empty()) {
+            const auto& last = g_log.back();
+            const auto text = Util::Lower(last.text);
+            for (const auto& m : g_roster) {   // whoever the last line names (news included), alive
+                if (Util::Lower(m.name) != Util::Lower(last.who) && Names(text, m.name) && !has(m.name)) {
+                    out.push_back(m.name);
+                    break;
+                }
+            }
+            if (out.empty() && !last.who.empty() && Util::Lower(last.who) != player) {   // one of the writers before it answers
+                std::string best;
+                long fewest = 1000;
+                for (std::size_t i = g_log.size() > 4 ? g_log.size() - 4 : 0; i + 1 < g_log.size(); ++i) {
+                    const auto who = Util::Lower(g_log[i].who);
+                    if (who.empty() || who == player || who == Util::Lower(last.who)) continue;
+                    const auto n = std::count(recent.begin(), recent.end(), who);
+                    if (n < fewest) {
+                        fewest = static_cast<long>(n);
+                        best = g_log[i].who;
+                    }
+                }
+                for (const auto& m : g_roster) {
+                    if (!best.empty() && Util::Lower(m.name) == Util::Lower(best) && !has(m.name)) out.push_back(m.name);
+                }
+            }
+        }
+        std::vector<const Member*> pool;
+        std::vector<double> weights;
+        for (const auto& m : g_roster) {
+            const auto key = Util::Lower(m.name);
+            if (key == player || has(m.name) || std::find(recent.begin(), recent.end(), key) != recent.end()) continue;
+            if (a_kind == "news" && m.group == "divine") continue;
+            pool.push_back(&m);
+            weights.push_back(m.group == "divine" ? 0.15 : 1.0);
+        }
+        thread_local std::mt19937 rng{ std::random_device{}() };
+        while (out.size() < a_count && !pool.empty()) {
+            std::discrete_distribution<std::size_t> d(weights.begin(), weights.end());
+            const auto i = d(rng);
+            out.push_back(pool[i]->name);
+            pool.erase(pool.begin() + static_cast<std::ptrdiff_t>(i));
+            weights.erase(weights.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+        return out;
+    }
+
     json BuildContext(const std::string& a_kind, const std::string& a_text, const std::string& a_to, const json& a_ad)
     {
         json ctx;
@@ -954,6 +1081,9 @@ namespace
         const auto lowerText = Util::Lower(a_text);
         for (std::size_t i = g_log.size() > 30 ? g_log.size() - 30 : 0; i < g_log.size(); ++i) wanted.insert(Util::Lower(g_log[i].who));
         if (!a_to.empty()) wanted.insert(Util::Lower(a_to));
+        const auto speakers = PickSpeakers(a_kind, a_text, static_cast<std::size_t>(ctx["max_lines"].get<int>()));
+        for (const auto& name : speakers) wanted.insert(Util::Lower(name));
+        ctx["speakers"] = speakers;
         for (const auto& m : g_roster) {
             const auto key = Util::Lower(m.name);
             if (m.group == "follower") followers.push_back(m.name);
@@ -972,7 +1102,7 @@ namespace
         std::map<std::string, int> counts;
         const auto player = Util::PlayerName();
         for (std::size_t i = g_log.size() > 12 ? g_log.size() - 12 : 0; i < g_log.size(); ++i) {
-            if (g_log[i].who != player) ++counts[g_log[i].who];
+            if (!g_log[i].who.empty() && g_log[i].who != player) ++counts[g_log[i].who];
         }
         std::vector<std::pair<std::string, int>> busy(counts.begin(), counts.end());
         std::erase_if(busy, [](const auto& a_p) { return a_p.second < 2; });
@@ -1007,7 +1137,20 @@ namespace
     std::vector<std::string> FocusNames(const json& a_ctx)
     {
         std::vector<std::string> out;
-        if (const auto k = a_ctx["trigger"].value("kind", std::string{}); k == "whisper" || k == "ad") return { a_ctx["trigger"].value("to", std::string{}) };
+        if (const auto k = a_ctx["trigger"].value("kind", std::string{}); k == "whisper" || k == "ad" || k == "divine") return { a_ctx["trigger"].value("to", std::string{}) };
+        if (const auto speakers = a_ctx.value("speakers", json::array()); !speakers.empty()) {   // those who write, not the Princes
+            json people = a_ctx["roster"];
+            for (const auto& m : a_ctx.value("roster_more", json::array())) people.push_back(m);
+            for (const auto& s : speakers) {
+                if (out.size() >= 3 || !s.is_string()) break;
+                bool divine = false;
+                for (const auto& m : people) {
+                    if (m.value("name", std::string{}) == s.get<std::string>() && m.value("group", std::string{}) == "divine") divine = true;
+                }
+                if (!divine) out.push_back(s.get<std::string>());
+            }
+            return out;
+        }
         const auto trigger = Util::Lower(a_ctx["trigger"].value("text", std::string{}));
         json everyone = a_ctx["roster"];
         for (const auto& m : a_ctx.value("roster_more", json::array())) everyone.push_back(m);
@@ -1081,22 +1224,27 @@ namespace
             const auto variantValue = Config::Get("wcVariant");   // another row instead of World chat's own
             auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
             if (variant.empty()) variant = kVariant;
-            const bool whisper = kind == "whisper", ad = kind == "ad";
-            const int maxLines = whisper ? 2 : ad ? 1 : ctx.value("max_lines", 3);
+            const bool whisper = kind == "whisper", ad = kind == "ad", news = kind == "news", divine = kind == "divine";
+            const int maxLines = whisper ? 2 : (ad || news || divine) ? 1 : ctx.value("max_lines", 3);
             const json adInfo = ctx["trigger"].value("ad", json::object());
             const auto to = ctx["trigger"].value("to", std::string{});
             const auto asked = ctx["trigger"].value("text", std::string{});
             logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
-                ctx["roster"].size(), ctx["chat"].size(), ctx["events"].size(), variant);
+                ctx.value("roster_total", ctx["roster"].size()), ctx["chat"].size(), ctx["events"].size(), variant);
+            if (const auto speakers = ctx.value("speakers", json::array()); !speakers.empty()) {
+                std::string names;
+                for (const auto& n : speakers) names += (names.empty() ? "" : ", ") + n.get<std::string>();
+                logger::debug("World chat: this turn's writers: {}", names);
+            }
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
-                [maxLines, kind, whisper, ad, adInfo, to, asked](const char* a_response, int a_success) {
+                [maxLines, kind, whisper, ad, news, divine, adInfo, to, asked](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
                         Finish(false);
                         return;
                     }
-                    auto lines = Parse(text, maxLines, whisper || ad ? to : std::string{});
+                    auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine ? to : std::string{});
                     if (whisper) {
                         for (auto& l : lines) l.with = to;
                     }
@@ -1175,8 +1323,8 @@ namespace
             const auto start = burst.size() > 10 ? burst.size() - 10 : 0;
             std::set<std::string> speakers;
             for (std::size_t i = start; i < burst.size(); ++i) {
-                text += "\n" + burst[i].who + ": " + burst[i].text;
-                if (!burst[i].player && burst[i].group != "divine") speakers.insert(burst[i].who);
+                text += "\n" + (burst[i].who.empty() ? "[" + std::string(TypeTag(burst[i].type)) + "] " : burst[i].who + ": ") + burst[i].text;
+                if (!burst[i].who.empty() && !burst[i].player && burst[i].group != "divine") speakers.insert(burst[i].who);
             }
             std::set<std::uint32_t> owners(followerRefs.begin(), followerRefs.end());
             for (const auto& name : speakers) {
@@ -1290,6 +1438,54 @@ namespace
 
     std::unordered_map<std::string, Clock::time_point> g_questSeen;
 
+    // An occupation for a Hardcore announcement, as WoW names a class: from the person's role in the channel, what
+    // they sell or teach, or their class; "Citizen" when nothing says more.
+    std::string Occupation(RE::TESNPC* a_base, const std::string& a_name)
+    {
+        std::string text;
+        {
+            std::scoped_lock lock(g_lock);
+            for (const auto& m : g_roster) {
+                if (Util::Lower(m.name) == Util::Lower(a_name)) text += " " + Util::Lower(m.role);
+            }
+            if (a_base) {
+                if (const auto it = g_vendorInfo.find(a_base->GetFormID()); it != g_vendorInfo.end()) text += " " + Util::Lower(it->second.role);
+            }
+        }
+        std::string cls = a_base && a_base->npcClass && a_base->npcClass->GetName() ? Util::GameText(a_base->npcClass->GetName()) : "";
+        text += " " + Util::Lower(cls);
+        static constexpr std::pair<const char*, const char*> kWords[] = { { "high king", "High King" }, { "jarl", "Jarl" },
+            { "steward", "Steward" }, { "housecarl", "Housecarl" }, { "court wizard", "Court Wizard" }, { "thane", "Thane" },
+            { "emissary", "Emissary" }, { "legate", "Legate" }, { "general", "General" }, { "daedric prince", "Daedric Prince" },
+            { "bard", "Bard" }, { "blacksmith", "Blacksmith" }, { "smith", "Blacksmith" }, { "innkeeper", "Innkeeper" },
+            { "alchemist", "Alchemist" }, { "priest", "Priest" }, { "carriage", "Carriage Driver" }, { "stablemaster", "Stablemaster" },
+            { "sword for hire", "Sellsword" }, { "sellsword", "Sellsword" }, { "fence", "Fence" }, { "merchant", "Merchant" },
+            { "trainer", "Trainer" }, { "vampire", "Vampire" }, { "assassin", "Assassin" }, { "thief", "Thief" },
+            { "companion", "Companion" }, { "mage", "Mage" }, { "wizard", "Wizard" }, { "scholar", "Scholar" },
+            { "hunter", "Hunter" }, { "farmer", "Farmer" }, { "miner", "Miner" }, { "guard", "Guard" }, { "soldier", "Soldier" },
+            { "warrior", "Warrior" }, { "archer", "Archer" } };
+        for (const auto& [word, title] : kWords) {
+            if (text.find(word) != std::string::npos) return title;
+        }
+        return "Citizen";
+    }
+
+    // A WoW Hardcore style death announcement: "Nazeem the level 9 Redguard Merchant has been slain by Uthgerd the
+    // Unbroken in Whiterun!" Game thread.
+    std::string HardcoreLine(RE::Actor* a_victim, RE::TESNPC* a_base, const std::string& a_name, const std::string& a_killer)
+    {
+        std::string race;
+        if (auto* r = a_victim->GetRace(); r && r->GetName() && *r->GetName()) race = Util::GameText(r->GetName());
+        std::string place;
+        auto* loc = a_victim->GetCurrentLocation();
+        for (int i = 0; loc && place.empty() && i < 4; ++i, loc = loc->parentLoc) {
+            if (loc->GetName() && *loc->GetName()) place = Util::GameText(loc->GetName());
+        }
+        std::string text = a_name + " the level " + std::to_string(a_victim->GetLevel()) + " " + (race.empty() ? "" : race + " ") +
+                           Occupation(a_base, a_name) + (a_killer.empty() ? " has died" : " has been slain by " + a_killer);
+        return text + (place.empty() ? "" : " in " + place) + "!";
+    }
+
     void HandleSnEvent(const json& a_ev)
     {
         const auto type = Str(a_ev, "type");
@@ -1330,12 +1526,19 @@ namespace
                 std::scoped_lock lock(g_lock);
                 g_dead.insert(Util::Lower(name));
             }
-            AddEvent(name + (killer.empty() ? " died." : " was killed by " + killer + "."));
             logger::info("World chat: {} died{}", name, member ? " (leaves the channel)" : "");
+            // A death is a spoiler: unless wcEventDeaths is on, a member only "left the channel" and nobody talks of it.
+            if (!Flag("wcEventDeaths")) {
+                if (member) Post(Line{ "", name + " left the channel.", false, "", "", "system" });
+                return;
+            }
+            Post(Line{ "", HardcoreLine(victim, base, name, killer), false, "", "", "hardcore" });
+            AddEvent(name + (killer.empty() ? " died." : " was killed by " + killer + "."));
             return;
         }
         // SNC:SN-WORLD-EVENTS: SkyrimNet event types (and data fields) World chat reacts to.
         if (type == "quest_start_stop" || type == "quest_stage") {
+            if (!Flag("wcEventQuests")) return;
             const auto quest = Str(data, "quest");
             if (quest.empty() || Util::Lower(quest).starts_with("misc")) return;
             const auto now = Clock::now();
@@ -1350,6 +1553,7 @@ namespace
             return;
         }
         if (type == "dragon_soul") {
+            if (!Flag("wcEventDragonSouls")) return;
             auto dragon = Str(data, "dragon_name");
             AddEvent(player + " absorbed the soul of " + (dragon.empty() ? std::string("a dragon") : dragon) + ".");
         }
@@ -1377,6 +1581,18 @@ namespace
     {
         const float minutes = Num("wcAmbientMinutes");
         g_nextAmbient = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
+    }
+
+    void ScheduleNews()
+    {
+        const float minutes = Flag("wcNews") ? Num("wcNewsMinutes") : 0.0f;
+        g_nextNews = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
+    }
+
+    void ScheduleDivine()
+    {
+        const float minutes = Flag("wcDivineComments") && Flag("wcDivines") ? Num("wcDivineMinutes") : 0.0f;
+        g_nextDivine = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
     }
 
     void ScheduleAd()
@@ -1823,6 +2039,52 @@ namespace
     }
 
     // Game thread: someone to advertise and what: a quest giver, a service or a merchant or trainer, in random order.
+    // A Prince or a Divine of the channel and the mortal they speak of: the player for a deed of theirs (a quest, a
+    // dragon soul), else someone the last news or happenings named, else anyone in the channel, by what they are
+    // known for. Game thread.
+    std::optional<json> PickDivine()
+    {
+        RebuildRoster();
+        std::scoped_lock lock(g_lock);
+        std::vector<const Member*> gods, mortals;
+        for (const auto& m : g_roster) {
+            if (g_dead.contains(Util::Lower(m.name))) continue;
+            (m.group == "divine" ? gods : mortals).push_back(&m);
+        }
+        if (gods.empty()) return std::nullopt;
+        const auto* god = gods[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(gods.size()) - 0.001f))];
+        const auto player = Util::PlayerName();
+        std::vector<std::string> playerDeeds;
+        std::vector<std::pair<std::string, std::string>> others;   // name, deed
+        for (const auto& e : g_events) {
+            if (Names(Util::Lower(e), player)) playerDeeds.push_back(e);
+            for (const auto* m : mortals) {
+                if (Names(Util::Lower(e), m->name)) others.emplace_back(m->name, e);
+            }
+        }
+        for (std::size_t i = g_log.size() > 40 ? g_log.size() - 40 : 0; i < g_log.size(); ++i) {
+            if (g_log[i].type != "news") continue;
+            for (const auto* m : mortals) {
+                if (Names(Util::Lower(g_log[i].text), m->name)) others.emplace_back(m->name, g_log[i].text);
+            }
+        }
+        std::string target, deed;
+        if (!playerDeeds.empty() && (others.empty() || Rand(0.0f, 1.0f) < 0.5f)) {
+            target = player;
+            deed = playerDeeds.back();
+        } else if (!others.empty()) {
+            const auto n = std::min<std::size_t>(others.size(), 3);   // one of the latest
+            const auto& o = others[others.size() - 1 - static_cast<std::size_t>(Rand(0.0f, static_cast<float>(n) - 0.001f))];
+            target = o.first;
+            deed = o.second;
+        } else if (!mortals.empty()) {
+            target = mortals[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(mortals.size()) - 0.001f))]->name;
+        } else {
+            target = player;
+        }
+        return json{ { "god", god->name }, { "target", target }, { "deed", deed } };
+    }
+
     std::optional<json> PickAd()
     {
         std::vector<int> order = { 0, 1, 2 };   // 0 trade, 1 service, 2 quest
@@ -1919,7 +2181,8 @@ namespace
         if (turnDone) {
             std::scoped_lock lock(g_lock);
             if (g_lastKind != "followup") g_followups = 0;
-            const float chance = Num("wcMomentum") / 100.0f * std::pow(0.6f, static_cast<float>(g_followups));
+            float chance = Num("wcMomentum") / 100.0f * std::pow(0.6f, static_cast<float>(g_followups));
+            if (g_postingKind == "news" || g_postingKind == "divine") chance = std::max(chance, 0.7f);   // those it is about answer
             if (g_followups < 4 && Rand(0.0f, 1.0f) < chance) {
                 g_followupAt = now + Seconds(Rand(12.0f, 40.0f));
                 ++g_followups;
@@ -1974,6 +2237,14 @@ namespace
                     kind = "ad";
                     g_followups = 0;
                     ScheduleAd();
+                } else if (now >= g_nextNews) {
+                    kind = "news";
+                    g_followups = 0;
+                    ScheduleNews();
+                } else if (now >= g_nextDivine) {
+                    kind = "divine";
+                    g_followups = 0;
+                    ScheduleDivine();
                 } else if (now >= g_nextAmbient) {
                     kind = "ambient";
                     g_followups = 0;
@@ -1992,6 +2263,15 @@ namespace
                 return;
             }
             StartTurn(kind, "", ad->value("name", std::string{}), *ad);
+            return;
+        }
+        if (kind == "divine") {
+            const auto pick = PickDivine();
+            if (!pick) {
+                logger::debug("World chat: no Prince or Divine in the channel to speak");
+                return;
+            }
+            StartTurn(kind, "", pick->value("god", std::string{}), *pick);
             return;
         }
         StartTurn(kind, text, to);
@@ -2120,6 +2400,9 @@ namespace WorldChat
             whispers.assign(g_whispers.begin() + static_cast<std::ptrdiff_t>(wstart), g_whispers.end());
             g_nextAmbient = Clock::now() + Seconds(Rand(60.0f, 150.0f));
             g_nextAd = Flag("wcAds") && Num("wcAdMinutes") > 0.0f ? Clock::now() + Seconds(Rand(90.0f, 240.0f)) : Clock::time_point::max();
+            g_nextNews = Flag("wcNews") && Num("wcNewsMinutes") > 0.0f ? Clock::now() + Seconds(Rand(180.0f, 420.0f)) : Clock::time_point::max();
+            g_nextDivine = Flag("wcDivineComments") && Flag("wcDivines") && Num("wcDivineMinutes") > 0.0f
+                               ? Clock::now() + Seconds(Rand(300.0f, 720.0f)) : Clock::time_point::max();
             g_lastEventTurn = Clock::now();
         }
         for (const auto& l : back) {
@@ -2273,6 +2556,14 @@ namespace WorldChat
         if (a_key == "wcAds" || a_key == "wcAdMinutes") {
             std::scoped_lock lock(g_lock);
             ScheduleAd();
+        }
+        if (a_key == "wcNews" || a_key == "wcNewsMinutes") {
+            std::scoped_lock lock(g_lock);
+            ScheduleNews();
+        }
+        if (a_key == "wcDivineComments" || a_key == "wcDivineMinutes" || a_key == "wcDivines") {
+            std::scoped_lock lock(g_lock);
+            ScheduleDivine();
         }
         Util::RunOnGameThread([]() { RebuildRoster(); });
     }

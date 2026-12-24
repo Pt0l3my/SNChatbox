@@ -1,14 +1,24 @@
-{# SNChatbox World chat, user block: what to write this turn (a player message, a whisper, an ad, an event...). #}
+{# SNChatbox World chat, user block: what to write this turn (a player message, a whisper, an ad, an event...).
+   speakers: who writes this turn, picked by SNChatbox (whoever was addressed, then people who have not spoken lately). #}
 {% if render_mode == "user" %}
 
 {% if trigger.kind == "whisper" %}This is a whisper, not World: a private message between {{ player_name }} and {{ trigger.to }} that nobody else sees.
 {% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}{{ player_name }} just whispered to {{ trigger.to }}: "{{ trigger.text }}"
 Only {{ trigger.to }} answers, privately and in their own way, in 1 or 2 short messages, each as
 {{ trigger.to }}: message
-No chat type in a whisper. Nobody else writes.
+with nothing in front of the name: no chat type and no [Whisper] tag. Nobody else writes.
+{% else if trigger.kind == "news" %}The Network itself posts a piece of news, as it does now and then: harmless gossip about {% for s in speakers %}{{ s }}{% if not loop.is_last %}{{ " or " }}{% endif %}{% endfor %}{{ " (one of them, or both together)." }} Something small and everyday, true to who they are in Elder Scrolls lore and to where they live, told like juicy tabloid gossip: a mishap, an embarrassment, a feud, a scandal, a rumour, and how they took it. Others from the channel may be part of it. Only people, places and things of Tamriel; it changes nothing in the world and gives away no quest. For the tone (write a new one, never these):
+[News] Maven Black-Briar was served watered-down mead at the Bee and Barb, and she is furious!
+[News] Hulda threw Mikael out of the Bannered Mare for singing a lewd song about Carlotta. Carlotta wants him banned.
+Write exactly one line, as
+[News] <the news in the Network's own lively voice, one or two sentences, under 35 words, no slang>
+Nobody writes a message: only the news.
+{% else if trigger.kind == "divine" %}{{ trigger.to }} speaks into the hum, as the Princes and the Divines do now and then, about a mortal: {{ trigger.ad.target }}.{% if trigger.ad.deed != "" %}{{ " What it is about: " }}{{ trigger.ad.deed }}{% else %}{{ " About what " }}{{ trigger.ad.target }}{{ " is known for, or has been up to." }}{% endif %}{{ "\n" }}Write exactly one message, as
+[Chat] {{ trigger.to }}: <a comment true to {{ trigger.to }}'s sphere and manner (praise, mockery, a warning, a temptation, a cryptic omen) that names or addresses {{ trigger.ad.target }}, so everyone knows who is meant>
+Mortals do not answer in this message. Nobody else writes.
 {% else if trigger.kind == "ad" and trigger.ad.type == "quest" %}{{ trigger.to }}{% if trigger.ad.where != "" %}{{ " of " }}{{ trigger.ad.where }}{% endif %}{{ " posts in World" }} looking for help, as players post requests in a WoW chat. {{ trigger.to }} may not be in the list above; write as them all the same.
 {% if trigger.ad.quest != "" %}It is about what the journal calls "{{ trigger.ad.quest }}". {% endif %}Asked in person, they would say: "{{ trigger.ad.pitch }}"{% if trigger.ad.line != "" %}{{ " The offer of help: " }}"{{ trigger.ad.line }}"{% endif %}{% if trigger.ad.reply != "" %}{{ " Their answer: " }}"{{ trigger.ad.reply }}"{% endif %}{{ "\n" }}Write exactly one message, as
-[LFM] {{ trigger.to }}: <their request in their own voice: what happened or what they need, and that whoever helps should find them{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}>
+[LFM] {{ trigger.to }}: <their request in their own voice, under 25 words: what happened or what they need, and that whoever helps should find them{% if trigger.ad.where != "" %}{{ " in " }}{{ trigger.ad.where }}{% endif %}>
 Say only what they would tell strangers; no quest names, no game terms. Use [Defense] instead if it is about a threat to a place, [Guild] if it is a guild looking for members. If it is not a request for help (a lesson, a rumour, a pointer to a guild), post about that in their voice under the type that fits.
 Nobody else writes.
 {% else if trigger.kind == "ad" and trigger.ad.type == "service" %}{{ trigger.to }} advertises in World, as players and vendors do in a WoW trade chat. {{ trigger.to }} may not be in the list above; write as them all the same.
@@ -35,5 +45,6 @@ Those it concerns, or who have an opinion on it, bring it up in World.
 {% else if trigger.kind == "followup" %}The conversation goes on: someone answers the last messages with something new, or another person chimes in. Nothing already said is said again.
 {% else %}World has been quiet for a while. Someone starts something new: gossip, a complaint, a question, a boast, an offer, recruiting for a task, news from their hold, or a jab at a rival.
 {% endif %}
-Write the next messages now.
+{% if length(default(speakers, [])) > 0 and trigger.kind != "whisper" and trigger.kind != "ad" and trigger.kind != "news" and trigger.kind != "divine" %}This time the messages come from {% for s in speakers %}{{ s }}{% if not loop.is_last %}, {% endif %}{% endfor %}: at most one message each, in any order, and nobody else.
+{% endif %}Write the next messages now.
 {% endif %}

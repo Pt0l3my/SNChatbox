@@ -5,11 +5,14 @@
    roster [{name, role, group, label}] (at most the "people in a prompt" setting, a sample that changes every quarter
    hour so a server's prompt cache keeps the system block), roster_total, roster_more [labels] (people of the channel
    who matter this turn but are not in the sample), followers [names], profiles [{name, uuid}],
-   chat [{who, text, tag}], events [text], trigger {kind, text, to, ad} (kind: player | event | followup | ambient |
-   whisper | ad; to: whom the player whispered, or who advertises; ad {type sell|train|service|quest, name, item,
-   price, skill, tier, place, area, where, service, facts, quest, misc, pitch, line, reply}), whispers [{who, text}],
+   chat [{who, text, tag}] (who empty: the Network's own line, tag News, Channel or Hardcore), events [text],
+   trigger {kind, text, to, ad} (kind: player | event | followup | ambient | whisper | ad | news | divine; to: whom
+   the player whispered, who advertises, or the Prince or Divine who speaks; ad {type sell|train|service|quest, name,
+   item, price, skill, tier, place, area, where, service, facts, quest, misc, pitch, line, reply}, or for divine
+   {god, target, deed}), whispers [{who, text}],
    max_lines, styles {wow, brainrot, emoji, ascii}, skyrim_emojis [{code, meaning}], network {aware, lore},
-   lore_text. The answer is read as "[Type] Name: message" lines; any other line is dropped. Line breaks come from
+   lore_text, speakers [names] (who writes this turn, picked by SNChatbox: whoever is addressed, then people who have
+   not written lately; for news, whom it is about; empty for whispers, ads and divine). The answer is read as "[Type] Name: message" lines; any other line is dropped. Line breaks come from
    text or {{ "\n" }}, never from the end of a tag, so it reads the same with or without block trimming. #}
 [ system ]
 {{ render_subcomponent("snchatbox_world", "system") }}

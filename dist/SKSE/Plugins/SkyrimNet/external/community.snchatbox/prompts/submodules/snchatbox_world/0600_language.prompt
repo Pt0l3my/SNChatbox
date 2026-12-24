@@ -8,7 +8,7 @@ Gamer and Twitch slang too: poggers, pog, PogChamp, sadge, copium, hopium, kekw,
 {% endif %}{% if styles.wow or styles.brainrot %}
 
 ## Using slang
-Slang adds emphasis and flavour to what someone means; it never replaces saying something, and nobody sprinkles it in for its own sake. Most messages carry one slang word or none, some are written straight. Nobody ends every message with the same tag (lol, lmao, fr fr, no cap), and no word turns up in every other line. Each person sticks to a few favourites of their own, and the stiff, the old and the proud use little or none.
+Slang adds emphasis and flavour to what someone means; it never replaces saying something, and nobody sprinkles it in for its own sake. Most messages carry one slang word or none, some are written straight. Nobody ends every message with the same tag (lol, lmao, fr fr, no cap). No slang word comes twice in one answer, nor one that is already in the last few messages of the channel. Each person sticks to a few favourites of their own, and the stiff, the old and the proud use little or none.
 {% endif %}{% if styles.brainrot %}
 
 ## Chat language: brainrot

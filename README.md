@@ -115,6 +115,28 @@ also someone not in the channel. Whispering the dead gets WoW's "No player named
 whispering someone you ignore is refused. Whispers never reach World chat, and with "They remember the chat" on each
 whisper becomes a memory for the one you whispered.
 
+**What happens in the world.** World chat hears of a few things through SkyrimNet's events, each with its own switch
+(SKSE Menu Framework > SNChatbox > World chat > How much they talk):
+- **Your quests** (on): quests you take up, move on or end; misc tasks are left out.
+- **Dragon souls** (on): each soul you absorb.
+- **Deaths** (off, as a death is a spoiler): with it off, a member of the channel who dies only "left the channel"
+  (in system yellow) and nobody talks of it. With it on, every notable death is announced the WoW Hardcore way, in
+  red: `[Hardcore] Nazeem the level 9 Redguard Merchant has been slain by Uthgerd the Unbroken in Whiterun!` (level
+  and race from the game; the occupation from their role, what they sell or teach, or their class), and talked about.
+
+Each becomes a line in the recent happenings every turn sees (the last 12, saved with the game), and new ones get a
+turn of their own, at most every 2 minutes: those it names answer first. Of your talks with NPCs it only notes who you
+talked to (they join "met"); what is said, and NPCs talking among themselves, stay out.
+
+**Network news.** About every 8 minutes the Network itself posts a piece of harmless gossip about two people of the
+channel who were not in the news lately, in orange: `[News] Maven Black-Briar was served watered-down mead at the Bee
+and Barb, and she is furious!` Small, everyday and in character; it changes nothing in the game and gives away no
+quest. After news those it names are the first to answer.
+
+**Gods and Princes on mortals.** About every 15 minutes a Daedric Prince or a Divine in the channel speaks of one
+mortal, true to their sphere: you, for a recent deed (a quest, a dragon soul), else someone the latest news or
+happenings named, else anyone in the channel for what they are known for. Mortals may answer.
+
 **Merchants and trainers.** Skyrim's merchants post WTS ads in World for an item from their actual stock at its value,
 and trainers offer their skill and level, about every few minutes:
 
@@ -203,9 +225,16 @@ ones plus 32 Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusr
 translator rewrites one NPC's spoken line at a time and offers no call to other plugins, so World chat has the model
 write in the chosen style directly, in the same call that writes the messages.
 
+**Who writes each turn.** Left to itself the model keeps the same few people talking (the busiest of the last lines, or
+the famous names with their catchphrases), so SNChatbox picks the writers of each turn (as many as the line limit):
+whoever your line or the event names, or whoever the last line addresses (else one of the last writers, to answer it),
+then people who have not written in the last 12 lines, from the whole channel, the Princes and the Divines seldom. The
+prompt names them and nobody else writes; their SkyrimNet speech styles go with it. Whispers and ads are unchanged.
+
 **No repeats.** The chat history goes to the model numbered, as already posted, with who has talked most lately, and
 the prompt asks for something new in every message and for subjects to be let go after a few exchanges (after two
-follow-ups in a row, someone starts something new). The plugin also drops any message that repeats one of the last
+follow-ups in a row, someone starts something new). Famous lines (the Cloud District, an arrow to the knee) are kept
+rare, and no slang word comes twice in one answer. The plugin also drops any message that repeats one of the last
 80, word for word or nearly (most of the same words: 60% from the same person, 75% from anyone), before it is posted.
 
 **Special characters.** Names, places and items from the game are converted to UTF-8 when the game has them in its
@@ -235,7 +264,11 @@ switched off.
 | `worldChat` | true | World chat on or off |
 | `wcAmbientMinutes` | 5 | About how often someone starts a topic on their own (0 = never) |
 | `wcReplyToPlayer` | true | Answer you when you write in World |
-| `wcReactToEvents` | true | Talk about quests, notable deaths and dragon souls |
+| `wcReactToEvents` | true | Talk about what happens (the three below) |
+| `wcEventQuests`, `wcEventDragonSouls` | true | Your quests; dragon souls you absorb |
+| `wcEventDeaths` | false | Deaths: Hardcore announcement and talk (spoilers); off: "X left the channel." only |
+| `wcNews`, `wcNewsMinutes` | true, 8 | Network news about people in the channel, about every so many minutes |
+| `wcDivineComments`, `wcDivineMinutes` | true, 15 | A Prince or a Divine speaks of a mortal, about every so many minutes |
 | `wcEventCooldown` | 2 | Minutes between event turns (0.5 to 15) |
 | `wcMomentum` | 40 | Chance in % that a conversation goes on after a turn, lower each time |
 | `wcMaxLines` | 3 | Messages one turn writes at most (1 to 6) |

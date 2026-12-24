@@ -221,6 +221,11 @@ body.pal-wow #mode { color: var(--player); }
 .cat-world { --c: var(--world); }
 .msg.cat-world .txt { color: var(--world); }
 .msg .chan { color: var(--world); margin-right: 0.3em; }
+/* The Network's own lines: [News] gossip in WoW's raid-warning orange, channel notices in system yellow, Hardcore
+   death announcements in red. No name, as WoW's system messages. */
+.msg.cat-world.wt-news .chan, .msg.cat-world.wt-news .txt { color: #ff9a3c; font-style: normal; }
+.msg.cat-world.wt-system .txt { color: #ffff00; font-style: normal; }
+.msg.cat-world.wt-hardcore .chan, .msg.cat-world.wt-hardcore .txt { color: #ff4040; font-style: normal; }
 .msg .wname { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.02em; color: var(--npc); }
 .msg .wname.you { color: var(--player); }
 .msg .wname.divine { color: var(--legendary); }
@@ -1102,9 +1107,20 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
     for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
     return CLASS_COLORS[h % CLASS_COLORS.length];
   }
+  var NETWORK_LINES = { news: '[News]', system: '', hardcore: '[Hardcore]' };
   function worldLine(el, m) {
     var who = m.speaker || '?';
     el.dataset.who = 'world:';   // a World chat run reads as one block, set apart from the lines around it
+    var kind = String(m.target || '').split(':')[0];
+    if (NETWORK_LINES.hasOwnProperty(kind)) {   // the Network's own line: news, "X left the channel.", a Hardcore death
+      el.classList.add('wt-' + kind);
+      if (NETWORK_LINES[kind]) el.appendChild(span('chan', NETWORK_LINES[kind]));
+      var ntxt = span('txt', '');
+      appendWorldText(ntxt, String(m.text));
+      el.appendChild(ntxt);
+      if (!lineVisible(m.cat)) el.style.display = 'none';
+      return el;
+    }
     var wt = worldTarget(m.target);
     el.classList.add('wt-' + wt.type);
     el.appendChild(span('chan', '[' + WORLD_TYPES[wt.type] + ']'));
@@ -1861,6 +1877,9 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest { display:
           { cat: 'world', speaker: 'Elisif the Fair', text: '@Ulfric u killed my husband with a shout. ratio + L', time: Date.now() - 7000 },
           { cat: 'world', speaker: 'Sheogorath', target: 'divine', text: 'Cheese for everyone! :cheese::cheese::cheese: 🧀', time: Date.now() - 6000 },
           { cat: 'world', speaker: 'Dragonborn', target: 'trade:you', text: 'wts sweetrolls :sweetroll: pst', time: Date.now() - 5000 },
+          { cat: 'world', speaker: '', target: 'news', text: 'Maven Black-Briar was served watered-down mead at the Bee and Barb, and she is furious!', time: Date.now() - 4900 },
+          { cat: 'world', speaker: '', target: 'system', text: 'Nazeem left the channel.', time: Date.now() - 4850 },
+          { cat: 'world', speaker: '', target: 'hardcore', text: 'Nazeem the level 9 Redguard Merchant has been slain by Uthgerd the Unbroken in Whiterun!', time: Date.now() - 4840 },
           { cat: 'world', speaker: 'Irileth', target: 'defense', text: 'DRAGON at the Western Watchtower, every guard to the walls!! :dragon: :sword:', time: Date.now() - 4800 },
           { cat: 'world', speaker: 'Sheogorath', target: 'chat:divine', text: 'Lovely day for a bucket hat ¯\\_(ツ)_/¯ :bucket: :wabbajack:', time: Date.now() - 4600 },
           { cat: 'world', speaker: 'Lydia', target: 'chat', text: 'Arcadia\u2019s café owes me 3 septims (╯°□°)╯︵ ┻━┻ ಠ_ಠ', time: Date.now() - 4500 },

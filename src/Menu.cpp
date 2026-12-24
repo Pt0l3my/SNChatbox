@@ -321,11 +321,31 @@ namespace
             "About this often, someone starts a topic on their own (0 = never). Waits while the game is paused.", true);
         Toggle(v, "wcReplyToPlayer", "Answer you", "When you write in World, those addressed (or with something to say) answer.");
         Toggle(v, "wcReactToEvents", "Talk about what happens",
-            "Quests you take up, move on or end, notable deaths and dragon souls you absorb get talked about by those "
-            "they concern.");
+            "What happens (below) gets talked about by those it concerns, and is known to everyone in the channel.");
         BeginDisabled(!v.value("wcReactToEvents", true));
         Slider(v, "wcEventCooldown", "At most once every", 0.5f, 15.0f, "%.1f min", false,
             "Events that happen sooner wait and are talked about together.", true);
+        Toggle(v, "wcEventQuests", "Your quests", "Quests you take up, move on or end (misc tasks left out).");
+        Toggle(v, "wcEventDragonSouls", "Dragon souls", "Dragon souls you absorb.");
+        Toggle(v, "wcEventDeaths", "Deaths (spoilers)",
+            "Off: when someone in the channel dies, World chat only says they left the channel, and nobody talks of it. "
+            "On: every notable death is announced the WoW Hardcore way (\"Nazeem the level 9 Redguard Merchant has been "
+            "slain by Uthgerd the Unbroken in Whiterun!\") and talked about. A spoiler for deaths you have not seen.");
+        EndDisabled();
+        Toggle(v, "wcNews", "Network news",
+            "Now and then the Network itself posts harmless gossip about people in the channel (Maven got watered-down "
+            "mead at the Bee and Barb and is furious!), and those it is about may answer. It changes nothing in the game.");
+        BeginDisabled(!v.value("wcNews", true));
+        Slider(v, "wcNewsMinutes", "News about every", 0.0f, 30.0f, "%.1f min", false,
+            "About this often (0 = never). Waits while the game is paused.", true);
+        EndDisabled();
+        Toggle(v, "wcDivineComments", "Gods and Princes comment on mortals",
+            "Now and then a Daedric Prince or a Divine in the channel speaks of a mortal: you, for a deed of yours (a "
+            "quest, a dragon soul), or someone the news or the happenings named, true to their sphere. Needs the Daedric "
+            "Princes and Divines in the channel.");
+        BeginDisabled(!v.value("wcDivineComments", true));
+        Slider(v, "wcDivineMinutes", "One about every", 0.0f, 60.0f, "%.1f min", false,
+            "About this often (0 = never). Waits while the game is paused.", true);
         EndDisabled();
         Slider(v, "wcMomentum", "Conversations go on", 0.0f, 90.0f, "%.0f%%", true,
             "The chance that, after a few messages, someone answers or chimes in again (lower each time).");

@@ -21,7 +21,7 @@ BASE = {
                {"name": "Ulfric Stormcloak", "role": "Jarl of Windhelm", "group": "court"},
                {"name": "Lydia", "role": "follower of Dragonborn", "group": "follower"},
                {"name": "Sheogorath", "role": "Daedric Prince of madness", "group": "divine"}],
-    "roster_total": 4, "roster_more": [], "talkative": [], "followups": 0,
+    "roster_total": 4, "roster_more": [], "talkative": [], "followups": 0, "speakers": [],
     "followers": ["Lydia"], "profiles": [{"name": "Ulfric Stormcloak", "uuid": 12345678901234567}],
     "chat": [{"who": "Ulfric Stormcloak", "text": "skyrim belongs to the nords", "tag": "Chat"}, {"who": "Dragonborn", "text": "lol", "tag": "Trade"}],
     "events": ["Dragonborn absorbed the soul of a dragon."],
@@ -63,14 +63,15 @@ check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf th
       "\n## Output\n", "\nThe World channel so far (oldest first, newest last). All of it is already posted", "## How some of them speak\n", "never write for Dragonborn",
       'Dragonborn just wrote in World: "who wants to buy cheese"', "\n#1 [Chat] Ulfric Stormcloak: skyrim belongs to the nords\n#2 [Trade] Dragonborn: lol\n",
       "\n## Chat types\n", "- [Trade]: buying, selling", "- [LFM]: looking for more", "\n[Type] Name: message\n", "Answers keep the chat type",
-      "Never post a message that is already in the channel", "Subjects do not drag on", "\n## Using slang\n", "poggers", "sadge", "copium",
+      "Never post a message that is already in the channel", "Subjects do not drag on", "Famous lines and catchphrases",
+      "Spread the talk across the whole list", "a reply takes the type of the message it answers", "No slang word comes twice in one answer", "\n## Using slang\n", "poggers", "sadge", "copium",
       "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
       "<speech_style profile of 12345678901234567>", "Dwemer resonators", "carried by the Dwemer machinery beneath Skyrim", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
       absent=["brainrot", "No modern slang", "No emojis.", "## Text faces", "more; those who matter", "Also in the channel", "Talked most lately", "RENDER ERROR"])
 check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannered Mare", "to": "Ulfric Stormcloak"},
       whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
       want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
-            "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nNo chat type in a whisper. Nobody else writes."], absent=["just wrote in World"])
+            "Only Ulfric Stormcloak answers", "\nUlfric Stormcloak: message\nwith nothing in front of the name: no chat type and no [Whisper] tag. Nobody else writes."], absent=["just wrote in World"])
 SELL = {"service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": "", "type": "sell", "name": "Lucan Valerius", "item": "Steel Battleaxe", "price": 150, "skill": "", "tier": "",
         "place": "Riverwood Trader", "area": "Riverwood", "where": "Riverwood"}
 TRAIN = {"service": "", "facts": "", "fallback": "", "must": "", "quest": "", "misc": False, "pitch": "", "line": "", "reply": "", "type": "train", "name": "Faendal", "item": "", "price": 0, "skill": "Archery", "tier": "Adept",
@@ -116,7 +117,27 @@ check("hireling ad", ctx(trigger={"kind": "ad", "text": "", "to": "Jenassa", "ad
 check("big channel", ctx(roster_total=230, roster_more=[{"name": "Nazeem", "role": "a Whiterun snob", "group": "notable", "label": "Nazeem (a Whiterun snob)"}],
       talkative=[{"name": "Galmar Stone-Fist", "count": 3}, {"name": "Ulfric Stormcloak", "count": 2}]),
       want=["- and 226 more; those who matter right now are named with the chat\n", "Also in the channel and part of this: Nazeem (a Whiterun snob).\n",
-            "Talked most lately: Galmar Stone-Fist (3), Ulfric Stormcloak (2). Let others have their say"])
+            "Talked most lately: Galmar Stone-Fist (3), Ulfric Stormcloak (2). At most one of them speaks now"])
+check("picked writers", ctx(speakers=["Galmar Stone-Fist", "Klimmek", "Odahviing"]),
+      want=["\nThis time the messages come from Galmar Stone-Fist, Klimmek, Odahviing: at most one message each, in any order, and nobody else.\nWrite the next messages now."])
+check("news", ctx(speakers=["Maven Black-Briar", "Hulda"], trigger={"kind": "news", "text": "", "to": "", "ad": {}}),
+      want=["The Network itself posts a piece of news", "harmless gossip about Maven Black-Briar or Hulda (one of them, or both together)",
+            "\n[News] <the news in the Network's own lively voice", "Nobody writes a message: only the news.\n"],
+      absent=["This time the messages come from", "Write exactly one message, as\n[Chat]"])
+check("divine with a deed", ctx(trigger={"kind": "divine", "text": "", "to": "Sheogorath",
+      "ad": {"god": "Sheogorath", "target": "Dragonborn", "deed": "Dragonborn absorbed the soul of Mirmulnir."}}),
+      want=["Sheogorath speaks into the hum", "about a mortal: Dragonborn. What it is about: Dragonborn absorbed the soul of Mirmulnir.\n",
+            "\n[Chat] Sheogorath: <a comment true to Sheogorath's sphere and manner", "that names or addresses Dragonborn, so everyone knows who is meant>",
+            "Mortals do not answer in this message."],
+      absent=["This time the messages come from"])
+check("divine without a deed", ctx(trigger={"kind": "divine", "text": "", "to": "Mara", "ad": {"god": "Mara", "target": "Ysolda", "deed": ""}}),
+      want=["about a mortal: Ysolda. About what Ysolda is known for, or has been up to.\n"])
+check("network lines in the history", ctx(chat=[{"who": "", "text": "Nazeem left the channel.", "tag": "Channel"},
+      {"who": "", "text": "Maven got watered-down mead and is furious!", "tag": "News"}, {"who": "Hulda", "text": "not my mead", "tag": "Chat"}]),
+      want=["\n#1 [Channel] Nazeem left the channel.\n#2 [News] Maven got watered-down mead and is furious!\n#3 [Chat] Hulda: not my mead\n",
+            "Lines marked [News], [Channel] or [Hardcore] are the Network's own announcements"])
+check("no picked writers in a whisper", ctx(speakers=["Klimmek"], trigger={"kind": "whisper", "text": "hi", "to": "Ulfric Stormcloak"}),
+      absent=["This time the messages come from"])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])
 check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi", "## Using slang", "rent free"],
