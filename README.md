@@ -205,6 +205,12 @@ one of the last to write in World and someone they spoke of: `[Galmar Stone-Fist
 and the answer, shown a little faded. **A whisper about every** (6 minutes) sets how often; with both on, half go to
 you. Whispers become memories of those who whispered (with **Memories** on).
 
+**Asking someone to message the chat.** With **They message the chat when asked** on (the default), SkyrimNet's
+action list gets `SNChatbox_WorldChat`: ask someone in a talk to message someone ("tell your mother how you are") or to
+post in World, and they do it, in their own words, through SkyrimNet's action system (needs SkyrimNet's actions on).
+A whisper to an NPC gets an answer from that NPC a little later. Whispers you asked for always show, even with **See
+NPCs whisper to each other** off.
+
 **The name menu.** Right-click a name for Whisper, Who Is (their role and group), Mention (`@Name ` into your line)
 and Ignore or Unignore. Shift+click a name to whisper them. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
 them on the Taken out or ignored list in the in-game menu.
@@ -289,11 +295,13 @@ own 8-bit encoding (Windows-1252), so apostrophes, accents and umlauts show as t
   those who wrote in it and for your followers, and each whisper a memory for the one you whispered, so they can bring
   it up face to face.
 - **Everyone knows the network exists**: a short SkyrimNet world knowledge entry (always in every NPC's prompt, about
-  60 tokens) tells them that Skyrim's notable people share this chat. Copies left by earlier versions are removed.
+  60 tokens) tells them that Skyrim has a world chat everyone knows and anyone can join. Copies left by earlier
+  versions are removed.
 - **With a lore reason for it**: the Dwemer machinery beneath Skyrim never stopped when the Dwemer vanished.
   Blackreach and the tonal works between the old Dwemer cities still hum, and Dwemer resonators, small brass devices
-  found in the ruins, send words through that hum to every other resonator, or to a single one for a whisper. The
-  notable people each keep one; scholars like Calcelmo and the College study them without fully understanding them.
+  found in the ruins, send words through that hum to every other resonator, or to a single one for a whisper.
+  Resonators are common now, copied by smiths and sold by merchants, so anyone can join; scholars like Calcelmo and
+  the College study them without fully understanding them.
   It is already there in a new game: nothing has to be found or done first. Told to those in the chat in every turn;
   for other NPCs it is a world knowledge entry that comes up when a talk touches on it (not in every prompt).
   (Resonators and the hum are this mod's invention, built from Skyrim's Dwemer lore.)

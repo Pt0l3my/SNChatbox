@@ -239,7 +239,7 @@ body.pal-wow #mode { color: var(--player); }
 .msg .wsep.pre { margin-right: 0.3em; }
 /* NPCs whispering to each other: a little faded, and hidden unless "See NPCs whisper to each other" is on. */
 .msg.npcw { opacity: 0.6; }
-body.hide-npcw .msg.npcw { display: none !important; }
+body.hide-npcw .msg.npcw:not(.shown) { display: none !important; }
 .cat-whisper { --c: var(--whisper); }
 .msg.cat-whisper .txt, .msg.cat-whisper .wsep { color: var(--whisper); }
 .msg .name { cursor: pointer; }
@@ -1183,11 +1183,13 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   function whisperLine(el, m) {
     var who = m.speaker || '?', t = String(m.target || ''), mine = t.indexOf('to') === 0, divine = /:divine$/.test(t);
     el.dataset.who = 'world:';
-    if (t.indexOf('npc:') === 0) {   // one NPC whispering to another: "[A] whispers to [B]: text", faded
+    var npcAt = t.indexOf('npc:') === 0 ? 4 : t.indexOf('npcs:') === 0 ? 5 : 0;
+    if (npcAt) {   // one NPC whispering to another: "[A] whispers to [B]: text", faded ("npcs:": asked for, always shown)
       el.classList.add('npcw');
+      if (npcAt === 5) el.classList.add('shown');
       el.appendChild(nameSpan(who, false));
       el.appendChild(span('wsep', ' whispers to'));
-      el.appendChild(nameSpan(t.slice(4), false));
+      el.appendChild(nameSpan(t.slice(npcAt), false));
       el.appendChild(span('wsep', ':'));
       var ntxt = span('txt', '');
       appendWorldText(ntxt, String(m.text));

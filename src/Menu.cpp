@@ -373,6 +373,10 @@ namespace
             "Now and then someone whispers to you, unasked: a tip, a warning, an offer, gossip, a favour. Mostly someone "
             "with a reason (travels with you, whispered with you before, you wrote to them, they talked about you, you "
             "met them). Answer with Shift+click on the name or /r.");
+        Toggle(v, "wcAsked", "They message the chat when asked",
+            "Ask someone in a talk to message someone through the world chat (\"tell your mother how you are\") or to post in "
+            "World, and they do: SkyrimNet's actions get SNChatbox_WorldChat, and the one whispered answers. Needs "
+            "SkyrimNet's actions on. A whisper you asked for always shows, even with the switch below off.");
         Toggle(v, "wcNpcWhispersBetween", "See NPCs whisper to each other",
             "Now and then two NPCs whisper to each other, one of the last to write in World and someone they spoke of: "
             "\"[A] whispers to [B]: ...\", shown a little faded.");

@@ -39,6 +39,7 @@ namespace
             { "wcDivineComments", true },     // a Prince or a Divine speaks of a mortal and their deeds
             { "wcDivineMinutes", 15.0 },      // about every so many minutes (0 = never)
             { "wcNpcWhispers", true },        // NPCs whisper to the player now and then
+            { "wcAsked", true },              // an NPC asked in a talk messages the chat (SkyrimNet action)
             { "wcNpcWhispersBetween", false },// NPCs whisper to each other, shown faded
             { "wcNpcWhisperMinutes", 6.0 },   // a whisper about every so many minutes (0 = never)
             { "wcEventCooldown", 2.0 },       // minutes between turns about world events

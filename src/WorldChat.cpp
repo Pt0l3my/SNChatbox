@@ -324,18 +324,18 @@ namespace
         "Blackreach and the tonal works between the old Dwemer cities still hum with a resonance that carries sound "
         "across the whole province. Dwemer resonators, small brass devices found in the ruins, catch that hum and "
         "send words through it: what is spoken or written into one reaches every other at once, and a resonator can "
-        "also be tuned to a single other for a private whisper. The notable people of Skyrim each keep one, "
-        "scavenged from the ruins, bought from treasure hunters or handed down in their families; scholars such as "
-        "Calcelmo of Markarth and the mages of the College of Winterhold study them without fully understanding "
-        "them. The Daedric Princes and the Divines can speak into the hum when they please, as they reach mortals "
-        "through shrines and dreams. Common folk know of resonators only as a rumour, and few have ever seen "
-        "Blackreach.";
+        "also be tuned to a single other for a private whisper. Resonators are common now: salvaged from the ruins and "
+        "copied by smiths and tinkerers, sold by merchants, and kept in homes, shops, inns and courts all over Skyrim, "
+        "so anyone who wants one can join. Scholars such as Calcelmo of Markarth and the mages of the College of "
+        "Winterhold study them without fully understanding them. The Daedric Princes and the Divines can speak into "
+        "the hum when they please, as they reach mortals through shrines and dreams. Few have ever seen Blackreach "
+        "itself.";
     // wcAware: that the network exists, in every NPC's prompts (SkyrimNet world knowledge, always injected), so it is
     // kept short; the lore (wcLore) is a second entry that only comes up when a talk touches on it.
     constexpr auto kAware =
-        "Skyrim's notable people (jarls and courts, guild and faction leaders, merchants, famous heroes and villains, "
-        "even Daedric Princes and gods) share a world chat that everyone in it reads at once, wherever they are; two "
-        "can also whisper privately. Common folk only know it as a rumour.";
+        "Skyrim has a world chat that everyone knows and anyone can join: what is written in it is read at once by "
+        "everyone in it, wherever they are, and two can also whisper privately. It is widely used, from jarls and guild "
+        "leaders to merchants, adventurers and townsfolk; even Daedric Princes and gods speak in it now and then.";
     constexpr auto kAwareName = "SNChatbox: World chat";
     constexpr auto kLoreName = "SNChatbox: World chat lore";
     constexpr auto kPrompt = "snchatbox_world_chat";
@@ -581,6 +581,13 @@ namespace
     Clock::time_point g_nextNews{ Clock::time_point::max() };     // the Network's own gossip (wcNews)
     Clock::time_point g_nextDivine{ Clock::time_point::max() };   // a Prince or a Divine on a mortal (wcDivineComments)
     Clock::time_point g_nextNpcWhisper{ Clock::time_point::max() };   // an NPC whispers to the player or to another NPC
+    // Someone asked in a talk to whisper another NPC (the SNChatbox_WorldChat action) gets an answer: who answers whom, when.
+    struct AskedAnswer
+    {
+        std::string from, to;
+        Clock::time_point at;
+    };
+    std::deque<AskedAnswer> g_askedAnswers;
     struct VendorInfo
     {
         std::string name;
@@ -818,7 +825,7 @@ namespace
     // another (type "npc", shown faded, only with wcNpcWhispersBetween).
     std::string WhisperTarget(const Line& a_line)
     {
-        if (a_line.type == "npc") return "npc:" + a_line.with;
+        if (a_line.type == "npc") return (a_line.group == "asked" ? "npcs:" : "npc:") + a_line.with;   // "npcs": asked for, always shown
         return std::string(a_line.player ? "to" : "from") + (a_line.group == "divine" ? ":divine" : "");
     }
 
@@ -1194,7 +1201,7 @@ namespace
 
     bool InitialKind(const std::string& a_kind)
     {
-        return a_kind == "ambient" || a_kind == "news" || a_kind == "divine" || a_kind == "ad" || a_kind == "npcwhisper";
+        return a_kind == "ambient" || a_kind == "news" || a_kind == "divine" || a_kind == "ad" || a_kind == "npcwhisper" || a_kind == "asked";
     }
 
     // Caller holds g_lock.
@@ -1680,7 +1687,8 @@ namespace
             const bool whisper = kind == "whisper", ad = kind == "ad", news = kind == "news", divine = kind == "divine";
             const json adInfo = ctx["trigger"].value("ad", json::object());
             const bool npcWhisper = kind == "npcwhisper", between = npcWhisper && adInfo.value("between", false);
-            const int maxLines = whisper || between ? 2 : (ad || news || divine || npcWhisper) ? 1 : ctx.value("max_lines", 3);
+            const bool answer = between && adInfo.value("answer", false);   // answering a whisper someone was asked to send
+            const int maxLines = (whisper || between) && !answer ? 2 : (ad || news || divine || npcWhisper) ? 1 : ctx.value("max_lines", 3);
             const auto to = ctx["trigger"].value("to", std::string{});
             const auto asked = ctx["trigger"].value("text", std::string{});
             logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
@@ -1691,7 +1699,7 @@ namespace
                 logger::debug("World chat: this turn's writers: {}", names);
             }
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
-                [maxLines, kind, whisper, ad, news, divine, npcWhisper, between, adInfo, to, asked](const char* a_response, int a_success) {
+                [maxLines, kind, whisper, ad, news, divine, npcWhisper, between, answer, adInfo, to, asked](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
@@ -1702,7 +1710,7 @@ namespace
                         Finish(true);
                         return;
                     }
-                    auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine || (npcWhisper && !between) ? to : std::string{});
+                    auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine || (npcWhisper && (!between || answer)) ? to : std::string{});
                     if (whisper || (npcWhisper && !between)) {
                         for (auto& l : lines) l.with = to;
                     }
@@ -1714,6 +1722,7 @@ namespace
                             if (w != Util::Lower(to) && w != Util::Lower(target)) continue;
                             l.with = w == Util::Lower(to) ? target : to;
                             l.type = "npc";
+                            if (answer) l.group = "asked";   // shown like the whisper it answers
                             kept.push_back(std::move(l));
                         }
                         lines = std::move(kept);
@@ -1817,13 +1826,33 @@ namespace
             const bool on = On() && Available();
             const bool aware = on && Flag("wcAware");
             const bool lore = aware && Flag("wcLore");
+            // All of it: SkyrimNet lists the first maxCount entries in its own order, and with a big knowledge pack
+            // installed ours were past the first 1000, so they were never found and were added again on every load.
             json list;
             try {
-                list = json::parse(PublicGetWorldKnowledge(1000));
+                list = json::parse(PublicGetWorldKnowledge(1000000));
             } catch (...) {
                 return;
             }
             if (!list.is_array()) list = list.value("entries", json::array());
+            // What NPCs actually get, to check against when the list seems to lack ours (always-injected ones, and the
+            // lore by a search for it).
+            const auto present = [](const char* a_name) {
+                int count = 0;
+                if (!PublicGetWorldKnowledgeForActor) return count;
+                std::set<std::string> seen;
+                for (const char* query : { "", "world chat Dwemer resonators" }) {
+                    try {
+                        const auto got = json::parse(PublicGetWorldKnowledgeForActor(0x14, 500, query));
+                        if (!got.is_array()) continue;
+                        for (const auto& e : got) {
+                            if (e.is_object() && e.value("display_name", std::string{}) == a_name &&
+                                seen.insert(e.value("content", std::string{})).second) ++count;
+                        }
+                    } catch (...) {}
+                }
+                return count;
+            };
             // Ours by name, or by the start of any text an earlier version wrote (entries added before the name was
             // read back, or by a version whose text differed), so no copy is left behind to repeat in every prompt.
             const auto ours = [](const json& a_e, const char* a_name, std::initializer_list<const char*> a_starts) {
@@ -1849,11 +1878,21 @@ namespace
                 }
                 if (removed) logger::info("World chat: {} old or extra world knowledge '{}' entr{} removed", removed, a_name, removed == 1 ? "y" : "ies");
                 if (a_want && !have) {
-                    const int id = PublicAddWorldKnowledge(a_content, "", a_always, 0.6f, a_name);
+                    if (const int there = removed ? 0 : present(a_name); there > 0) {   // there, but not in the list: add no more
+                        logger::warn("World chat: SkyrimNet gives NPCs {} world knowledge '{}' entr{} but did not list {}, so none is added; "
+                                     "remove extra copies on SkyrimNet's World Knowledge page", there, a_name, there == 1 ? "y" : "ies", there == 1 ? "it" : "them");
+                        return;
+                    }
+                    const int id = PublicAddWorldKnowledge(a_content, "", a_always, 0.8f, a_name);
                     logger::info("World chat: world knowledge '{}' {}", a_name, id > 0 ? "added" : "refused");
                 }
             };
-            sync(kAwareName, kAware, true, aware, { "Across Skyrim, its notable people", "Skyrim's notable people (jarls" });
+            int ourCount = 0;
+            for (const auto& e : list) {
+                if (e.is_object() && (e.value("display_name", std::string{}) == kAwareName || e.value("display_name", std::string{}) == kLoreName)) ++ourCount;
+            }
+            logger::debug("World chat: SkyrimNet lists {} world knowledge entries, {} of them World chat's", list.size(), ourCount);
+            sync(kAwareName, kAware, true, aware, { "Across Skyrim, its notable people", "Skyrim's notable people (jarls", "Skyrim has a world chat" });
             sync(kLoreName, kLore, false, lore, { "The world chat runs" });
         }).detach();
     }
@@ -2026,8 +2065,59 @@ namespace
         }
     }
 
+    // An NPC asked in a talk ("tell your mother in the world chat...") posts in World or whispers someone, through
+    // SkyrimNet's action system: the dialogue model picks the action and writes the message. Posted from the clock.
+    std::string ResolveName(const std::string& a_typed);
+
+    void RegisterAction()
+    {
+        if (!PublicRegisterCPPAction) return;
+        const char* schema = R"({"type":"object","properties":{)"
+                             R"("message":{"type":"string","description":"What to write, in your own voice, as short as a chat message."},)"
+                             R"("to":{"type":"string","description":"The one person to whisper it to privately (a name), or empty to post it in World for everyone."}},)"
+                             R"("required":["message"]})";
+        const bool ok = PublicRegisterCPPAction("SNChatbox_WorldChat",
+            "Send a message through the world chat right now: post it in World for everyone, or whisper it privately to one "
+            "person, wherever they are (even far away). Use it when asked to message someone, or when you want to tell "
+            "someone who is not here.",
+            [](RE::Actor* a_actor) { return a_actor && !a_actor->IsPlayerRef() && On() && Available() && Flag("wcAsked"); },
+            [](RE::Actor* a_actor, std::string a_params) {
+                if (!a_actor || !g_worldReady.load()) return false;
+                json p;
+                try { p = json::parse(a_params); } catch (...) { return false; }
+                auto message = Util::Trim(p.value("message", std::string{}));
+                auto to = Util::Trim(p.value("to", std::string{}));
+                const char* raw = a_actor->GetName();
+                if (message.empty() || !raw || !*raw) return false;
+                const auto who = Util::GameText(raw);
+                if (message.size() > 400) message.resize(400);
+                const auto player = Util::PlayerName();
+                const auto low = Util::Lower(to);
+                const bool toYou = !to.empty() && (low == Util::Lower(player) || low == "player" || low == "you" || low == "dragonborn");
+                if (!to.empty() && !toYou) to = ResolveName(to);
+                if (Util::Lower(to) == Util::Lower(who)) to.clear();
+                Line line{ who, message, false, "asked" };
+                if (toYou) line.with = who;                    // to you: like any whisper to you
+                else if (!to.empty()) { line.with = to; line.type = "npc"; }
+                else line.type = TypeFromText(message).empty() ? "chat" : TypeFromText(message);
+                logger::info("World chat: {}, asked in a talk, {} ({} chars)", who,
+                    toYou ? "whispers to you" : to.empty() ? "posts in World" : "whispers to " + to, message.size());
+                std::scoped_lock lock(g_lock);
+                const auto now = Clock::now();
+                Enqueue(Pending{ now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f))), line, "asked", true, true });
+                if (line.type == "npc") {
+                    g_askedAnswers.push_back({ to, who, now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(10.0f, 25.0f))) });
+                    while (g_askedAnswers.size() > 4) g_askedAnswers.pop_front();
+                }
+                return true;
+            },
+            "", "CPP", 50, schema, "", "", "world_chat");
+        logger::info("World chat: the '{}' action {}", "SNChatbox_WorldChat", ok ? "is registered (NPCs can message the world chat when asked)" : "was not registered");
+    }
+
     void RegisterCallbacks()
     {
+        RegisterAction();
         if (!PublicRegisterEventCallback) return;
         for (const char* type : { "dialogue", "dialogue_player_text", "dialogue_player_stt", "death", "quest_start_stop",
                  "quest_stage", "dragon_soul" }) {
@@ -2751,6 +2841,7 @@ namespace
         for (const auto& p : due) {
             Post(p.line);
             AfterPosted(p, now);
+            if (p.kind == "asked" && !p.line.with.empty()) RememberNpcWhisper({ p.line });
         }
         if (g_knowledgeRecheck && *g_knowledgeRecheck <= now) {   // SkyrimNet may restore saved entries after the first look
             g_knowledgeRecheck.reset();
@@ -2803,6 +2894,8 @@ namespace
                     for (const auto& e : g_newEvents) text += (text.empty() ? "" : " ") + e;
                     g_newEvents.clear();
                     g_lastEventTurn = now;
+                } else if (!g_askedAnswers.empty() && g_askedAnswers.front().at <= now) {
+                    kind = "askedanswer";
                 } else if (g_followupAt && *g_followupAt <= now) {
                     kind = "followup";
                     g_followupAt.reset();
@@ -2848,6 +2941,17 @@ namespace
                 return;
             }
             StartTurn(kind, "", pick->value("god", std::string{}), *pick);
+            return;
+        }
+        if (kind == "askedanswer") {   // the one whispered at someone's asking answers
+            AskedAnswer a;
+            {
+                std::scoped_lock lock(g_lock);
+                if (g_askedAnswers.empty()) return;
+                a = g_askedAnswers.front();
+                g_askedAnswers.pop_front();
+            }
+            StartTurn("npcwhisper", "", a.from, json{ { "from", a.from }, { "target", a.to }, { "between", true }, { "answer", true }, { "why", "" } });
             return;
         }
         if (kind == "npcwhisper") {

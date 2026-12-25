@@ -7,6 +7,10 @@
 Only {{ trigger.to }} answers, privately and in their own way, in 1 or 2 short messages, each as
 {{ trigger.to }}: message
 with nothing in front of the name: no chat type and no [Whisper] tag. Nobody else writes.
+{% else if trigger.kind == "npcwhisper" and default(trigger.ad.answer, false) %}This is a whisper, not World: {{ trigger.ad.target }} whispered privately to {{ trigger.ad.from }}, and nobody else sees it.
+{% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}{{ trigger.ad.from }} answers privately, in their own way and true to who they are in Elder Scrolls lore and to what is between them and {{ trigger.ad.target }}. Write exactly one short message, as
+{{ trigger.ad.from }}: message
+with nothing in front of the name: no chat type, no [Whisper] tag, no @. Nobody else writes.
 {% else if trigger.kind == "npcwhisper" and trigger.ad.between %}This is a whisper, not World: {{ trigger.ad.from }} whispers privately to {{ trigger.ad.target }}, and nobody else sees it.
 {% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}{{ trigger.ad.from }} says what they would never post in public: about the talk in World, someone in it, a scheme, a secret, a favour, a warning, or something between the two of them, true to who both are in Elder Scrolls lore. {{ trigger.ad.target }} whispers back in their own way. Write exactly two short messages, as
 {{ trigger.ad.from }}: message
