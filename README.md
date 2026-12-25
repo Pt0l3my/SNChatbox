@@ -231,6 +231,14 @@ ones plus 32 Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusr
 translator rewrites one NPC's spoken line at a time and offers no call to other plugins, so World chat has the model
 write in the chosen style directly, in the same call that writes the messages.
 
+**Pacing.** New topics (an idle turn's posts, news, a Prince's word, an ad) do not come all at once: an idle turn's
+posts, separate topics from different people, appear at random moments over the time until the next idle turn
+(about 5 minutes), and nothing waits for them. Answers have their own clock: to you, to a subject, or to someone
+called out by @name, about 8 seconds apart (**Answers, one about every**; 0 = as soon as written), whatever the topic
+timer says. Each new topic has its chance of being answered (the "Conversations go on" chance; news and a Prince's
+word 70%; calling someone out 80%), and an answer can lead to more, less likely each time. While the game is paused,
+the waiting posts wait too.
+
 **Who writes each turn.** Left to itself the model keeps the same few people talking (the busiest of the last lines, or
 the famous names with their catchphrases), so SNChatbox picks the writers of each turn (as many as the line limit):
 whoever your line or the event names, or whoever the last line addresses (else one of the last writers, to answer it),
@@ -268,7 +276,8 @@ switched off.
 | Key in SNChatbox_Settings.json | Default | Meaning |
 |---|---|---|
 | `worldChat` | true | World chat on or off |
-| `wcAmbientMinutes` | 5 | About how often someone starts a topic on their own (0 = never) |
+| `wcAmbientMinutes` | 5 | About how often new topics start on their own (0 = never); their messages come at random moments over that time |
+| `wcReplySeconds` | 8 | Answers (to you, to a subject, to someone called out) about this many seconds apart, apart from the topic timer (0 = as soon as written) |
 | `wcReplyToPlayer` | true | Answer you when you write in World |
 | `wcReactToEvents` | true | Talk about what happens (the three below) |
 | `wcEventQuests`, `wcEventDragonSouls` | true | Your quests; dragon souls you absorb |

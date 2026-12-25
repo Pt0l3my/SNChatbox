@@ -335,7 +335,11 @@ namespace
 
         SeparatorText("How much they talk");
         Slider(v, "wcAmbientMinutes", "They start a conversation every", 0.0f, 30.0f, "%.1f min", false,
-            "About this often, someone starts a topic on their own (0 = never). Waits while the game is paused.", true);
+            "About this often, a new topic starts on their own (0 = never). Its messages come at random moments over "
+            "that time, not all at once. Waits while the game is paused.", true);
+        Slider(v, "wcReplySeconds", "Answers, one about every", 0.0f, 60.0f, "%.0f s", false,
+            "Answers (to you, to a subject, to someone called out by @name) come about this far apart, whatever the "
+            "conversation timer above says (0 = as soon as written).", false);
         Toggle(v, "wcReplyToPlayer", "Answer you", "When you write in World, those addressed (or with something to say) answer.");
         Toggle(v, "wcReactToEvents", "Talk about what happens",
             "What happens (below) gets talked about by those it concerns, and is known to everyone in the channel.");
@@ -367,7 +371,8 @@ namespace
         Slider(v, "wcMomentum", "Conversations go on", 0.0f, 90.0f, "%.0f%%", true,
             "The chance that, after a few messages, someone answers or chimes in again (lower each time).");
         Slider(v, "wcMaxLines", "Messages at a time, at most", 1.0f, 6.0f, "%.0f", true,
-            "One LLM call writes this many messages at most, posted a few seconds apart.");
+            "One LLM call writes this many messages at most: a new topic's spread over the conversation time, answers "
+            "spaced as set above.");
         Toggle(v, "wcAds", "Ads and requests",
             "Skyrim's merchants, trainers, services and quest givers post in World. Anyone ignored or dead is left out; "
             "whisper one of them to talk to them.");

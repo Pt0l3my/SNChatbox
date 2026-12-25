@@ -22,6 +22,13 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat as [Chat] (`/2` Trade, `/3` LFM, `/4` LFG, `/5` Defense, `/6` Guild), `/w Name text` whispers, `/r` answers the last whisper; `/1` to `/6` alone switch the box to World with that chat type and `/s` back to Say
 
+### New in 1.8.2: pacing
+
+- **New topics no longer arrive all at once.** An idle turn's posts are now separate topics from different people, and they appear at random moments spread over the time until the next idle turn (about 5 minutes by default), so the channel trickles instead of bursting. Nothing waits for them
+- **Answers have their own clock**, apart from the topic timer: answers to you, to a subject or to someone called out by @name come about 8 seconds apart (new slider **Answers, one about every**; 0 = as soon as written). Each new topic gets its own chance of an answer (the "Conversations go on" chance; news and a Prince's word 70%; calling someone out 80%)
+- While the game is paused, waiting posts wait too
+- **Fix**: World chat's two world knowledge entries could be added again on each load, so NPC prompts carried them twice. SkyrimNet restores its saved entries after SNChatbox first looks, so SNChatbox now looks again about a minute after loading and removes any copy
+
 ### New in 1.8.1
 
 - **The roster in the in-game menu is part of the page again**: the whole list, as long as it is, scrolls with the menu instead of sitting in its own small scroll box. Search, filters and sorting stay

@@ -440,13 +440,20 @@ namespace
     Clock::time_point g_lastEventTurn{};
     Clock::time_point g_lastFollowers{};
 
+    // Lines waiting to be posted. A new topic's lines (an idle turn, news, a Prince, an ad: "initial") are spread at
+    // random over the time until the next idle turn and do not hold anything up; answers (to you, to a subject, to
+    // someone called out) come on their own clock, wcReplySeconds apart, and the next turn waits for them.
     struct Pending
     {
         Clock::time_point at;
         Line line;
+        std::string kind;       // the turn it came from
+        bool initial = false;   // a new topic, not an answer
+        bool last = false;      // the last line of its turn
     };
-    std::deque<Pending> g_posting;
-    bool g_turnPosting = false;   // the lines of a turn are being posted (follow-up decided when they are done)
+    std::deque<Pending> g_posting;   // in time order
+    Clock::time_point g_lastTick{};
+    std::optional<Clock::time_point> g_knowledgeRecheck;   // a second look at the world knowledge after a load
 
     // Whispers: private, never in g_log or the World chat memories. One pending whisper turn per person.
     std::deque<Line> g_whispers;                        // both ways, the last 60 (saved)
@@ -458,7 +465,6 @@ namespace
     };
     std::vector<PendingWhisper> g_whisperQueue;
     std::string g_lastWhisperFrom;                      // for /r
-    std::string g_postingKind;                          // the kind of turn whose lines are being posted
     std::string g_rosterSig;                            // what the page last got (roster, ignored, dead)
 
     // Merchants and trainers who advertise in World (wcAds): every unique NPC with a vendor faction that has a merchant
@@ -924,15 +930,110 @@ namespace
         return dropped;
     }
 
+    // ---- pacing ---------------------------------------------------------------------------------------------------
+    bool Names(const std::string& a_lowerText, const std::string& a_name);
+
+    // How long before an answer comes: wcReplySeconds (0 = as soon as written), with some give.
+    Clock::duration ReplyGap()
+    {
+        const float s = Num("wcReplySeconds");
+        return std::chrono::duration_cast<Clock::duration>(s > 0.0f ? Seconds(s * Rand(0.7f, 1.3f)) : Seconds(Rand(0.4f, 1.2f)));
+    }
+
+    bool InitialKind(const std::string& a_kind) { return a_kind == "ambient" || a_kind == "news" || a_kind == "divine" || a_kind == "ad"; }
+
+    // Caller holds g_lock.
+    void Enqueue(Pending a_p)
+    {
+        const auto at = std::upper_bound(g_posting.begin(), g_posting.end(), a_p.at, [](const Clock::time_point& t, const Pending& p) { return t < p.at; });
+        g_posting.insert(at, std::move(a_p));
+    }
+
+    // A turn's lines into the queue. Caller holds g_lock.
+    void QueueLines(std::vector<Line>& a_lines, const std::string& a_kind)
+    {
+        if (a_lines.empty()) return;
+        const auto now = Clock::now();
+        std::vector<Clock::time_point> times;
+        if (a_kind == "ambient") {
+            // A new topic: its lines at random moments over the time until the next idle turn.
+            float period = g_nextAmbient == Clock::time_point::max() ? 120.0f
+                               : std::chrono::duration<float>(g_nextAmbient - now).count();
+            period = std::max(period, 20.0f + 10.0f * static_cast<float>(a_lines.size()));
+            std::vector<float> points;
+            for (std::size_t i = 0; i < a_lines.size(); ++i) points.push_back(Rand(2.0f, period - 5.0f));
+            std::sort(points.begin(), points.end());
+            for (std::size_t i = 1; i < points.size(); ++i) points[i] = std::max(points[i], points[i - 1] + 8.0f);
+            for (const float p : points) times.push_back(now + std::chrono::duration_cast<Clock::duration>(Seconds(p)));
+        } else if (a_kind == "whisper") {
+            // A private answer, typed as it comes.
+            auto at = now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f)));
+            for (const auto& l : a_lines) {
+                times.push_back(at);
+                at += std::chrono::duration_cast<Clock::duration>(Seconds(std::min(6.0f, 1.2f + 0.035f * static_cast<float>(l.text.size())) + Rand(0.5f, 3.5f)));
+            }
+        } else {
+            // News, a Prince, an ad: one line, soon. Answers: the first soon, the rest wcReplySeconds apart.
+            auto at = now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f)));
+            for (std::size_t i = 0; i < a_lines.size(); ++i) {
+                if (i) at += ReplyGap();
+                times.push_back(at);
+            }
+        }
+        for (std::size_t i = 0; i < a_lines.size(); ++i) {
+            Enqueue(Pending{ times[i], std::move(a_lines[i]), a_kind, InitialKind(a_kind), i + 1 == a_lines.size() });
+        }
+    }
+
+    // Whether a posted line calls someone of the channel out (by @name or by name), other than its writer and you.
+    bool CallsOut(const Line& a_line)
+    {
+        const auto text = Util::Lower(a_line.text);
+        const auto player = Util::Lower(Util::PlayerName());
+        std::scoped_lock lock(g_lock);
+        for (const auto& m : g_roster) {
+            const auto key = Util::Lower(m.name);
+            if (key != Util::Lower(a_line.who) && key != player && !g_dead.contains(key) && Names(text, m.name)) return true;
+        }
+        return false;
+    }
+
+    // After a line is posted: whether someone answers. A new topic gets a chance of its own (most when it calls someone
+    // out or is news or a Prince's word); an answer's last line lets the talk go on, less with each follow-up.
+    void AfterPosted(const Pending& a_p, Clock::time_point a_now)
+    {
+        if (a_p.kind == "whisper" || (!a_p.initial && !a_p.last)) return;
+        const bool calledOut = CallsOut(a_p.line);
+        std::scoped_lock lock(g_lock);
+        if (a_p.initial) {
+            if (g_followupAt) return;   // an answer is already on its way
+            g_followups = 0;
+            float chance = Num("wcMomentum") / 100.0f;
+            if (a_p.kind == "news" || a_p.kind == "divine") chance = std::max(chance, 0.7f);
+            if (calledOut) chance = std::max(chance, 0.8f);
+            if (Rand(0.0f, 1.0f) < chance) {
+                g_followupAt = a_now + ReplyGap() + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 4.0f)));
+                ++g_followups;
+            }
+            return;
+        }
+        if (a_p.kind != "followup") g_followups = 0;
+        float chance = Num("wcMomentum") / 100.0f * std::pow(0.6f, static_cast<float>(g_followups));
+        if (calledOut) chance = std::max(chance, 0.6f);
+        if (g_followups < 4 && Rand(0.0f, 1.0f) < chance) {
+            g_followupAt = a_now + ReplyGap() + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 4.0f)));
+            ++g_followups;
+        } else {
+            g_followupAt.reset();
+        }
+    }
+
     // ---- a turn ------------------------------------------------------------------------------------------------
     void Finish(bool a_ok)
     {
         std::scoped_lock lock(g_lock);
         g_busy = false;
-        if (!a_ok) {
-            g_turnPosting = false;
-            g_nextAmbient = Clock::now() + 2min;
-        }
+        if (!a_ok) g_nextAmbient = Clock::now() + 2min;
     }
 
     // Game thread: what the template needs, from the game and the chat as they are now.
@@ -1273,13 +1374,7 @@ namespace
                     if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
                     {
                         std::scoped_lock lock(g_lock);
-                        auto at = Clock::now() + Seconds(Rand(1.0f, 3.0f));
-                        for (auto& l : lines) {
-                            g_posting.push_back({ at, l });
-                            at += Seconds(std::min(6.0f, 1.2f + 0.035f * static_cast<float>(l.text.size())) + Rand(0.5f, 3.5f));
-                        }
-                        g_turnPosting = !lines.empty();
-                        g_postingKind = kind;
+                        QueueLines(lines, kind);
                         if (!whisper) g_lastKind = kind;
                     }
                     if (whisper && !lines.empty()) RememberWhisper(to, asked, lines);
@@ -2164,33 +2259,30 @@ namespace
             RebuildRoster();
         }
 
-        // Due lines.
-        std::vector<Line> due;
-        bool turnDone = false;
+        // Due lines. While the game is paused a new topic's lines wait (they would all come at once after).
+        std::vector<Pending> due;
         {
             std::scoped_lock lock(g_lock);
+            const auto step = now - g_lastTick;
+            g_lastTick = now;
+            if (g_paused.load() && step > Clock::duration::zero() && step < 5s) {
+                for (auto& p : g_posting) {
+                    if (p.initial) p.at += step;
+                }
+                std::stable_sort(g_posting.begin(), g_posting.end(), [](const Pending& a, const Pending& b) { return a.at < b.at; });
+            }
             while (!g_posting.empty() && g_posting.front().at <= now) {
-                due.push_back(g_posting.front().line);
+                due.push_back(std::move(g_posting.front()));
                 g_posting.pop_front();
             }
-            if (g_turnPosting && g_posting.empty()) {
-                g_turnPosting = false;
-                turnDone = g_postingKind != "whisper";   // a whisper answer leads to nothing more
-            }
         }
-        for (const auto& l : due) Post(l);
-        if (turnDone) {
-            std::scoped_lock lock(g_lock);
-            if (g_lastKind != "followup") g_followups = 0;
-            float chance = Num("wcMomentum") / 100.0f * std::pow(0.6f, static_cast<float>(g_followups));
-            if (g_postingKind == "news" || g_postingKind == "divine") chance = std::max(chance, 0.7f);   // those it is about answer
-            if (g_followups < 4 && Rand(0.0f, 1.0f) < chance) {
-                g_followupAt = now + Seconds(Rand(12.0f, 40.0f));
-                ++g_followups;
-            } else {
-                g_followupAt.reset();
-            }
-            ScheduleAmbient();
+        for (const auto& p : due) {
+            Post(p.line);
+            AfterPosted(p, now);
+        }
+        if (g_knowledgeRecheck && *g_knowledgeRecheck <= now) {   // SkyrimNet may restore saved entries after the first look
+            g_knowledgeRecheck.reset();
+            EnsureKnowledge();
         }
 
         FlushBurst(false);
@@ -2203,9 +2295,11 @@ namespace
         }
 
         if (!On() || !Available() || g_busy.load()) return;
+        bool topicPending = false;
         {
             std::scoped_lock lock(g_lock);
-            if (!g_posting.empty()) return;
+            if (std::any_of(g_posting.begin(), g_posting.end(), [](const Pending& p) { return !p.initial; })) return;   // answers first
+            topicPending = std::any_of(g_posting.begin(), g_posting.end(), [](const Pending& p) { return p.kind == "ambient"; });
         }
 
         std::string kind, text, to;
@@ -2246,7 +2340,7 @@ namespace
                     kind = "divine";
                     g_followups = 0;
                     ScheduleDivine();
-                } else if (now >= g_nextAmbient) {
+                } else if (now >= g_nextAmbient && !topicPending) {
                     kind = "ambient";
                     g_followups = 0;
                 }
@@ -2377,7 +2471,7 @@ namespace WorldChat
             std::scoped_lock lock(g_lock);
             g_burst.clear();   // a memory is never written while another save is loading
             g_posting.clear();
-            g_turnPosting = false;
+            g_knowledgeRecheck.reset();
             g_playerTurnAt.reset();
             g_followupAt.reset();
             g_snEvents.clear();
@@ -2405,6 +2499,7 @@ namespace WorldChat
             g_nextDivine = Flag("wcDivineComments") && Flag("wcDivines") && Num("wcDivineMinutes") > 0.0f
                                ? Clock::now() + Seconds(Rand(300.0f, 720.0f)) : Clock::time_point::max();
             g_lastEventTurn = Clock::now();
+            g_knowledgeRecheck = Clock::now() + 75s;
         }
         for (const auto& l : back) {
             Chat::Add(Chat::kWorld, l.who, l.text, WorldTarget(l), true);

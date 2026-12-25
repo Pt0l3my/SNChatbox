@@ -107,6 +107,9 @@ check("event turn", ctx(trigger={"kind": "event", "text": "Kodlak Whitemane died
       want=["Just now: Kodlak Whitemane died.", "Those it concerns"], absent=["just wrote in World"])
 check("ambient turn, quiet channel", ctx(trigger={"kind": "ambient", "text": "", "to": ""}, chat=[], events=[], location=""),
       want=["World has been quiet", "(nothing yet)"], absent=["is at", "Recent happenings"])
+check("ambient: separate new posts", ctx(trigger={"kind": "ambient", "text": "", "to": ""}, speakers=["Klimmek", "Ysolda"]),
+      want=["Each writer posts something new of their own, on a subject of their own", "These are separate posts that come over the next minutes, not answers to each other.\n",
+            "This time the messages come from Klimmek, Ysolda"])
 check("followup", ctx(trigger={"kind": "followup", "text": "", "to": ""}, followups=1), want=["The conversation goes on", "Nothing already said is said again."],
       absent=["gone on long enough"])
 check("long followup", ctx(trigger={"kind": "followup", "text": "", "to": ""}, followups=2), want=["This subject has gone on long enough"],

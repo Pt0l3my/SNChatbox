@@ -43,7 +43,7 @@ Whoever is addressed answers; others chime in if they have something to say. Ans
 Those it concerns, or who have an opinion on it, bring it up in World.
 {% else if trigger.kind == "followup" and default(followups, 0) >= 2 %}This subject has gone on long enough. Someone starts something new now (news, gossip, an offer, a question, a jab at a rival), unless someone was just asked something directly; then they answer it briefly and move on.
 {% else if trigger.kind == "followup" %}The conversation goes on: someone answers the last messages with something new, or another person chimes in. Nothing already said is said again.
-{% else %}World has been quiet for a while. Someone starts something new: gossip, a complaint, a question, a boast, an offer, recruiting for a task, news from their hold, or a jab at a rival.
+{% else %}World has been quiet for a while. Each writer posts something new of their own, on a subject of their own: gossip, a complaint, a question, a boast, an offer, recruiting for a task, news from their hold, or a jab at a rival. These are separate posts that come over the next minutes, not answers to each other.
 {% endif %}
 {% if length(default(speakers, [])) > 0 and trigger.kind != "whisper" and trigger.kind != "ad" and trigger.kind != "news" and trigger.kind != "divine" %}This time the messages come from {% for s in speakers %}{{ s }}{% if not loop.is_last %}, {% endif %}{% endfor %}: at most one message each, in any order, and nobody else.
 {% endif %}Write the next messages now.
