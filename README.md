@@ -197,6 +197,14 @@ title.
 drawings, put in as `:code:`), Faces, Hands and Things. Click one to put it at the caret; Shift+click to pick several
 before the panel closes. Esc or a click elsewhere closes it.
 
+**NPC whispers.** With **NPCs whisper to you** on (the default), now and then someone whispers to you unasked: a tip,
+a warning, an offer, gossip, a favour. Mostly someone with a reason: a follower, someone you whispered with before,
+someone you wrote to or about in World, someone who talked about you, someone you met. Answer with Shift+click on the
+name or `/r`. With **See NPCs whisper to each other** on (off by default), two NPCs now and then whisper to each other,
+one of the last to write in World and someone they spoke of: `[Galmar Stone-Fist] whispers to [Ulfric Stormcloak]: ...`
+and the answer, shown a little faded. **A whisper about every** (6 minutes) sets how often; with both on, half go to
+you. Whispers become memories of those who whispered (with **Memories** on).
+
 **The name menu.** Right-click a name for Whisper, Who Is (their role and group), Mention (`@Name ` into your line)
 and Ignore or Unignore. Shift+click a name to whisper them. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
 them on the Taken out or ignored list in the in-game menu.
@@ -247,14 +255,19 @@ different ones at the end keeps only the first. Ordinary ones plus 32 Skyrim emo
 translator rewrites one NPC's spoken line at a time and offers no call to other plugins, so World chat has the model
 write in the chosen style directly, in the same call that writes the messages.
 
-**Pacing.** New topics (an idle turn's posts, news, a Prince's word, an ad) do not come all at once: an idle turn's
-posts, separate topics from different people, appear at random moments over the time until the next idle turn
-(about 5 minutes), and nothing waits for them. Answers have their own clock: to you, to a subject, or to someone
-called out by @name, about 8 seconds apart (**Answers, one about every**; 0 = as soon as written), whatever the topic
-timer says. Each new topic has its chance of being answered (the "Conversations go on" chance; news and a Prince's
-word 70%; calling someone out 80%), and an answer can lead to more, less likely each time. While the game is paused,
-the waiting posts wait too. Changing one of the timers in the menu never makes the next one
-come later than it already would.
+**Pacing.** No turn's messages come all at once, and none at a fixed beat: they come at random intervals that add up
+to the time until the next turn of their kind. An idle turn's posts, separate topics from different people, are spread
+that way over the conversation timer (about 5 minutes), and nothing waits for them. Answers (to you, to a subject, or
+to someone called out by @name) have their own timer, **Answers come over** (45 seconds; 0 = as soon as written),
+whatever the topic timer says: one answer turn's messages are spread over it, the first soon when it answers you, and
+more answers may follow after it. Each new topic has its chance of being answered (the "Conversations go on" chance;
+news and a Prince's word 70%; calling someone out 80%), and an answer can lead to more, less likely each time. Your own
+message never waits for answers still being posted. While the game is paused, the waiting posts wait too. Changing one
+of the timers in the menu never makes the next one come later than it already would.
+
+**Who is with you.** Each turn is told who travels with you (your followers, with the role they are known by) and the
+named people close by. Followers write as companions on the road with you and with each other, not as strangers far
+apart.
 
 **Who writes each turn.** Left to itself the model keeps the same few people talking (the busiest of the last lines, or
 the famous names with their catchphrases), so SNChatbox picks the writers of each turn (as many as the line limit):
@@ -294,13 +307,14 @@ switched off.
 |---|---|---|
 | `worldChat` | true | World chat on or off |
 | `wcAmbientMinutes` | 5 | About how often new topics start on their own (0 = never); their messages come at random moments over that time |
-| `wcReplySeconds` | 8 | Answers (to you, to a subject, to someone called out) about this many seconds apart, apart from the topic timer (0 = as soon as written) |
+| `wcReplyCooldown` | 45 | Seconds one answer turn's messages are spread over at random, before more answers may come; apart from the topic timer (0 = as soon as written) |
 | `wcReplyToPlayer` | true | Answer you when you write in World |
 | `wcReactToEvents` | true | Talk about what happens (the three below) |
 | `wcEventQuests`, `wcEventDragonSouls` | true | Your quests; dragon souls you absorb |
 | `wcEventDeaths` | false | Deaths: Hardcore announcement and talk (spoilers); off: "X left the channel." only |
 | `wcNews`, `wcNewsMinutes` | true, 8 | Network news about people in the channel, about every so many minutes |
 | `wcDivineComments`, `wcDivineMinutes` | true, 15 | A Prince or a Divine speaks of a mortal, about every so many minutes |
+| `wcNpcWhispers`, `wcNpcWhispersBetween`, `wcNpcWhisperMinutes` | true, false, 6 | NPCs whisper to you; NPCs whisper to each other (shown faded); about every so many minutes |
 | `wcEventCooldown` | 2 | Minutes between event turns (0.5 to 15) |
 | `wcMomentum` | 40 | Chance in % that a conversation goes on after a turn, lower each time |
 | `wcMaxLines` | 3 | Messages one turn writes at most (1 to 6) |

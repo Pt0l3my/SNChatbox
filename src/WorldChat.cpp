@@ -467,6 +467,7 @@ namespace
     std::unordered_map<std::string, RE::FormID> g_uniqueByName;   // lowercase name -> unique TESNPC
     std::unordered_map<std::string, RE::FormID> g_anyByName;      // lowercase name -> a TESNPC not flagged unique
     std::vector<Member> g_followers;
+    std::vector<std::string> g_nearby;   // named people near the player right now (not followers), nearest first
     std::vector<Member> g_met;                          // unique NPCs the player has talked to (saved)
     std::set<std::string> g_dead;                       // lowercase names (saved)
     std::deque<Line> g_log;                             // the last World lines (saved)
@@ -489,9 +490,10 @@ namespace
     Clock::time_point g_lastEventTurn{};
     Clock::time_point g_lastFollowers{};
 
-    // Lines waiting to be posted. A new topic's lines (an idle turn, news, a Prince, an ad: "initial") are spread at
-    // random over the time until the next idle turn and do not hold anything up; answers (to you, to a subject, to
-    // someone called out) come on their own clock, wcReplySeconds apart, and the next turn waits for them.
+    // Lines waiting to be posted. Each turn's lines come at random intervals that add up to the time until the next
+    // turn of their kind: an idle turn's ("initial", new topics) over the conversation timer, and they hold nothing up;
+    // answers (to you, to a subject, to someone called out) over the answers' own timer (wcReplyCooldown), and the
+    // next automatic turn waits for them.
     struct Pending
     {
         Clock::time_point at;
@@ -499,9 +501,11 @@ namespace
         std::string kind;       // the turn it came from
         bool initial = false;   // a new topic, not an answer
         bool last = false;      // the last line of its turn
+        Clock::duration tail{}; // last line of answers: the rest of the answers' time, before more answers may come
     };
     std::deque<Pending> g_posting;   // in time order
     Clock::time_point g_lastTick{};
+    Clock::time_point g_lastAnswerAt{};   // when SkyrimNet last answered a turn
     std::optional<Clock::time_point> g_knowledgeRecheck;   // a second look at the world knowledge after a load
 
     // Whispers: private, never in g_log or the World chat memories. One pending whisper turn per person.
@@ -576,6 +580,7 @@ namespace
     Clock::time_point g_nextAd{};
     Clock::time_point g_nextNews{ Clock::time_point::max() };     // the Network's own gossip (wcNews)
     Clock::time_point g_nextDivine{ Clock::time_point::max() };   // a Prince or a Divine on a mortal (wcDivineComments)
+    Clock::time_point g_nextNpcWhisper{ Clock::time_point::max() };   // an NPC whispers to the player or to another NPC
     struct VendorInfo
     {
         std::string name;
@@ -720,8 +725,11 @@ namespace
             for (const auto& m : g_questGivers) take(m);
         }
         if (locals) {   // merchants, trainers and services: of the player's hold, or of all Skyrim
+            static const std::unordered_set<std::string> kJobNames = { "barkeep", "bartender", "innkeeper", "merchant", "shopkeeper",
+                "trader", "vendor", "blacksmith", "guard", "priest", "farmer", "miner", "servant", "beggar", "hunter", "courier", "cook" };
             for (const auto& [base, info] : g_vendorInfo) {
                 if (locals == 1 && (!hold || info.hold != hold)) continue;
+                if (kJobNames.contains(Util::Lower(info.name))) continue;   // a "Barkeep" from a mod is no one to chat as
                 take(Member{ info.name, info.role, "local", base });
             }
         }
@@ -738,22 +746,45 @@ namespace
         if (changed) PushPageNow();
     }
 
+    // Game thread: who travels with the player (followers) and the named people close by. A follower keeps the role
+    // they are known by (Lydia: "housecarl of Whiterun") after "travels with <player>".
     void RefreshFollowers()
     {
         std::vector<Member> found;
-        if (auto* lists = RE::ProcessLists::GetSingleton()) {
+        std::vector<std::pair<float, std::string>> closeBy;   // ("near" is a Windows macro)
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (auto* lists = RE::ProcessLists::GetSingleton(); lists && player) {
+            const auto here = player->GetPosition();
             for (auto& handle : lists->highActorHandles) {
                 auto actor = handle.get();
-                if (!actor || actor->IsDead() || !actor->IsPlayerTeammate()) continue;
+                if (!actor || actor.get() == player || actor->IsDead()) continue;
                 const char* raw = actor->GetName();
                 if (!raw || !*raw) continue;
                 const auto name = Util::GameText(raw);
                 auto* base = actor->GetActorBase();
-                found.push_back({ name, "follower of " + Util::PlayerName(), "follower", base ? base->GetFormID() : 0, actor->GetFormID() });
+                if (actor->IsPlayerTeammate()) {
+                    found.push_back({ name, "travels with " + Util::PlayerName() + " as a follower", "follower", base ? base->GetFormID() : 0, actor->GetFormID() });
+                    continue;
+                }
+                const float d = here.GetDistance(actor->GetPosition());
+                if (d < 2500.0f && base && base->IsUnique()) closeBy.emplace_back(d, name);
             }
         }
+        std::sort(closeBy.begin(), closeBy.end());
+        std::vector<std::string> nearby;
+        for (const auto& [d, n] : closeBy) {
+            if (nearby.size() >= 8) break;
+            if (std::find(nearby.begin(), nearby.end(), n) == nearby.end()) nearby.push_back(n);
+        }
         std::scoped_lock lock(g_lock);
+        for (auto& f : found) {
+            const auto key = Util::Lower(f.name);
+            for (const auto& s : g_seeded) {
+                if (Util::Lower(s.name) == key && !s.role.empty()) { f.role += "; " + s.role; break; }
+            }
+        }
         g_followers = std::move(found);
+        g_nearby = std::move(nearby);
     }
 
     std::string GroupOf(const std::string& a_name)
@@ -783,19 +814,25 @@ namespace
                (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : a_line.group == "ad" ? ":ad" : "");
     }
 
+    // The page's target for a whisper: "to" (yours), "from" (to you), or "npc:<name>" for one NPC whispering to
+    // another (type "npc", shown faded, only with wcNpcWhispersBetween).
     std::string WhisperTarget(const Line& a_line)
     {
+        if (a_line.type == "npc") return "npc:" + a_line.with;
         return std::string(a_line.player ? "to" : "from") + (a_line.group == "divine" ? ":divine" : "");
     }
+
+    // The name a whisper line shows: the other person's for yours and those to you, the writer's between NPCs.
+    const std::string& WhisperSpeaker(const Line& a_line) { return a_line.type == "npc" ? a_line.who : a_line.with; }
 
     void Post(const Line& a_line)
     {
         if (!a_line.with.empty()) {
-            Chat::Add(Chat::kWhisper, a_line.with, a_line.text, WhisperTarget(a_line));
+            Chat::Add(Chat::kWhisper, WhisperSpeaker(a_line), a_line.text, WhisperTarget(a_line));
             std::scoped_lock lock(g_lock);
             g_whispers.push_back(a_line);
             while (g_whispers.size() > 60) g_whispers.pop_front();
-            if (!a_line.player) g_lastWhisperFrom = a_line.with;
+            if (!a_line.player && a_line.type != "npc") g_lastWhisperFrom = a_line.with;
             return;
         }
         Chat::Add(Chat::kWorld, a_line.who, a_line.text, WorldTarget(a_line));
@@ -1130,14 +1167,35 @@ namespace
     // ---- pacing ---------------------------------------------------------------------------------------------------
     bool Names(const std::string& a_lowerText, const std::string& a_name);
 
-    // How long before an answer comes: wcReplySeconds (0 = as soon as written), with some give.
-    Clock::duration ReplyGap()
+    // n lines over a_total seconds: n+1 random intervals (before each line, then after the last until the next turn),
+    // each between a fifth and nearly twice the average, that add up to a_total. With a_quickFirst the first is short:
+    // an answer to you starts soon.
+    std::vector<float> RandomGaps(std::size_t a_lines, float a_total, bool a_quickFirst, float a_min)
     {
-        const float s = Num("wcReplySeconds");
-        return std::chrono::duration_cast<Clock::duration>(s > 0.0f ? Seconds(s * Rand(0.7f, 1.3f)) : Seconds(Rand(0.4f, 1.2f)));
+        std::vector<float> w;
+        for (std::size_t i = 0; i <= a_lines; ++i) w.push_back(Rand(0.2f, 1.8f));
+        if (a_quickFirst) w[0] = Rand(0.04f, 0.2f);
+        float sum = 0.0f;
+        for (const float x : w) sum += x;
+        std::vector<float> gaps;
+        for (const float x : w) gaps.push_back(std::max(a_min, a_total * x / sum));
+        return gaps;
     }
 
-    bool InitialKind(const std::string& a_kind) { return a_kind == "ambient" || a_kind == "news" || a_kind == "divine" || a_kind == "ad"; }
+    // The answers' timer (wcReplyCooldown): seconds an answer turn's lines are spread over, before more answers may come.
+    float ReplyCooldown() { return std::max(0.0f, Num("wcReplyCooldown")); }
+
+    // How soon a new topic gets its answer: a part of the answers' timer.
+    Clock::duration AnswerDelay()
+    {
+        const float c = ReplyCooldown();
+        return std::chrono::duration_cast<Clock::duration>(Seconds(c > 0.0f ? Rand(0.1f, 0.35f) * c + Rand(1.0f, 3.0f) : Rand(1.0f, 3.0f)));
+    }
+
+    bool InitialKind(const std::string& a_kind)
+    {
+        return a_kind == "ambient" || a_kind == "news" || a_kind == "divine" || a_kind == "ad" || a_kind == "npcwhisper";
+    }
 
     // Caller holds g_lock.
     void Enqueue(Pending a_p)
@@ -1151,34 +1209,48 @@ namespace
     {
         if (a_lines.empty()) return;
         const auto now = Clock::now();
+        const auto secs = [](float s) { return std::chrono::duration_cast<Clock::duration>(Seconds(s)); };
         std::vector<Clock::time_point> times;
+        Clock::duration tail{};
+        const auto spread = [&](float a_total, bool a_quickFirst, float a_min) {
+            const auto gaps = RandomGaps(a_lines.size(), a_total, a_quickFirst, a_min);
+            auto at = now;
+            for (std::size_t i = 0; i < a_lines.size(); ++i) {
+                at += secs(gaps[i]);
+                times.push_back(at);
+            }
+            tail = secs(gaps.back());
+        };
         if (a_kind == "ambient") {
-            // A new topic: its lines at random moments over the time until the next idle turn.
+            // New topics: at random intervals that add up to the time until the next idle turn.
             float period = g_nextAmbient == Clock::time_point::max() ? 120.0f
                                : std::chrono::duration<float>(g_nextAmbient - now).count();
-            period = std::max(period, 20.0f + 10.0f * static_cast<float>(a_lines.size()));
-            std::vector<float> points;
-            for (std::size_t i = 0; i < a_lines.size(); ++i) points.push_back(Rand(2.0f, period - 5.0f));
-            std::sort(points.begin(), points.end());
-            for (std::size_t i = 1; i < points.size(); ++i) points[i] = std::max(points[i], points[i - 1] + 8.0f);
-            for (const float p : points) times.push_back(now + std::chrono::duration_cast<Clock::duration>(Seconds(p)));
-        } else if (a_kind == "whisper") {
-            // A private answer, typed as it comes.
+            spread(std::max(period, 20.0f + 10.0f * static_cast<float>(a_lines.size())), false, 3.0f);
+        } else if (a_kind == "whisper" || a_kind == "npcwhisper") {
+            // A private message, typed as it comes.
             auto at = now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f)));
             for (const auto& l : a_lines) {
                 times.push_back(at);
                 at += std::chrono::duration_cast<Clock::duration>(Seconds(std::min(6.0f, 1.2f + 0.035f * static_cast<float>(l.text.size())) + Rand(0.5f, 3.5f)));
             }
+        } else if (InitialKind(a_kind) && a_lines.size() == 1) {
+            // News, a Prince, an ad: one line, soon.
+            times.push_back(now + secs(Rand(1.0f, 3.0f)));
+        } else if (const float c = ReplyCooldown(); c > 0.0f) {
+            // Answers: at random intervals that add up to the answers' timer; an answer to you or to news starts soon.
+            spread(c, a_kind == "player" || a_kind == "event", 2.5f);
         } else {
-            // News, a Prince, an ad: one line, soon. Answers: the first soon, the rest wcReplySeconds apart.
-            auto at = now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f)));
+            // Answers as soon as written: a second or so apart.
+            auto at = now;
             for (std::size_t i = 0; i < a_lines.size(); ++i) {
-                if (i) at += ReplyGap();
+                at += secs(Rand(0.5f, 1.5f));
                 times.push_back(at);
             }
+            tail = secs(Rand(1.0f, 3.0f));
         }
         for (std::size_t i = 0; i < a_lines.size(); ++i) {
-            Enqueue(Pending{ times[i], std::move(a_lines[i]), a_kind, InitialKind(a_kind), i + 1 == a_lines.size() });
+            const bool last = i + 1 == a_lines.size();
+            Enqueue(Pending{ times[i], std::move(a_lines[i]), a_kind, InitialKind(a_kind), last, last ? tail : Clock::duration{} });
         }
     }
 
@@ -1199,7 +1271,7 @@ namespace
     // out or is news or a Prince's word); an answer's last line lets the talk go on, less with each follow-up.
     void AfterPosted(const Pending& a_p, Clock::time_point a_now)
     {
-        if (a_p.kind == "whisper" || (!a_p.initial && !a_p.last)) return;
+        if (a_p.kind == "whisper" || a_p.kind == "npcwhisper" || (!a_p.initial && !a_p.last)) return;
         const bool calledOut = CallsOut(a_p.line);
         std::scoped_lock lock(g_lock);
         if (a_p.initial) {
@@ -1209,7 +1281,7 @@ namespace
             if (a_p.kind == "news" || a_p.kind == "divine") chance = std::max(chance, 0.7f);
             if (calledOut) chance = std::max(chance, 0.8f);
             if (Rand(0.0f, 1.0f) < chance) {
-                g_followupAt = a_now + ReplyGap() + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 4.0f)));
+                g_followupAt = a_now + AnswerDelay();
                 ++g_followups;
             }
             return;
@@ -1218,7 +1290,7 @@ namespace
         float chance = Num("wcMomentum") / 100.0f * std::pow(0.6f, static_cast<float>(g_followups));
         if (calledOut) chance = std::max(chance, 0.6f);
         if (g_followups < 4 && Rand(0.0f, 1.0f) < chance) {
-            g_followupAt = a_now + ReplyGap() + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 4.0f)));
+            g_followupAt = a_now + a_p.tail;   // the rest of the answers' time
             ++g_followups;
         } else {
             g_followupAt.reset();
@@ -1230,6 +1302,7 @@ namespace
     {
         std::scoped_lock lock(g_lock);
         g_busy = false;
+        g_lastAnswerAt = Clock::now();
         if (!a_ok) g_nextAmbient = Clock::now() + 2min;
     }
 
@@ -1342,6 +1415,14 @@ namespace
             }
         }
         ctx["location"] = location;
+        {   // who is with the player: followers travel together, the others are close by
+            std::scoped_lock lock(g_lock);
+            json party = json::array(), nearby = json::array();
+            for (const auto& f : g_followers) party.push_back(f.name);
+            for (const auto& n : g_nearby) nearby.push_back(n);
+            ctx["party"] = party;
+            ctx["nearby"] = nearby;
+        }
         ctx["max_lines"] = std::clamp(static_cast<int>(Num("wcMaxLines")), 1, 6);
         ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") }, { "ascii", Flag("wcAscii") },
                            { "hashtags", Flag("wcHashtags") } };
@@ -1421,9 +1502,17 @@ namespace
         ctx["events"] = events;
         json whispers = json::array();
         if (!a_to.empty()) {
+            // Yours with that person; for two NPCs whispering, theirs with each other.
+            const bool between = a_kind == "npcwhisper" && a_ad.value("between", false);
+            const auto other = Util::Lower(a_ad.value("target", std::string{}));
             std::vector<const Line*> with;
             for (const auto& w : g_whispers) {
-                if (Util::Lower(w.with) == Util::Lower(a_to)) with.push_back(&w);
+                if (between) {
+                    const auto a = Util::Lower(w.who), b = Util::Lower(w.with);
+                    if (w.type == "npc" && ((a == Util::Lower(a_to) && b == other) || (a == other && b == Util::Lower(a_to)))) with.push_back(&w);
+                } else if (w.type != "npc" && Util::Lower(w.with) == Util::Lower(a_to)) {
+                    with.push_back(&w);
+                }
             }
             const auto first = with.size() > 12 ? with.size() - 12 : 0;
             for (std::size_t i = first; i < with.size(); ++i) whispers.push_back({ { "who", with[i]->who }, { "text", with[i]->text } });
@@ -1437,6 +1526,12 @@ namespace
     {
         std::vector<std::string> out;
         if (const auto k = a_ctx["trigger"].value("kind", std::string{}); k == "whisper" || k == "ad" || k == "divine") return { a_ctx["trigger"].value("to", std::string{}) };
+        if (a_ctx["trigger"].value("kind", std::string{}) == "npcwhisper") {   // the one who whispers, and the one whispered to if an NPC
+            const auto& ad = a_ctx["trigger"]["ad"];
+            std::vector<std::string> both{ a_ctx["trigger"].value("to", std::string{}) };
+            if (ad.value("between", false)) both.push_back(ad.value("target", std::string{}));
+            return both;
+        }
         if (const auto speakers = a_ctx.value("speakers", json::array()); !speakers.empty()) {   // those who write, not the Princes
             json people = a_ctx["roster"];
             for (const auto& m : a_ctx.value("roster_more", json::array())) people.push_back(m);
@@ -1514,6 +1609,7 @@ namespace
     void ScheduleAd();
     void ScheduleNews();
     void ScheduleDivine();
+    void ScheduleNpcWhisper();
 
     // Twice now a turn got the previous turn's answer back word for word, in under a second (an ad's text handed to
     // the news turn after it): some cache between here and the model. That answer is not used, and the turn is tried
@@ -1540,8 +1636,32 @@ namespace
         else if (a_kind == "ad") g_nextAd = soon;
         else if (a_kind == "news") g_nextNews = soon;
         else if (a_kind == "divine") g_nextDivine = soon;
+        else if (a_kind == "npcwhisper") g_nextNpcWhisper = soon;
         else if (a_kind == "followup") g_followupAt = soon;
         return true;
+    }
+
+    // An NPC's whisper becomes a memory of who whispered (and, between two NPCs, of both). Own thread.
+    void RememberNpcWhisper(const std::vector<Line>& a_lines)
+    {
+        if (!Flag("wcRemember") || !PublicAddMemory || a_lines.empty()) return;
+        std::thread([lines = a_lines]() {
+            const auto player = Util::PlayerName();
+            std::string text;
+            std::set<std::string> owners;
+            for (const auto& l : lines) {
+                const bool toYou = l.type != "npc";
+                text += (text.empty() ? "" : "\n") + l.who + " whispered to " + (toYou ? player : l.with) + " through the world chat: \"" + l.text + "\"";
+                owners.insert(l.who);
+                if (!toYou) owners.insert(l.with);
+            }
+            int stored = 0;
+            for (const auto& name : owners) {
+                if (const auto found = FindActor(name); found && found->second &&
+                    PublicAddMemory(found->second, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]") > 0) ++stored;
+            }
+            logger::info("World chat: the whisper is remembered by {} of {}", stored, owners.size());
+        }).detach();
     }
 
     void Send(json a_ctx, std::string a_kind)
@@ -1558,8 +1678,9 @@ namespace
             auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
             if (variant.empty()) variant = kVariant;
             const bool whisper = kind == "whisper", ad = kind == "ad", news = kind == "news", divine = kind == "divine";
-            const int maxLines = whisper ? 2 : (ad || news || divine) ? 1 : ctx.value("max_lines", 3);
             const json adInfo = ctx["trigger"].value("ad", json::object());
+            const bool npcWhisper = kind == "npcwhisper", between = npcWhisper && adInfo.value("between", false);
+            const int maxLines = whisper || between ? 2 : (ad || news || divine || npcWhisper) ? 1 : ctx.value("max_lines", 3);
             const auto to = ctx["trigger"].value("to", std::string{});
             const auto asked = ctx["trigger"].value("text", std::string{});
             logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
@@ -1570,7 +1691,7 @@ namespace
                 logger::debug("World chat: this turn's writers: {}", names);
             }
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
-                [maxLines, kind, whisper, ad, news, divine, adInfo, to, asked](const char* a_response, int a_success) {
+                [maxLines, kind, whisper, ad, news, divine, npcWhisper, between, adInfo, to, asked](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
@@ -1581,9 +1702,21 @@ namespace
                         Finish(true);
                         return;
                     }
-                    auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine ? to : std::string{});
-                    if (whisper) {
+                    auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine || (npcWhisper && !between) ? to : std::string{});
+                    if (whisper || (npcWhisper && !between)) {
                         for (auto& l : lines) l.with = to;
+                    }
+                    if (between) {   // A to B, then B's answer: only those two, each to the other
+                        const auto target = adInfo.value("target", std::string{});
+                        std::vector<Line> kept;
+                        for (auto& l : lines) {
+                            const auto w = Util::Lower(l.who);
+                            if (w != Util::Lower(to) && w != Util::Lower(target)) continue;
+                            l.with = w == Util::Lower(to) ? target : to;
+                            l.type = "npc";
+                            kept.push_back(std::move(l));
+                        }
+                        lines = std::move(kept);
                     }
                     if (ad) {   // the item, price or skill as offered, else a plain ad
                         const auto checked = CheckAd(adInfo, lines.empty() ? std::string{} : lines.front().text);
@@ -1598,7 +1731,7 @@ namespace
                         if (!checked.empty()) lines.push_back(Line{ to, checked, false, "ad", "", type });   // "ad": shown in the ads colour
                     }
                     std::size_t repeats = 0;
-                    if (!whisper) {
+                    if (!whisper && !npcWhisper) {
                         std::scoped_lock lock(g_lock);
                         std::vector<Line> queued;
                         for (const auto& p : g_posting) queued.push_back(p.line);
@@ -1612,9 +1745,10 @@ namespace
                     {
                         std::scoped_lock lock(g_lock);
                         QueueLines(lines, kind);
-                        if (!whisper) g_lastKind = kind;
+                        if (!whisper && !npcWhisper) g_lastKind = kind;
                     }
                     if (whisper && !lines.empty()) RememberWhisper(to, asked, lines);
+                    if (npcWhisper && !lines.empty()) RememberNpcWhisper(lines);
                     Finish(true);
                 });
             if (!queued) {
@@ -1920,6 +2054,12 @@ namespace
     {
         const float minutes = Flag("wcNews") ? Num("wcNewsMinutes") : 0.0f;
         g_nextNews = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
+    }
+
+    void ScheduleNpcWhisper()
+    {
+        const float minutes = Flag("wcNpcWhispers") || Flag("wcNpcWhispersBetween") ? Num("wcNpcWhisperMinutes") : 0.0f;
+        g_nextNpcWhisper = minutes > 0.0f ? Clock::now() + Seconds(minutes * 60.0f * Rand(0.7f, 1.3f)) : Clock::time_point::max();
     }
 
     void ScheduleDivine()
@@ -2375,6 +2515,101 @@ namespace
     // A Prince or a Divine of the channel and the mortal they speak of: the player for a deed of theirs (a quest, a
     // dragon soul), else someone the last news or happenings named, else anyone in the channel, by what they are
     // known for. Game thread.
+    // Who whispers to whom. To you (wcNpcWhispers): mostly someone with a reason (travels with you, whispered with you
+    // before, was written to or about by you in World lately, talked about you, has met you), else anyone. Between two
+    // NPCs (wcNpcWhispersBetween): one of the last to write in World, to someone they named or who named them, else
+    // another recent writer. Half and half when both are on.
+    std::optional<json> PickNpcWhisper()
+    {
+        const bool toYou = Flag("wcNpcWhispers"), betweenOn = Flag("wcNpcWhispersBetween");
+        if (!toYou && !betweenOn) return std::nullopt;
+        const bool between = betweenOn && (!toYou || Rand(0.0f, 1.0f) < 0.5f);
+        const auto playerName = Util::PlayerName();
+        const auto player = Util::Lower(playerName);
+        std::scoped_lock lock(g_lock);
+        std::unordered_map<std::string, const Member*> byName;
+        for (const auto& m : g_roster) {
+            const auto key = Util::Lower(m.name);
+            if (m.group != "divine" && key != player && !g_dead.contains(key)) byName.emplace(key, &m);
+        }
+        if (byName.size() < 2) return std::nullopt;
+        const auto start = g_log.size() > 30 ? g_log.size() - 30 : 0;
+        if (!between) {
+            std::vector<std::pair<const Member*, std::string>> cands;
+            const auto add = [&](const std::string& a_name, const std::string& a_why) {
+                if (const auto it = byName.find(Util::Lower(a_name)); it != byName.end()) cands.emplace_back(it->second, a_why);
+            };
+            for (const auto& f : g_followers) add(f.name, "travels with " + playerName);
+            for (const auto& w : g_whispers) {
+                if (w.type != "npc") add(w.with, "whispered with " + playerName + " before");
+            }
+            for (std::size_t i = start; i < g_log.size(); ++i) {
+                const auto& l = g_log[i];
+                const auto text = Util::Lower(l.text);
+                if (l.player) {
+                    for (const auto& [key, m] : byName) {
+                        if (Names(text, m->name)) cands.emplace_back(m, playerName + " wrote to or about them in World lately");
+                    }
+                } else if (!l.who.empty() && Names(text, playerName)) {
+                    add(l.who, "talked about " + playerName + " in World lately");
+                }
+            }
+            for (const auto& m : g_met) add(m.name, "has met " + playerName);
+            const Member* who = nullptr;
+            std::string why;
+            if (!cands.empty() && Rand(0.0f, 1.0f) < 0.75f) {
+                const auto& c = cands[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(cands.size()) - 0.001f))];
+                who = c.first;
+                why = c.second;
+            } else {
+                auto it = byName.begin();
+                std::advance(it, static_cast<std::ptrdiff_t>(Rand(0.0f, static_cast<float>(byName.size()) - 0.001f)));
+                who = it->second;
+            }
+            return json{ { "from", who->name }, { "target", playerName }, { "between", false }, { "why", why } };
+        }
+        // Between two NPCs.
+        std::vector<const Member*> writers;
+        for (std::size_t i = g_log.size(); i > start; --i) {
+            const auto& l = g_log[i - 1];
+            if (l.player || l.who.empty()) continue;
+            if (const auto it = byName.find(Util::Lower(l.who)); it != byName.end() &&
+                std::find(writers.begin(), writers.end(), it->second) == writers.end()) writers.push_back(it->second);
+        }
+        if (writers.empty()) {
+            auto it = byName.begin();
+            std::advance(it, static_cast<std::ptrdiff_t>(Rand(0.0f, static_cast<float>(byName.size()) - 0.001f)));
+            writers.push_back(it->second);
+        }
+        const Member* a = writers[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(std::min<std::size_t>(writers.size(), 8)) - 0.001f))];
+        std::vector<const Member*> partners;
+        for (std::size_t i = start; i < g_log.size(); ++i) {   // whom A named, and who named A
+            const auto& l = g_log[i];
+            if (l.player || l.who.empty()) continue;
+            const auto text = Util::Lower(l.text);
+            if (Util::Lower(l.who) == Util::Lower(a->name)) {
+                for (const auto& [key, m] : byName) {
+                    if (m != a && Names(text, m->name)) partners.push_back(m);
+                }
+            } else if (Names(text, a->name)) {
+                if (const auto it = byName.find(Util::Lower(l.who)); it != byName.end() && it->second != a) partners.push_back(it->second);
+            }
+        }
+        if (partners.empty()) {
+            for (const auto* w : writers) {
+                if (w != a) partners.push_back(w);
+            }
+        }
+        if (partners.empty()) {
+            for (const auto& [key, m] : byName) {
+                if (m != a) { partners.push_back(m); break; }
+            }
+        }
+        if (partners.empty()) return std::nullopt;
+        const Member* b = partners[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(partners.size()) - 0.001f))];
+        return json{ { "from", a->name }, { "target", b->name }, { "between", true }, { "why", "" } };
+    }
+
     std::optional<json> PickDivine()
     {
         RebuildRoster();
@@ -2532,12 +2767,18 @@ namespace
         }
 
         if (!On() || !Available() || g_busy.load()) return;
-        bool topicPending = false;
+        // A turn sent within a few seconds of the last answer can get that answer back word for word (seen up to 3 s
+        // after): yours wait 5 s after the last answer, the automatic ones 10 s, and those also wait for answers still
+        // being posted. Yours (a whisper, a message) go ahead of those.
+        bool topicPending = false, answersPending = false, rested = false, restedYou = false;
         {
             std::scoped_lock lock(g_lock);
-            if (std::any_of(g_posting.begin(), g_posting.end(), [](const Pending& p) { return !p.initial; })) return;   // answers first
+            answersPending = std::any_of(g_posting.begin(), g_posting.end(), [](const Pending& p) { return !p.initial; });
             topicPending = std::any_of(g_posting.begin(), g_posting.end(), [](const Pending& p) { return p.kind == "ambient"; });
+            rested = now - g_lastAnswerAt >= 10s;
+            restedYou = now - g_lastAnswerAt >= 5s;
         }
+        if (!restedYou) return;
 
         std::string kind, text, to;
         {
@@ -2555,7 +2796,7 @@ namespace
                 g_playerTurnAt.reset();
                 g_followupAt.reset();
                 g_followups = 0;
-            } else if (!g_paused.load()) {
+            } else if (!g_paused.load() && rested && !answersPending) {
                 const auto cooldown = Seconds(std::max(0.5f, Num("wcEventCooldown")) * 60.0f);
                 if (!g_newEvents.empty() && Flag("wcReactToEvents") && now - g_lastEventTurn >= cooldown) {
                     kind = "event";
@@ -2577,6 +2818,9 @@ namespace
                     kind = "divine";
                     g_followups = 0;
                     ScheduleDivine();
+                } else if (now >= g_nextNpcWhisper) {
+                    kind = "npcwhisper";
+                    ScheduleNpcWhisper();
                 } else if (now >= g_nextAmbient && !topicPending) {
                     kind = "ambient";
                     g_followups = 0;
@@ -2604,6 +2848,17 @@ namespace
                 return;
             }
             StartTurn(kind, "", pick->value("god", std::string{}), *pick);
+            return;
+        }
+        if (kind == "npcwhisper") {
+            const auto pick = PickNpcWhisper();
+            if (!pick) {
+                logger::debug("World chat: nobody to whisper right now");
+                return;
+            }
+            logger::debug("World chat: {} whispers to {}{}", pick->value("from", std::string{}), pick->value("target", std::string{}),
+                pick->value("why", std::string{}).empty() ? std::string{} : " (" + pick->value("why", std::string{}) + ")");
+            StartTurn(kind, "", pick->value("from", std::string{}), *pick);
             return;
         }
         StartTurn(kind, text, to);
@@ -2634,7 +2889,8 @@ namespace
         auto ignored = Config::Get("wcRemoved");
         if (!ignored.is_array()) ignored = json::array();
         if (auto* host = Hosts::Get()) {
-            host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead } }));
+            host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead },
+                                                    { "npcWhispers", Flag("wcNpcWhispersBetween") } }));
         }
     }
 
@@ -2740,13 +2996,15 @@ namespace WorldChat
             g_nextNews = Flag("wcNews") && Num("wcNewsMinutes") > 0.0f ? Clock::now() + Seconds(Rand(100.0f, 240.0f)) : Clock::time_point::max();
             g_nextDivine = Flag("wcDivineComments") && Flag("wcDivines") && Num("wcDivineMinutes") > 0.0f
                                ? Clock::now() + Seconds(Rand(300.0f, 720.0f)) : Clock::time_point::max();
+            g_nextNpcWhisper = (Flag("wcNpcWhispers") || Flag("wcNpcWhispersBetween")) && Num("wcNpcWhisperMinutes") > 0.0f
+                                   ? Clock::now() + Seconds(Rand(150.0f, 360.0f)) : Clock::time_point::max();
             g_lastEventTurn = Clock::now();
             g_knowledgeRecheck = Clock::now() + 75s;
         }
         for (const auto& l : back) {
             Chat::Add(Chat::kWorld, l.who, l.text, WorldTarget(l), true);
         }
-        for (const auto& l : whispers) Chat::Add(Chat::kWhisper, l.with, l.text, WhisperTarget(l), true);
+        for (const auto& l : whispers) Chat::Add(Chat::kWhisper, WhisperSpeaker(l), l.text, WhisperTarget(l), true);
         EnsureKnowledge();
         CheckDead();
         PushPage();
@@ -2886,7 +3144,7 @@ namespace WorldChat
     void OnSetting(const std::string& a_key)
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
-        if (a_key == "worldChat" || a_key == "wcTitles") PushPage();
+        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween") PushPage();
         // A new timer, but never later than the one already running (only switching one off puts it off): turning the
         // news down to 2 minutes should not wait out what was left of the old 8.
         const auto sooner = [](Clock::time_point& a_next, void (*a_schedule)()) {
@@ -2909,6 +3167,10 @@ namespace WorldChat
         if (a_key == "wcDivineComments" || a_key == "wcDivineMinutes" || a_key == "wcDivines") {
             std::scoped_lock lock(g_lock);
             sooner(g_nextDivine, ScheduleDivine);
+        }
+        if (a_key == "wcNpcWhispers" || a_key == "wcNpcWhispersBetween" || a_key == "wcNpcWhisperMinutes") {
+            std::scoped_lock lock(g_lock);
+            sooner(g_nextNpcWhisper, ScheduleNpcWhisper);
         }
         Util::RunOnGameThread([]() { RebuildRoster(); });
     }
@@ -3028,7 +3290,8 @@ namespace WorldChat
             for (const auto& m : g_met) met.push_back({ { "name", m.name }, { "base", m.base } });
             json whispers = json::array();
             for (const auto& w : g_whispers) {
-                whispers.push_back({ { "who", w.who }, { "text", w.text }, { "player", w.player }, { "group", w.group }, { "with", w.with } });
+                whispers.push_back({ { "who", w.who }, { "text", w.text }, { "player", w.player }, { "group", w.group }, { "with", w.with },
+                    { "type", w.type } });   // "npc": between two NPCs
             }
             json questAds = json::array();
             for (const auto& [id, qa] : g_questAds) questAds.push_back({ { "quest", id }, { "count", qa.count } });
@@ -3076,7 +3339,7 @@ namespace WorldChat
                 g_whispers.clear();
                 for (const auto& w : j.value("whispers", json::array())) {
                     Line l{ w.value("who", std::string{}), w.value("text", std::string{}), w.value("player", false), w.value("group", std::string{}),
-                        w.value("with", std::string{}) };
+                        w.value("with", std::string{}), w.value("type", std::string{}) };
                     if (!l.with.empty()) g_whispers.push_back(std::move(l));
                 }
                 g_lastWhisperFrom = j.value("lastWhisperFrom", std::string{});

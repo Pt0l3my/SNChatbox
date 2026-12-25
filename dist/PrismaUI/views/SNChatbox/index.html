@@ -237,6 +237,9 @@ body.pal-wow #mode { color: var(--player); }
 .msg .wname.divine { color: var(--legendary); }
 .msg .wsep { color: var(--world); margin-right: 0.25em; }
 .msg .wsep.pre { margin-right: 0.3em; }
+/* NPCs whispering to each other: a little faded, and hidden unless "See NPCs whisper to each other" is on. */
+.msg.npcw { opacity: 0.6; }
+body.hide-npcw .msg.npcw { display: none !important; }
 .cat-whisper { --c: var(--whisper); }
 .msg.cat-whisper .txt, .msg.cat-whisper .wsep { color: var(--whisper); }
 .msg .name { cursor: pointer; }
@@ -1180,6 +1183,18 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   function whisperLine(el, m) {
     var who = m.speaker || '?', t = String(m.target || ''), mine = t.indexOf('to') === 0, divine = /:divine$/.test(t);
     el.dataset.who = 'world:';
+    if (t.indexOf('npc:') === 0) {   // one NPC whispering to another: "[A] whispers to [B]: text", faded
+      el.classList.add('npcw');
+      el.appendChild(nameSpan(who, false));
+      el.appendChild(span('wsep', ' whispers to'));
+      el.appendChild(nameSpan(t.slice(4), false));
+      el.appendChild(span('wsep', ':'));
+      var ntxt = span('txt', '');
+      appendWorldText(ntxt, String(m.text));
+      el.appendChild(ntxt);
+      if (!lineVisible(m.cat)) el.style.display = 'none';
+      return el;
+    }
     if (!mine) state.lastWhisperFrom = who;
     if (mine) el.appendChild(span('wsep pre', 'To'));
     var nm = nameSpan(who, divine);
@@ -1940,6 +1955,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   window.cbWorld = guarded('cbWorld', function (arg) {
     var d = parse(arg);
     state.worldEnabled = !!d.enabled;
+    if (typeof d.npcWhispers === 'boolean') document.body.classList.toggle('hide-npcw', !d.npcWhispers);
     if (Array.isArray(d.roster)) {
       state.worldRoster = d.roster;
       var shown = log.querySelectorAll('.wname.name');   // titles on the names already in the log
@@ -2047,6 +2063,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'to', text: 'u up?', time: Date.now() - 3500 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'from', text: 'for skyrim? always', time: Date.now() - 3000 },
           { cat: 'whisper', speaker: 'Azura', target: 'from:divine', text: 'the stars have seen your path, mortal', time: Date.now() - 2500 },
+          { cat: 'whisper', speaker: 'Galmar Stone-Fist', target: 'npc:Ulfric Stormcloak', text: 'Balgruuf is stalling again. Say the word and I ride to Whiterun.', time: Date.now() - 2450 },
+          { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'npc:Galmar Stone-Fist', text: 'Patience. Let him sweat a little longer.', time: Date.now() - 2420 },
           { cat: 'world', speaker: 'Lucan Valerius', target: 'trade:ad', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
           { cat: 'world', speaker: 'Faendal', target: 'trade:ad', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
           { cat: 'world', speaker: 'Sven', target: 'trade', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },

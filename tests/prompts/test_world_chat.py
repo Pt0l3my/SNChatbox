@@ -19,7 +19,7 @@ BASE = {
     "player_name": "Dragonborn", "location": "Whiterun",
     "roster": [{"name": "Balgruuf the Greater", "role": "Jarl of Whiterun", "group": "court"},
                {"name": "Ulfric Stormcloak", "role": "Jarl of Windhelm", "group": "court"},
-               {"name": "Lydia", "role": "follower of Dragonborn", "group": "follower"},
+               {"name": "Lydia", "role": "travels with Dragonborn as a follower; housecarl of Whiterun", "group": "follower"},
                {"name": "Sheogorath", "role": "Daedric Prince of madness", "group": "divine"}],
     "roster_total": 4, "roster_more": [], "talkative": [], "followups": 0, "speakers": [],
     "followers": ["Lydia"], "profiles": [{"name": "Ulfric Stormcloak", "uuid": 12345678901234567}],
@@ -145,6 +145,20 @@ check("hashtags", ctx(styles={"hashtags": True}), want=["\n## Hashtags\nNow and 
 check("no hashtags", ctx(styles={"hashtags": False}), absent=["## Hashtags"])
 check("emojis: emphasis only", ctx(), want=["\n## Emojis\nAn emoji is for emphasis, never decoration: it stands next to the word or the feeling it stresses, wherever that is in the message",
       "no two messages in a row end with one, and no pair of emojis tacked on at the end. The proud, the stiff and the old rarely use them. Ordinary ones (", ":sweetroll: ("])
+check("party and nearby", ctx(party=["Lydia", "Mjoll the Lioness"], nearby=["Hulda", "Ysolda"]),
+      want=["Travelling with Dragonborn right now, together in the same place: Lydia, Mjoll the Lioness. They are side by side on the road",
+            "no asking where the other is.\nAlso close to Dragonborn: Hulda, Ysolda.\n"])
+check("no party, nobody near", ctx(), absent=["Travelling with", "Also close to"])
+check("npc whisper to you", ctx(trigger={"kind": "npcwhisper", "text": "", "to": "Ysolda", "ad": {"from": "Ysolda", "target": "Dragonborn", "between": False, "why": "has met Dragonborn"}},
+      speakers=["Klimmek"], whispers=[{"who": "Ysolda", "text": "psst"}]),
+      want=["This is a whisper, not World: Ysolda whispers privately to Dragonborn, unasked, and nobody else sees it.\nTheir whispers so far (newest last):\n[Ysolda]: psst\n",
+            "It comes from what Ysolda knows of Dragonborn and wants (Ysolda has met Dragonborn): a tip,", "Write exactly one short message, as\nYsolda: message\n"],
+      absent=["This time the messages come from", "Ysolda whispers privately to Dragonborn, and"])
+check("npc whisper, no reason", ctx(trigger={"kind": "npcwhisper", "text": "", "to": "Ysolda", "ad": {"from": "Ysolda", "target": "Dragonborn", "between": False, "why": ""}}),
+      want=["It comes from what Ysolda knows of Dragonborn and wants: a tip,"])
+check("npc whisper between", ctx(trigger={"kind": "npcwhisper", "text": "", "to": "Ysolda", "ad": {"from": "Ysolda", "target": "Klimmek", "between": True, "why": ""}}),
+      want=["Ysolda whispers privately to Klimmek, and nobody else sees it.\n", "Klimmek whispers back in their own way. Write exactly two short messages, as\nYsolda: message\nKlimmek: answer\n"],
+      absent=["unasked"])
 check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])

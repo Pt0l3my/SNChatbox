@@ -1,5 +1,6 @@
-{# SNChatbox World chat, user block: where the player is and what happened lately. #}
+{# SNChatbox World chat, user block: where the player is, who travels with them and who is close by, and what happened
+   lately. #}
 {% if render_mode == "user" %}
 
-{% if location != "" %}{{ player_name }} is at {{ location }}.{{ "\n" }}{% endif %}{% if length(events) > 0 %}{{ "\n" }}Recent happenings across Skyrim (newest last):{{ "\n" }}{% for e in events %}- {{ e }}{{ "\n" }}{% endfor %}{% endif %}
+{% if location != "" %}{{ player_name }} is at {{ location }}.{{ "\n" }}{% endif %}{% if length(default(party, [])) > 0 %}Travelling with {{ player_name }} right now, together in the same place: {{ join(party, ", ") }}. They are side by side on the road, see each other and {{ player_name }}, and write as companions sharing every step: never like strangers far apart, no "be careful out there" to each other, no asking where the other is.{{ "\n" }}{% endif %}{% if length(default(nearby, [])) > 0 %}Also close to {{ player_name }}: {{ join(nearby, ", ") }}.{{ "\n" }}{% endif %}{% if length(events) > 0 %}{{ "\n" }}Recent happenings across Skyrim (newest last):{{ "\n" }}{% for e in events %}- {{ e }}{{ "\n" }}{% endfor %}{% endif %}
 {% endif %}

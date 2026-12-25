@@ -335,11 +335,12 @@ namespace
 
         SeparatorText("How much they talk");
         Slider(v, "wcAmbientMinutes", "They start a conversation every", 0.0f, 30.0f, "%.1f min", false,
-            "About this often, a new topic starts on their own (0 = never). Its messages come at random moments over "
-            "that time, not all at once. Waits while the game is paused.", true);
-        Slider(v, "wcReplySeconds", "Answers, one about every", 0.0f, 60.0f, "%.0f s", false,
-            "Answers (to you, to a subject, to someone called out by @name) come about this far apart, whatever the "
-            "conversation timer above says (0 = as soon as written).", false);
+            "About this often, new topics start on their own (0 = never). Their messages come at random intervals that "
+            "add up to this time, not all at once. Waits while the game is paused.", true);
+        Slider(v, "wcReplyCooldown", "Answers come over", 0.0f, 180.0f, "%.0f s", false,
+            "Answers (to you, to a subject, to someone called out by @name) have their own timer, apart from the one above: "
+            "one answer turn's messages come at random intervals that add up to this time, and more answers may follow "
+            "after it. 0 = as soon as written.", false);
         Toggle(v, "wcReplyToPlayer", "Answer you", "When you write in World, those addressed (or with something to say) answer.");
         Toggle(v, "wcReactToEvents", "Talk about what happens",
             "What happens (below) gets talked about by those it concerns, and is known to everyone in the channel.");
@@ -367,6 +368,17 @@ namespace
         BeginDisabled(!v.value("wcDivineComments", true));
         Slider(v, "wcDivineMinutes", "One about every", 0.0f, 60.0f, "%.1f min", false,
             "About this often (0 = never). Waits while the game is paused.", true);
+        EndDisabled();
+        Toggle(v, "wcNpcWhispers", "NPCs whisper to you",
+            "Now and then someone whispers to you, unasked: a tip, a warning, an offer, gossip, a favour. Mostly someone "
+            "with a reason (travels with you, whispered with you before, you wrote to them, they talked about you, you "
+            "met them). Answer with Shift+click on the name or /r.");
+        Toggle(v, "wcNpcWhispersBetween", "See NPCs whisper to each other",
+            "Now and then two NPCs whisper to each other, one of the last to write in World and someone they spoke of: "
+            "\"[A] whispers to [B]: ...\", shown a little faded.");
+        BeginDisabled(!v.value("wcNpcWhispers", true) && !v.value("wcNpcWhispersBetween", false));
+        Slider(v, "wcNpcWhisperMinutes", "A whisper about every", 0.0f, 30.0f, "%.1f min", false,
+            "About this often (0 = never); with both on, half to you and half between NPCs. Waits while the game is paused.", true);
         EndDisabled();
         Slider(v, "wcMomentum", "Conversations go on", 0.0f, 90.0f, "%.0f%%", true,
             "The chance that, after a few messages, someone answers or chimes in again (lower each time).");

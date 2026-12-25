@@ -7,6 +7,15 @@
 Only {{ trigger.to }} answers, privately and in their own way, in 1 or 2 short messages, each as
 {{ trigger.to }}: message
 with nothing in front of the name: no chat type and no [Whisper] tag. Nobody else writes.
+{% else if trigger.kind == "npcwhisper" and trigger.ad.between %}This is a whisper, not World: {{ trigger.ad.from }} whispers privately to {{ trigger.ad.target }}, and nobody else sees it.
+{% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}{{ trigger.ad.from }} says what they would never post in public: about the talk in World, someone in it, a scheme, a secret, a favour, a warning, or something between the two of them, true to who both are in Elder Scrolls lore. {{ trigger.ad.target }} whispers back in their own way. Write exactly two short messages, as
+{{ trigger.ad.from }}: message
+{{ trigger.ad.target }}: answer
+with nothing in front of the names: no chat type, no [Whisper] tag, no @. Nobody else writes.
+{% else if trigger.kind == "npcwhisper" %}This is a whisper, not World: {{ trigger.ad.from }} whispers privately to {{ player_name }}, unasked, and nobody else sees it.
+{% if length(whispers) > 0 %}Their whispers so far (newest last):{{ "\n" }}{% for w in whispers %}[{{ w.who }}]: {{ w.text }}{{ "\n" }}{% endfor %}{% endif %}It comes from what {{ trigger.ad.from }} knows of {{ player_name }} and wants{% if default(trigger.ad.why, "") != "" %}{{ " (" }}{{ trigger.ad.from }}{{ " " }}{{ trigger.ad.why }}{{ ")" }}{% endif %}: a tip, a warning, an offer, a favour to ask, gossip about someone in World, a jab, a confession, flirting, true to who they are in Elder Scrolls lore and to what happened lately. Write exactly one short message, as
+{{ trigger.ad.from }}: message
+with nothing in front of the name: no chat type, no [Whisper] tag, no @. Nobody else writes.
 {% else if trigger.kind == "news" %}The Network itself posts a piece of news, as it does now and then: harmless gossip about {% for s in speakers %}{{ s }}{% if not loop.is_last %}{{ " or " }}{% endif %}{% endfor %}{{ " (one of them, or both together)." }} Something small and everyday, true to who they are in Elder Scrolls lore and to where they live, told like juicy tabloid gossip: a mishap, an embarrassment, a feud, a scandal, a rumour, and how they took it. Others from the channel may be part of it. Only people, places and things of Tamriel; it changes nothing in the world and gives away no quest. For the tone (write a new one, never these):
 [News] Maven Black-Briar was served watered-down mead at the Bee and Barb, and she is furious!
 [News] Hulda threw Mikael out of the Bannered Mare for singing a lewd song about Carlotta. Carlotta wants him banned.
@@ -45,6 +54,6 @@ Those it concerns, or who have an opinion on it, bring it up in World.
 {% else if trigger.kind == "followup" %}The conversation goes on: someone answers the last messages with something new, or another person chimes in. Nothing already said is said again.
 {% else %}World has been quiet for a while. Each writer posts something new of their own, on a subject of their own: gossip, a complaint, a question, a boast, an offer, recruiting for a task, news from their hold, or a jab at a rival. These are separate posts that come over the next minutes, not answers to each other.
 {% endif %}
-{% if length(default(speakers, [])) > 0 and trigger.kind != "whisper" and trigger.kind != "ad" and trigger.kind != "news" and trigger.kind != "divine" %}This time the messages come from {% for s in speakers %}{{ s }}{% if not loop.is_last %}, {% endif %}{% endfor %}: at most one message each, in any order, and nobody else.
+{% if length(default(speakers, [])) > 0 and trigger.kind != "whisper" and trigger.kind != "npcwhisper" and trigger.kind != "ad" and trigger.kind != "news" and trigger.kind != "divine" %}This time the messages come from {% for s in speakers %}{{ s }}{% if not loop.is_last %}, {% endif %}{% endfor %}: at most one message each, in any order, and nobody else.
 {% endif %}Write the next messages now.
 {% endif %}

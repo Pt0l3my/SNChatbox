@@ -38,9 +38,12 @@ namespace
             { "wcNewsMinutes", 8.0 },         // about every so many minutes (0 = never)
             { "wcDivineComments", true },     // a Prince or a Divine speaks of a mortal and their deeds
             { "wcDivineMinutes", 15.0 },      // about every so many minutes (0 = never)
+            { "wcNpcWhispers", true },        // NPCs whisper to the player now and then
+            { "wcNpcWhispersBetween", false },// NPCs whisper to each other, shown faded
+            { "wcNpcWhisperMinutes", 6.0 },   // a whisper about every so many minutes (0 = never)
             { "wcEventCooldown", 2.0 },       // minutes between turns about world events
             { "wcMomentum", 40 },             // % chance a conversation goes on after a turn
-            { "wcReplySeconds", 8.0 },        // answers about this many seconds apart (0 = as soon as written)
+            { "wcReplyCooldown", 45.0 },      // an answer turn's lines spread at random over this many seconds (0 = at once)
             { "wcMaxLines", 3 },
             { "wcAds", true },                // merchants and trainers advertise in World
             { "wcAdMinutes", 6.0 },           // about every so many minutes (0 = never)
