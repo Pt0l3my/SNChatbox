@@ -775,10 +775,12 @@ namespace
         g_burstLast = Clock::now();
     }
 
-    // The page's target for a World line: the chat type, then ":you" (the player's) or ":divine" (a Prince or a Divine).
+    // The page's target for a World line: the chat type, then ":you" (the player's), ":divine" (a Prince or a Divine) or
+    // ":ad" (an ad or request from the ads timer).
     std::string WorldTarget(const Line& a_line)
     {
-        return (a_line.type.empty() ? std::string("chat") : a_line.type) + (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : "");
+        return (a_line.type.empty() ? std::string("chat") : a_line.type) +
+               (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : a_line.group == "ad" ? ":ad" : "");
     }
 
     std::string WhisperTarget(const Line& a_line)
@@ -1030,6 +1032,99 @@ namespace
             prev = lead;
         }
         return trimmed;
+    }
+
+    // Emojis at the end of a message: where the run of emojis (and Skyrim :codes:, spaces, joiners) at the end starts,
+    // and how many emojis it holds; {text.size(), 0} when it ends in words.
+    struct Tail
+    {
+        std::size_t at = 0;
+        int count = 0;
+        bool mixed = false;              // two or more different emojis
+        std::size_t firstEnd = 0;        // where the first emoji of the run ends
+    };
+    bool EmojiPoint(std::uint32_t a_cp)
+    {
+        return (a_cp >= 0x1F000 && a_cp <= 0x1FAFF) || (a_cp >= 0x2600 && a_cp <= 0x27BF) || (a_cp >= 0x2300 && a_cp <= 0x23FF) ||
+               (a_cp >= 0x2B00 && a_cp <= 0x2BFF) || a_cp == 0x2122 || a_cp == 0x2139 || a_cp == 0x203C || a_cp == 0x2049;
+    }
+    Tail EmojiTail(const std::string& a_text)
+    {
+        // Split into code points with their byte offsets.
+        std::vector<std::pair<std::size_t, std::uint32_t>> cps;
+        for (std::size_t i = 0; i < a_text.size();) {
+            const auto c = static_cast<unsigned char>(a_text[i]);
+            const int n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+            std::uint32_t cp = n == 1 ? c : n == 2 ? (c & 0x1F) : n == 3 ? (c & 0x0F) : (c & 0x07);
+            for (int k = 1; k < n && i + k < a_text.size(); ++k) cp = (cp << 6) | (static_cast<unsigned char>(a_text[i + k]) & 0x3F);
+            cps.emplace_back(i, cp);
+            i += n;
+        }
+        Tail t{ a_text.size(), 0, false, a_text.size() };
+        std::vector<std::string> seen;   // the emojis of the run, from the end
+        std::size_t j = cps.size();
+        while (j > 0) {
+            const auto cp = cps[j - 1].second;
+            if (cp == ' ' || cp == 0xFE0F || cp == 0x200D || cp == 0x20E3 || (cp >= 0x1F3FB && cp <= 0x1F3FF)) { --j; continue; }
+            if (cp == ':') {   // a Skyrim emoji, :code:
+                std::size_t k = j - 1;
+                while (k > 0 && (std::isalnum(static_cast<int>(cps[k - 1].second < 0x80 ? cps[k - 1].second : 0)) || cps[k - 1].second == '_')) --k;
+                if (k > 0 && k < j - 1 && cps[k - 1].second == ':') {
+                    seen.push_back(a_text.substr(cps[k - 1].first, cps[j - 1].first + 1 - cps[k - 1].first));
+                    t.firstEnd = cps[j - 1].first + 1;
+                    j = k - 1;
+                    t.at = cps[j].first;
+                    continue;
+                }
+                break;
+            }
+            if (!EmojiPoint(cp)) break;
+            const auto end = j < cps.size() ? cps[j].first : a_text.size();
+            seen.push_back(a_text.substr(cps[j - 1].first, end - cps[j - 1].first));
+            t.firstEnd = end;
+            --j;
+            t.at = cps[j].first;
+        }
+        if (seen.empty()) return { a_text.size(), 0, false, a_text.size() };
+        t.count = static_cast<int>(seen.size());
+        for (const auto& e : seen) {
+            if (e != seen.front()) t.mixed = true;
+        }
+        return t;
+    }
+
+    // Models end message after message with a pair of emojis. Two messages in a row never both end in emojis (the
+    // second loses them), and a run of different emojis at the end keeps only its first. A message of emojis alone,
+    // or of a few words and emojis, stays. g_lock held.
+    void ThinEmojis(std::vector<Line>& a_lines, const std::deque<Line>& a_log, const std::vector<Line>& a_queued)
+    {
+        const Line* last = !a_queued.empty() ? &a_queued.back() : !a_log.empty() ? &a_log.back() : nullptr;
+        bool prevEnds = last && EmojiTail(last->text).count > 0;
+        for (auto& l : a_lines) {
+            const auto t = EmojiTail(l.text);
+            if (t.count == 0 || t.at == 0) { prevEnds = t.count > 0; continue; }
+            auto words = Util::Trim(l.text.substr(0, t.at));
+            if (words.empty() || std::count(words.begin(), words.end(), ' ') < 3) { prevEnds = true; continue; }   // "bring :sweetroll:": the emoji is the point
+            if (prevEnds) {
+                l.text = words;
+                prevEnds = false;
+                continue;
+            }
+            if (t.mixed) {   // "...Very rare. 💎✨" -> "...Very rare. 💎"
+                std::size_t start = t.at, end = t.firstEnd;
+                while (start < l.text.size() && l.text[start] == ' ') ++start;
+                for (bool more = true; more;) {   // with its variation selector or skin tone
+                    more = false;
+                    for (const std::string_view mark : { std::string_view("\xEF\xB8\x8F"), std::string_view("\xE2\x83\xA3"),
+                             std::string_view("\xF0\x9F\x8F\xBB"), std::string_view("\xF0\x9F\x8F\xBC"), std::string_view("\xF0\x9F\x8F\xBD"),
+                             std::string_view("\xF0\x9F\x8F\xBE"), std::string_view("\xF0\x9F\x8F\xBF") }) {
+                        if (std::string_view(l.text).substr(end).starts_with(mark)) { end += mark.size(); more = true; }
+                    }
+                }
+                l.text = words + " " + l.text.substr(start, end > start ? end - start : 0);
+            }
+            prevEnds = true;
+        }
     }
 
     // ---- pacing ---------------------------------------------------------------------------------------------------
@@ -1415,6 +1510,40 @@ namespace
         }).detach();
     }
 
+    void ScheduleAmbient();
+    void ScheduleAd();
+    void ScheduleNews();
+    void ScheduleDivine();
+
+    // Twice now a turn got the previous turn's answer back word for word, in under a second (an ad's text handed to
+    // the news turn after it): some cache between here and the model. That answer is not used, and the turn is tried
+    // again in half a minute (twice in a row at most), so news and new topics are not lost to it.
+    bool SameAnswerAgain(const std::string& a_text, const std::string& a_kind)
+    {
+        static std::mutex lock;
+        static std::string last;
+        static int again = 0;
+        std::scoped_lock l(lock);
+        const bool same = !a_text.empty() && a_text == last;
+        last = a_text;
+        if (!same) {
+            again = 0;
+            return false;
+        }
+        const bool retry = ++again <= 2;
+        logger::info("World chat: the {} turn got the last turn's answer again, word for word{}", a_kind,
+            retry ? "; trying it again shortly" : "; not trying again");
+        if (!retry) return true;
+        std::scoped_lock g(g_lock);
+        const auto soon = Clock::now() + Seconds(Rand(20.0f, 40.0f));
+        if (a_kind == "ambient") g_nextAmbient = soon;
+        else if (a_kind == "ad") g_nextAd = soon;
+        else if (a_kind == "news") g_nextNews = soon;
+        else if (a_kind == "divine") g_nextDivine = soon;
+        else if (a_kind == "followup") g_followupAt = soon;
+        return true;
+    }
+
     void Send(json a_ctx, std::string a_kind)
     {
         std::thread([ctx = std::move(a_ctx), kind = std::move(a_kind)]() mutable {
@@ -1448,6 +1577,10 @@ namespace
                         Finish(false);
                         return;
                     }
+                    if (SameAnswerAgain(text, kind)) {
+                        Finish(true);
+                        return;
+                    }
                     auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine ? to : std::string{});
                     if (whisper) {
                         for (auto& l : lines) l.with = to;
@@ -1462,7 +1595,7 @@ namespace
                         const auto chosen = lines.empty() ? std::string{} : lines.front().type;
                         if (adType == "quest" && (chosen == "lfm" || chosen == "guild" || chosen == "defense")) type = chosen;
                         lines.clear();
-                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, "trader", "", type });
+                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, "ad", "", type });   // "ad": shown in the ads colour
                     }
                     std::size_t repeats = 0;
                     if (!whisper) {
@@ -1471,6 +1604,7 @@ namespace
                         for (const auto& p : g_posting) queued.push_back(p.line);
                         repeats = DropRepeats(lines, g_log, queued);
                         TrimMentions(lines, g_log, queued);
+                        ThinEmojis(lines, g_log, queued);
                     }
                     logger::info("World chat: {} turn answered, {} message(s){}", kind, lines.size(),
                         repeats ? std::format(" ({} repeat(s) dropped)", repeats) : std::string{});
@@ -2603,7 +2737,7 @@ namespace WorldChat
             whispers.assign(g_whispers.begin() + static_cast<std::ptrdiff_t>(wstart), g_whispers.end());
             g_nextAmbient = Clock::now() + Seconds(Rand(60.0f, 150.0f));
             g_nextAd = Flag("wcAds") && Num("wcAdMinutes") > 0.0f ? Clock::now() + Seconds(Rand(90.0f, 240.0f)) : Clock::time_point::max();
-            g_nextNews = Flag("wcNews") && Num("wcNewsMinutes") > 0.0f ? Clock::now() + Seconds(Rand(180.0f, 420.0f)) : Clock::time_point::max();
+            g_nextNews = Flag("wcNews") && Num("wcNewsMinutes") > 0.0f ? Clock::now() + Seconds(Rand(100.0f, 240.0f)) : Clock::time_point::max();
             g_nextDivine = Flag("wcDivineComments") && Flag("wcDivines") && Num("wcDivineMinutes") > 0.0f
                                ? Clock::now() + Seconds(Rand(300.0f, 720.0f)) : Clock::time_point::max();
             g_lastEventTurn = Clock::now();
@@ -2753,21 +2887,28 @@ namespace WorldChat
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
         if (a_key == "worldChat" || a_key == "wcTitles") PushPage();
+        // A new timer, but never later than the one already running (only switching one off puts it off): turning the
+        // news down to 2 minutes should not wait out what was left of the old 8.
+        const auto sooner = [](Clock::time_point& a_next, void (*a_schedule)()) {
+            const auto before = a_next;
+            a_schedule();
+            if (a_next != Clock::time_point::max() && before > Clock::now() && before < a_next) a_next = before;
+        };
         if (a_key == "wcAmbientMinutes") {
             std::scoped_lock lock(g_lock);
-            ScheduleAmbient();
+            sooner(g_nextAmbient, ScheduleAmbient);
         }
         if (a_key == "wcAds" || a_key == "wcAdMinutes") {
             std::scoped_lock lock(g_lock);
-            ScheduleAd();
+            sooner(g_nextAd, ScheduleAd);
         }
         if (a_key == "wcNews" || a_key == "wcNewsMinutes") {
             std::scoped_lock lock(g_lock);
-            ScheduleNews();
+            sooner(g_nextNews, ScheduleNews);
         }
         if (a_key == "wcDivineComments" || a_key == "wcDivineMinutes" || a_key == "wcDivines") {
             std::scoped_lock lock(g_lock);
-            ScheduleDivine();
+            sooner(g_nextDivine, ScheduleDivine);
         }
         Util::RunOnGameThread([]() { RebuildRoster(); });
     }

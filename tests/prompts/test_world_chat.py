@@ -143,6 +143,8 @@ check("no picked writers in a whisper", ctx(speakers=["Klimmek"], trigger={"kind
       absent=["This time the messages come from"])
 check("hashtags", ctx(styles={"hashtags": True}), want=["\n## Hashtags\nNow and then, not in every message, a hashtag meme", "#ulfricsucks"])
 check("no hashtags", ctx(styles={"hashtags": False}), absent=["## Hashtags"])
+check("emojis: emphasis only", ctx(), want=["\n## Emojis\nAn emoji is for emphasis, never decoration: it stands next to the word or the feeling it stresses, wherever that is in the message",
+      "no two messages in a row end with one, and no pair of emojis tacked on at the end. The proud, the stiff and the old rarely use them. Ordinary ones (", ":sweetroll: ("])
 check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])

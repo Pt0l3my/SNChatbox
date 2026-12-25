@@ -129,8 +129,8 @@ Each becomes a line in the recent happenings every turn sees (the last 12, saved
 turn of their own, at most every 2 minutes: those it names answer first. Of your talks with NPCs it only notes who you
 talked to (they join "met"); what is said, and NPCs talking among themselves, stay out.
 
-**Network news.** About every 8 minutes the Network itself posts a piece of harmless gossip about two people of the
-channel who were not in the news lately, in orange: `[News] Maven Black-Briar was served watered-down mead at the Bee
+**Network news.** The first comes 2 to 4 minutes after loading, then about every 8 minutes the Network itself posts a piece of harmless gossip about two people of the
+channel who were not in the news lately, in blue: `[News] Maven Black-Briar was served watered-down mead at the Bee
 and Barb, and she is furious!` Small, everyday and in character; it changes nothing in the game and gives away no
 quest. After news those it names are the first to answer.
 
@@ -175,7 +175,8 @@ completed), and whose dialogue conditions hold in your game; main quests are lef
 itself too before it is announced. Each quest is announced at most twice a save and not twice within half an hour, and the count
 is kept in your save. This needs SkyrimNet's Dialogue Actions on.
 
-Settings: **Ads and requests** with **One about every** (default 6 minutes), and switches for **Merchants and
+Ads and requests show in announcement blue, tag and text (the name keeps its colour), so they stand out from the
+chatter. Settings: **Ads and requests** with **One about every** (default 6 minutes), and switches for **Merchants and
 trainers**, **Services** and **Quest givers**.
 
 **Mentions and hashtags.** Click a name to put `@Name ` in your line and answer that person in public; the one you
@@ -235,8 +236,10 @@ seconds apart as people type. A turn starts:
 **How they write.** **WoW chat speak** (lol, gg, glhf, nm, brb, wts, lfg, noob, typos, caps, and gamer slang: poggers,
 sadge, copium, kekw, monkaS, skill issue, git gud...), **Brainrot** (skibidi, rizz, gigachad, sigma, no cap, fr fr,
 aura, cooked, rent free...), both together, or neither for plain words. Slang is for emphasis: most messages carry one
-slang word or none, nobody ends every line with the same tag, and the stiff and proud use little. **Emojis**: ordinary
-ones plus 32 Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusrodah:` `:dragon:` `:skooma:`
+slang word or none, nobody ends every line with the same tag, and the stiff and proud use little. **Emojis** are for
+emphasis too: one stands by the word or feeling it stresses, at the start, in the middle or after a punchline, and most
+messages have none. Two messages in a row never both end with emojis (the box takes them off the second), and a pair of
+different ones at the end keeps only the first. Ordinary ones plus 32 Skyrim emojis the box draws itself: `:sweetroll:` `:cheese:` `:fusrodah:` `:dragon:` `:skooma:`
 `:septim:` `:arrowknee:` `:mudcrab:` `:horker:` `:dwemer:` `:mead:` `:nordhelm:` `:elderscroll:` `:soulgem:`
 `:daedra:` `:nirnroot:` `:chicken:` `:bucket:` `:cabbage:` `:lute:` `:crown:` `:wabbajack:` `:mammoth:` `:giant:`
 `:draugr:` `:wolf:` `:fang:` `:moons:` `:potion:` `:lockpick:` `:sword:` `:bow:`. **Text faces**: `¯\_(ツ)_/¯`,
@@ -250,7 +253,8 @@ posts, separate topics from different people, appear at random moments over the 
 called out by @name, about 8 seconds apart (**Answers, one about every**; 0 = as soon as written), whatever the topic
 timer says. Each new topic has its chance of being answered (the "Conversations go on" chance; news and a Prince's
 word 70%; calling someone out 80%), and an answer can lead to more, less likely each time. While the game is paused,
-the waiting posts wait too.
+the waiting posts wait too. Changing one of the timers in the menu never makes the next one
+come later than it already would.
 
 **Who writes each turn.** Left to itself the model keeps the same few people talking (the busiest of the last lines, or
 the famous names with their catchphrases), so SNChatbox picks the writers of each turn (as many as the line limit):

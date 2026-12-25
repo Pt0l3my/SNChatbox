@@ -221,19 +221,19 @@ body.pal-wow #mode { color: var(--player); }
 .cat-world { --c: var(--world); }
 .msg.cat-world .txt { color: var(--world); }
 .msg .chan { color: var(--world); margin-right: 0.3em; }
-/* The Network's own lines: [News] gossip in WoW's raid-warning orange, channel notices in system yellow, Hardcore
-   death announcements in red. No name, as WoW's system messages. */
-.msg.cat-world.wt-news .chan, .msg.cat-world.wt-news .txt { color: #ff9a3c; font-style: normal; }
+/* Announcements in blue: the Network's [News] (no name) and the ads and requests ([Trade]/[LFM]/[LFG] with the
+   name in its own colour). Channel notices ("X left the channel.") in WoW's system yellow, Hardcore deaths in red. */
+.msg.cat-world.wt-news .chan, .msg.cat-world.wt-news .txt,
+.msg.cat-world.wt-ad .chan, .msg.cat-world.wt-ad .txt, .msg.cat-world.wt-ad .wsep { color: #4fb0ff; font-style: normal; }
 .msg.cat-world.wt-system .txt { color: #ffff00; font-style: normal; }
 .msg.cat-world.wt-hardcore .chan, .msg.cat-world.wt-hardcore .txt { color: #ff4040; font-style: normal; }
 .msg .wname { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.02em; color: var(--npc); }
 .msg .wname.you { color: var(--player); }
-/* @Name in a message takes that person's name colour; #hashtags in a soft blue. */
-/* @Name: the same font and colour as the names in brackets, in bold. */
+/* @Name: the same font and colour as the names in brackets, in bold. #hashtags in lilac (blue is for announcements). */
 .msg .mention { font-family: var(--font-ui); font-weight: 700; letter-spacing: 0.02em; font-style: normal; }
 .msg .mention.you { color: var(--player); }
 .msg .mention.divine { color: var(--legendary); }
-.msg .htag { color: #6fb7ff; }
+.msg .htag { color: #c9a0ff; }
 .msg .wname.divine { color: var(--legendary); }
 .msg .wsep { color: var(--world); margin-right: 0.25em; }
 .msg .wsep.pre { margin-right: 0.3em; }
@@ -1138,7 +1138,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   function worldTarget(t) {
     t = String(t || '');
     var parts = t.split(':'), type = WORLD_TYPES.hasOwnProperty(parts[0]) ? parts[0] : 'chat';
-    return { type: type, you: t === 'you' || parts[1] === 'you', divine: t === 'divine' || parts[1] === 'divine' };
+    return { type: type, you: t === 'you' || parts[1] === 'you', divine: t === 'divine' || parts[1] === 'divine', ad: parts[1] === 'ad' };
   }
   var CLASS_COLORS = ['#c69b6d', '#f48cba', '#aad372', '#fff468', '#f0f0f0', '#e0505f', '#4a9ae8',
                       '#3fc7eb', '#8788ee', '#00ff98', '#ff7c0a', '#b657e0', '#33b39a'];
@@ -1164,6 +1164,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     var wt = worldTarget(m.target);
     if (m.speaker) state.worldNames[m.speaker] = true;
     el.classList.add('wt-' + wt.type);
+    if (wt.ad) el.classList.add('wt-ad');   // an ad or request: the announcement colour
     el.appendChild(span('chan', '[' + WORLD_TYPES[wt.type] + ']'));
     var nm = wt.you ? span('wname you', '[' + who + ']') : nameSpan(who, wt.divine);
     el.appendChild(nm);
@@ -2046,10 +2047,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'to', text: 'u up?', time: Date.now() - 3500 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'from', text: 'for skyrim? always', time: Date.now() - 3000 },
           { cat: 'whisper', speaker: 'Azura', target: 'from:divine', text: 'the stars have seen your path, mortal', time: Date.now() - 2500 },
-          { cat: 'world', speaker: 'Lucan Valerius', target: 'trade', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
-          { cat: 'world', speaker: 'Faendal', target: 'trade', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
+          { cat: 'world', speaker: 'Lucan Valerius', target: 'trade:ad', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
+          { cat: 'world', speaker: 'Faendal', target: 'trade:ad', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
           { cat: 'world', speaker: 'Sven', target: 'trade', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },
-          { cat: 'world', speaker: 'Lucan Valerius', target: 'lfm', text: 'some lowlife broke into the Riverwood Trader and took our golden claw. reward for whoever gets it back, ask me in Riverwood', time: Date.now() - 2100 },
+          { cat: 'world', speaker: 'Lucan Valerius', target: 'lfm:ad', text: 'some lowlife broke into the Riverwood Trader and took our golden claw. reward for whoever gets it back, ask me in Riverwood', time: Date.now() - 2100 },
           { cat: 'notification', speaker: '', text: 'Iron Sword added', time: Date.now() - 2000 },
           { cat: 'notification', speaker: '', text: '125 Gold added', time: Date.now() - 1500 }
         ] }));

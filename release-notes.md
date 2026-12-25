@@ -22,6 +22,13 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat as [Chat] (`/2` Trade, `/3` LFM, `/4` LFG, `/5` Defense, `/6` Guild), `/w Name text` whispers, `/r` answers the last whisper; `/1` to `/6` alone switch the box to World with that chat type and `/s` back to Say
 
+### New in 1.8.3
+
+- **Emojis for emphasis, not decoration.** The prompt no longer says "they use emojis often": an emoji now stands by the word or feeling it stresses, at the start, in the middle or after a punchline, and most messages have none. As a backstop, two messages in a row never both end with emojis (the second loses them), and a pair of different emojis at the end keeps only the first. A message of emojis alone, or a few words and an emoji, stays as written
+- **Announcements in blue**: the Network's [News] and the ads and requests ([Trade], [LFM], [LFG] from merchants, trainers, services and quest givers) are blue, tag and text, the name keeping its colour. Channel notices ("X left the channel.") stay system yellow, Hardcore deaths red. Hashtags move from blue to lilac
+- **News sooner**: the first news comes 2 to 4 minutes after loading (was 3 to 7), and changing a timer in the menu never puts the next post later than it already was (turning the news down from 8 to 2 minutes used to restart the wait)
+- **Lost turns tried again**: twice a turn got the previous turn's answer back word for word in under a second (an ad's text handed to the news or idle turn right after it), so the news or the new topic was lost. Such an answer is now set aside and the turn tried again in about half a minute (at most twice in a row)
+
 ### New in 1.8.2: pacing
 
 - **New topics no longer arrive all at once.** An idle turn's posts are now separate topics from different people, and they appear at random moments spread over the time until the next idle turn (about 5 minutes by default), so the channel trickles instead of bursting. Nothing waits for them
