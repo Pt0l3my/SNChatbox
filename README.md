@@ -211,6 +211,21 @@ post in World, and they do it, in their own words, through SkyrimNet's action sy
 A whisper to an NPC gets an answer from that NPC a little later. Whispers you asked for always show, even with **See
 NPCs whisper to each other** off.
 
+**Meme pictures (needs [Phantasm](https://www.nexusmods.com/skyrimspecialedition/mods/197470)).** People of the
+channel who come near you get meme pictures taken of themselves: up to 12 each (**Pictures each**), picked at random
+from a catalog of about 100 (`SKSE/Plugins/SNChatbox/memes.json`: a pose from their own idles, an expression, a light,
+a close-up or the whole figure, and what it shows). Phantasm draws them in its own studio, one at a time, with no
+effect on the NPC in the world; SNChatbox saves each as a JPEG under the page's folder (`PrismaUI/views/SNChatbox/
+pictures`, with `index.json`) and writes down what it shows. From then on, in about a quarter of turns (**Offered
+in**), a turn's writers are told which of their pictures they could post, and one of them may post one that fits, with
+a caption of their own: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. They do
+this from anywhere, far away included. Only poses an NPC can play are taken (found by words in their idles' names), a
+picture is not posted twice by its owner within 40 lines, and the model sees a posted picture as what it shows.
+**Take them all again** forgets every picture so they are taken anew (after new outfits, say). Without Phantasm
+nothing is taken, and pictures already saved are still posted. The catalog can be edited: ids, poses (words in idle
+names, or `file:<animation path>`), expressions (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted),
+lights (studio, daylight, hearth, torchlight, moonlight, here) and the descriptions.
+
 **The name menu.** Right-click a name for Whisper, Who Is (their role and group), Mention (`@Name ` into your line)
 and Ignore or Unignore. Shift+click a name to whisper them. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
 them on the Taken out or ignored list in the in-game menu.
@@ -331,6 +346,7 @@ switched off.
 | `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
 | `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii`, `wcHashtags` | true, false, true, true, true | How they write (`wcAscii`: text faces) |
 | `wcTitles` | true | A title in front of a name in World: Jarl Balgruuf the Greater |
+| `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 25 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |
@@ -471,7 +487,7 @@ cmake --build build
 
 ## Licences
 
-MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy), SKSE Menu Framework API (MIT, `include/smf`).
+MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy), SKSE Menu Framework API (MIT, `include/smf`), Phantasm API by Severause (MIT, `include/phantasm`), stb_image_write by Sean Barrett (public domain or MIT, `include/stb`).
 
 ## Maintenance
 

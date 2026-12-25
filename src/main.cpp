@@ -50,6 +50,7 @@ namespace
             GameCapture::InstallHooks();
             SkyNet::Init();
             WorldChat::Init();
+            Pictures::Init();
             FMR::Init();
             FMR::ApplySettings();
             Immersion::Init();
@@ -66,6 +67,7 @@ namespace
             Immersion::SetWorldReady(false);
             UIState::OnPreLoad();
             WorldChat::SetWorldReady(false);
+            Pictures::SetWorldReady(false);
             Chat::Clear();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
@@ -74,6 +76,7 @@ namespace
             FMR::SetWorldReady(true);
             Immersion::SetWorldReady(true);
             WorldChat::SetWorldReady(true);
+            Pictures::SetWorldReady(true);
             SkyNet::Prefill();
             break;
         default:

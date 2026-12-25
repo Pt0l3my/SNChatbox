@@ -22,6 +22,12 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - `@Name text` speaks to a nearby NPC (Tab completes the name), `!text` narrates, `/transform text` lets SkyrimNet rewrite your line
 - `/1 text` writes in World chat as [Chat] (`/2` Trade, `/3` LFM, `/4` LFG, `/5` Defense, `/6` Guild), `/w Name text` whispers, `/r` answers the last whisper; `/1` to `/6` alone switch the box to World with that chat type and `/s` back to Say
 
+### New in 1.9.0: meme pictures
+
+- **NPCs post meme pictures of themselves**, taken with [Phantasm](https://www.nexusmods.com/skyrimspecialedition/mods/197470) (optional). People of the channel who come near you get up to 12 pictures each (**Pictures each**), picked at random from a catalog of about 100 memes: a pose from their own idles (slow clap, wave, salute, dance, laugh, point, drink, lute, kneel, cower...), an expression (smug, dead inside, shocked, side-eye, disgusted, rage, terrified...), a light and a close-up or the whole figure. Phantasm draws them in its own studio, one at a time, without touching the NPC in the world; each is saved as a JPEG in the page's folder with a description of what it shows
+- **Posted from anywhere**: in about a quarter of turns (**Offered in**) the turn's writers are told which of their pictures they could post, and one may post one that fits, with a caption of their own. In the box: the name, then the picture with the caption in meme letters; click it to see it large. An NPC far away posts theirs all the same. A picture is not posted twice by its owner within 40 lines, and the model, the memories and the chat history read a posted picture as what it shows
+- The catalog is `SKSE/Plugins/SNChatbox/memes.json` and can be edited (poses by words in idle names or an animation file, expressions, lights, descriptions). **Take them all again** retakes everyone's pictures (after new outfits, say). Without Phantasm no pictures are taken; saved ones are still posted
+
 ### New in 1.8.3
 
 - **Fix: world knowledge added again on every load.** SkyrimNet lists world knowledge in its own order, up to the count asked for; with a big knowledge pack installed, World chat's two entries were past the first 1000, so SNChatbox never saw them, added them again on every load (twice since 1.8.2's second look) and NPC prompts carried many copies. It now asks for all of them, removes every extra copy on the next load (logged as "old or extra world knowledge ... removed"), and before adding checks what NPCs actually get, so it adds none while copies are there

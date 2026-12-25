@@ -418,6 +418,21 @@ namespace
         Toggle(v, "wcHashtags", "Hashtags", "Now and then a hashtag meme made up for the moment: #ulfricsucks, #justiceforlydia, #sweetrollgate.");
         Toggle(v, "wcAscii", "Text faces", "¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ( ͡° ͜ʖ ͡°), ಠ_ಠ, (づ｡◕‿‿◕｡)づ, o7, <3 and other kaomoji, now and then.");
 
+        SeparatorText("Meme pictures (Phantasm)");
+        TextWrapped("%s", Pictures::Status().c_str());
+        Toggle(v, "wcPictures", "Meme pictures",
+            "With Phantasm installed, people of the channel near you have meme pictures taken of themselves (a pose, a face, "
+            "a light), kept on disk with a description, and post one now and then in World, from anywhere. Without "
+            "Phantasm they keep and post the ones they have.");
+        BeginDisabled(!v.value("wcPictures", true));
+        Slider(v, "wcPictureCount", "Pictures each", 1.0f, 24.0f, "%.0f", true,
+            "How many pictures each NPC gets, picked at random from the catalog (SKSE/Plugins/SNChatbox/memes.json): "
+            "only poses they can play.");
+        Slider(v, "wcPictureChance", "Offered in", 0.0f, 100.0f, "%.0f%% of turns", true,
+            "How often the writers of a turn are offered their pictures; they post one only if it fits, at most one a turn.");
+        if (Button("Take them all again")) Pictures::Forget();
+        EndDisabled();
+
         SeparatorText("The network in the world");
         Toggle(v, "wcRemember", "They remember the chat",
             "Each conversation becomes a SkyrimNet memory for those who wrote in it and for your followers, and each "

@@ -301,7 +301,7 @@ body.open #grip { display: block; }
   font-size: calc(12px * var(--s)); color: var(--text);
 }
 body.settings #settingsPage { display: block; }
-body.settings #panes, body.settings #inputRow, body.settings #suggest, body.settings #emoPick { display: none !important; }
+body.settings #panes, body.settings #inputRow, body.settings #suggest, body.settings #emoPick, body.settings #picView { display: none !important; }
 .hide { display: none !important; }
 .section {
   font-size: calc(10px * var(--s)); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
@@ -344,6 +344,32 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
 }
 #suggest div { padding: calc(2px * var(--s)) calc(10px * var(--s)); cursor: pointer; }
 #suggest div.sel, #suggest div:hover { background: rgba(201, 168, 76, 0.2); color: var(--accent); }
+
+/* Meme pictures in World: a thumbnail with its caption in meme letters, shown large on a click. */
+.msg .memepic {
+  display: inline-block; position: relative; vertical-align: top; cursor: zoom-in;
+  margin: calc(2px * var(--s)) 0 calc(2px * var(--s)) calc(2px * var(--s));
+}
+.msg .memepic img {
+  display: block; width: calc(140px * var(--s)); height: calc(140px * var(--s)); object-fit: cover;
+  border-radius: 4px; border: 1px solid rgba(201, 168, 76, 0.35); background: rgba(0, 0, 0, 0.3);
+}
+.memepic .cap {
+  position: absolute; left: 0; right: 0; bottom: calc(5px * var(--s)); padding: 0 calc(5px * var(--s));
+  text-align: center; text-transform: uppercase; line-height: 1.05; color: #fff; word-wrap: break-word;
+  font-family: Impact, 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif; font-size: calc(12px * var(--s));
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000;
+}
+.msg .memepic.missing img { display: none; }
+.msg .memepic.missing::before { content: '[picture missing]'; color: var(--muted); font-style: italic; }
+#picView {
+  display: none; position: absolute; inset: 0; z-index: 9; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.78); cursor: zoom-out;
+}
+#picView.on { display: flex; }
+#picView .memepic.big { position: relative; display: inline-block; }
+#picView .memepic.big img { display: block; max-width: calc(100% - 40px); max-height: calc(100% - 40px); width: auto; height: auto; border-radius: 6px; }
+#picView .memepic.big .cap { font-size: calc(30px * var(--s)); bottom: calc(14px * var(--s)); }
 
 /* The emoji button by the input, and the panel it opens upwards. */
 #emoBtn {
@@ -429,6 +455,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     </div>
     <div id="suggest"></div>
     <div id="emoPick"><div id="emoTabs"></div><div id="emoGrid"></div></div>
+    <div id="picView"></div>
     <div id="grip"></div>
   </div>
 </div>
@@ -1139,7 +1166,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   var TYPE_SLASH = { '1': 'chat', world: 'chat', chat: 'chat', general: 'chat', '2': 'trade', trade: 'trade',
                      '3': 'lfm', lfm: 'lfm', '4': 'lfg', lfg: 'lfg', '5': 'defense', defense: 'defense', '6': 'guild', guild: 'guild' };
   function worldTarget(t) {
-    t = String(t || '');
+    t = String(t || '').split('|')[0];   // "|pic=<file>": a meme picture (picOf)
     var parts = t.split(':'), type = WORLD_TYPES.hasOwnProperty(parts[0]) ? parts[0] : 'chat';
     return { type: type, you: t === 'you' || parts[1] === 'you', divine: t === 'divine' || parts[1] === 'divine', ad: parts[1] === 'ad' };
   }
@@ -1165,6 +1192,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
       return el;
     }
     var wt = worldTarget(m.target);
+    var pic = picOf(m.target);
     if (m.speaker) state.worldNames[m.speaker] = true;
     el.classList.add('wt-' + wt.type);
     if (wt.ad) el.classList.add('wt-ad');   // an ad or request: the announcement colour
@@ -1172,12 +1200,64 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     var nm = wt.you ? span('wname you', '[' + who + ']') : nameSpan(who, wt.divine);
     el.appendChild(nm);
     el.appendChild(span('wsep', ':'));
-    var txt = span('txt', '');
-    appendWorldText(txt, String(m.text));
-    el.appendChild(txt);
+    if (pic) {
+      el.appendChild(memePicture(pic, String(m.text)));
+    } else {
+      var txt = span('txt', '');
+      appendWorldText(txt, String(m.text));
+      el.appendChild(txt);
+    }
     if (!lineVisible(m.cat)) el.style.display = 'none';
     return el;
   }
+
+  // A meme picture an NPC posted (taken with Phantasm, under the page's pictures/ folder): a thumbnail with its
+  // caption in meme letters; a click shows it large (Esc or another click closes it).
+  var NO_CAPTION = '\uD83D\uDCF7';
+  function picOf(target) {
+    var at = String(target || '').indexOf('|pic=');
+    return at < 0 ? '' : String(target).slice(at + 5);
+  }
+  function memePicture(file, caption) {
+    var fig = document.createElement('span');
+    fig.className = 'memepic';
+    var img = document.createElement('img');
+    img.alt = '';
+    img.onerror = function () { fig.classList.add('missing'); };
+    img.src = 'pictures/' + encodeURIComponent(file);
+    fig.appendChild(img);
+    var text = caption && caption !== NO_CAPTION ? caption : '';
+    if (text) {
+      var cap = span('cap', '');
+      appendWorldText(cap, text);
+      fig.appendChild(cap);
+    }
+    fig.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPicture(img.src, text);
+    });
+    return fig;
+  }
+  function openPicture(src, text) {
+    var view = $('picView');
+    view.innerHTML = '';
+    var frame = document.createElement('span');
+    frame.className = 'memepic big';
+    var img = document.createElement('img');
+    img.src = src;
+    frame.appendChild(img);
+    if (text) {
+      var cap = span('cap', '');
+      appendWorldText(cap, text);
+      frame.appendChild(cap);
+    }
+    view.appendChild(frame);
+    view.classList.add('on');
+  }
+  function closePicture() { var v = $('picView'); if (v) v.classList.remove('on'); }
+  function pictureOpen() { var v = $('picView'); return !!(v && v.classList.contains('on')); }
 
   // Whispers, WoW style: "[Name] whispers: text" (theirs) and "To [Name]: text" (yours), all in whisper pink.
   function whisperLine(el, m) {
@@ -1600,7 +1680,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
       }
       return;
     }
-    if (e.key === 'Escape') { e.preventDefault(); if (nameMenu) { closeNameMenu(); return; } if (emoOpen()) { closeEmoji(); return; } close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); if (pictureOpen()) { closePicture(); return; } if (nameMenu) { closeNameMenu(); return; } if (emoOpen()) { closeEmoji(); return; } close(); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       if (!state.history.length) return;
       e.preventDefault();
@@ -1678,6 +1758,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     input.focus();
   });
   emoPick.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });   // the panel redraws under the click
+  $('picView').addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); closePicture(); });
   document.addEventListener('mousedown', function (ev) {
     if (emoOpen() && !emoPick.contains(ev.target) && ev.target !== emoBtn) closeEmoji();
   }, true);
@@ -1993,6 +2074,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     state.open = false;
     closeNameMenu();
     closeEmoji();
+    closePicture();
     document.body.classList.remove('open');
     setSettings(false);
     suggest.style.display = 'none';
@@ -2067,6 +2149,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
           { cat: 'whisper', speaker: 'Azura', target: 'from:divine', text: 'the stars have seen your path, mortal', time: Date.now() - 2500 },
           { cat: 'whisper', speaker: 'Galmar Stone-Fist', target: 'npc:Ulfric Stormcloak', text: 'Balgruuf is stalling again. Say the word and I ride to Whiterun.', time: Date.now() - 2450 },
           { cat: 'whisper', speaker: 'Ulfric Stormcloak', target: 'npc:Galmar Stone-Fist', text: 'Patience. Let him sweat a little longer.', time: Date.now() - 2420 },
+          { cat: 'world', speaker: 'Nazeem', target: 'chat|pic=nazeem_smug.jpg', text: 'when the Dragonborn asks if I get to the Cloud District', time: Date.now() - 2350 },
           { cat: 'world', speaker: 'Lucan Valerius', target: 'trade:ad', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
           { cat: 'world', speaker: 'Faendal', target: 'trade:ad', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
           { cat: 'world', speaker: 'Sven', target: 'trade', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },

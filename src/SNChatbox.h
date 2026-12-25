@@ -202,6 +202,23 @@ namespace WorldChat
     void OnRevert(SKSE::SerializationInterface* intfc);
 }
 
+namespace Pictures
+{
+    // Meme pictures of NPCs, taken with Phantasm while they are near and kept on disk (Pictures.cpp).
+    struct Pic
+    {
+        std::string id, file, description;   // file: under the page's pictures/ folder
+    };
+    void Init();                                     // kDataLoaded
+    void SetWorldReady(bool ready);
+    void Tick(const std::unordered_set<std::string>& wanted);   // game thread; wanted: lower-case names of the channel
+    bool Available();                                // Phantasm found and taking pictures
+    std::vector<Pic> Of(const std::string& name);    // an NPC's pictures; any thread
+    std::string Describe(const std::string& file);   // what a picture shows
+    void Forget();                                   // every NPC's pictures are taken again
+    std::string Status();                            // for the menu
+}
+
 namespace Input
 {
     void Register();                                 // kInputLoaded / kDataLoaded

@@ -163,6 +163,11 @@ check("npc whisper answer", ctx(trigger={"kind": "npcwhisper", "text": "", "to":
       whispers=[{"who": "Serana", "text": "Mother, how is the Soul Cairn treating you?"}]),
       want=["Serana whispered privately to Valerica, and nobody else sees it.\nTheir whispers so far (newest last):\n[Serana]: Mother, how is the Soul Cairn treating you?\n",
             "Valerica answers privately", "Write exactly one short message, as\nValerica: message\n"], absent=["Write exactly two"])
+check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug", "description": "Nazeem with a smug little grin, close up (gloating)"},
+                                                                      {"id": "slow_clap", "description": "Nazeem slow-clapping (sarcastic approval)"}]}]),
+      want=["\nMeme pictures of themselves that they could post:\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\nAt most one of them posts a picture this turn",
+            "the writer's message is [pic:id] followed by a short meme caption"])
+check("no pictures offered", ctx(), absent=["Meme pictures of themselves"])
 check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])

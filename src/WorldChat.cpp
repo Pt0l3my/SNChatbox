@@ -362,7 +362,20 @@ namespace
         std::string with;     // whispers only: the other person (the player's whisper and the answer both carry it)
         std::string type;     // World lines: the chat type (chat, trade, lfm, lfg, defense, guild), or news, system,
                               // hardcore for the Network's own lines; empty = chat
+        std::string pic;      // a meme picture posted with the message (its file under the page's pictures/); the text is
+                              // then its caption, or kNoCaption
     };
+    constexpr auto kNoCaption = "\xF0\x9F\x93\xB7";   // a picture posted without words (the page shows no caption)
+
+    // The message as the model and the memories read it: a picture as what it shows.
+    std::string Readable(const Line& a_line)
+    {
+        if (a_line.pic.empty()) return a_line.text;
+        auto what = Pictures::Describe(a_line.pic);
+        std::string out = "[picture: " + (what.empty() ? std::string("a picture") : what) + "]";
+        if (a_line.text != kNoCaption) out += " " + a_line.text;
+        return out;
+    }
 
     // The chat types inside World, as WoW's channels: each message goes in the one that fits its subject.
     constexpr std::pair<const char*, const char*> kTypes[] = { { "chat", "Chat" }, { "trade", "Trade" }, { "lfm", "LFM" },
@@ -818,7 +831,8 @@ namespace
     std::string WorldTarget(const Line& a_line)
     {
         return (a_line.type.empty() ? std::string("chat") : a_line.type) +
-               (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : a_line.group == "ad" ? ":ad" : "");
+               (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : a_line.group == "ad" ? ":ad" : "") +
+               (a_line.pic.empty() ? std::string{} : "|pic=" + a_line.pic);
     }
 
     // The page's target for a whisper: "to" (yours), "from" (to you), or "npc:<name>" for one NPC whispering to
@@ -1171,6 +1185,42 @@ namespace
         }
     }
 
+    // "[pic:id] caption" in a message: the writer's own picture of that id becomes the line's picture (one a turn, and
+    // not one its writer posted in the last 40 lines); an unknown id is taken out, and a message left empty dropped.
+    // g_lock held.
+    void ResolvePictures(std::vector<Line>& a_lines, const std::deque<Line>& a_log)
+    {
+        bool posted = false;
+        for (auto& l : a_lines) {
+            for (auto at = Util::Lower(l.text).find("[picture:"); at != std::string::npos; at = Util::Lower(l.text).find("[picture:")) {
+                const auto end = l.text.find(']', at);   // the history's way of showing one, copied: not a picture
+                l.text = Util::Trim(l.text.substr(0, at) + (end == std::string::npos ? std::string{} : l.text.substr(end + 1)));
+            }
+            const auto low = Util::Lower(l.text);
+            const auto at = low.find("[pic:");
+            const auto end = at == std::string::npos ? std::string::npos : low.find(']', at);
+            if (end == std::string::npos) continue;
+            const auto id = Util::Trim(low.substr(at + 5, end - at - 5));
+            auto caption = Util::Trim(Util::Trim(l.text.substr(0, at)) + " " + Util::Trim(l.text.substr(end + 1)));
+            std::string file;
+            if (!posted && Flag("wcPictures")) {
+                for (const auto& p : Pictures::Of(l.who)) {
+                    if (p.id == id) { file = p.file; break; }
+                }
+                for (std::size_t i = a_log.size() > 40 ? a_log.size() - 40 : 0; i < a_log.size() && !file.empty(); ++i) {
+                    if (a_log[i].pic == file) file.clear();
+                }
+            }
+            if (!file.empty()) {
+                l.pic = file;
+                posted = true;
+                logger::info("World chat: {} posts a picture ({})", l.who, id);
+            }
+            l.text = caption.empty() && !l.pic.empty() ? std::string(kNoCaption) : caption;
+        }
+        std::erase_if(a_lines, [](const Line& l) { return l.text.empty(); });
+    }
+
     // ---- pacing ---------------------------------------------------------------------------------------------------
     bool Names(const std::string& a_lowerText, const std::string& a_name);
 
@@ -1471,6 +1521,22 @@ namespace
         const auto speakers = PickSpeakers(a_kind, a_text, static_cast<std::size_t>(ctx["max_lines"].get<int>()));
         for (const auto& name : speakers) wanted.insert(Util::Lower(name));
         ctx["speakers"] = speakers;
+        {   // now and then (wcPictureChance) this turn's writers may post one of their meme pictures
+            json offer = json::array();
+            const bool talk = a_kind == "player" || a_kind == "followup" || a_kind == "ambient" || a_kind == "event";
+            if (talk && Flag("wcPictures") && Rand(0.0f, 100.0f) < Num("wcPictureChance")) {
+                static std::mt19937 rng{ std::random_device{}() };
+                for (const auto& name : speakers) {
+                    auto pics = Pictures::Of(name);
+                    if (pics.empty()) continue;
+                    std::shuffle(pics.begin(), pics.end(), rng);
+                    json items = json::array();
+                    for (std::size_t i = 0; i < pics.size() && i < 6; ++i) items.push_back({ { "id", pics[i].id }, { "description", pics[i].description } });
+                    offer.push_back({ { "who", name }, { "items", items } });
+                }
+            }
+            ctx["pictures"] = offer;
+        }
         for (const auto& m : g_roster) {
             const auto key = Util::Lower(m.name);
             if (m.group == "follower") followers.push_back(m.name);
@@ -1501,7 +1567,7 @@ namespace
         json chat = json::array();
         const auto start = g_log.size() > 30 ? g_log.size() - 30 : 0;
         for (std::size_t i = start; i < g_log.size(); ++i) {
-            chat.push_back({ { "who", g_log[i].who }, { "text", g_log[i].text }, { "tag", TypeTag(g_log[i].type) } });
+            chat.push_back({ { "who", g_log[i].who }, { "text", Readable(g_log[i]) }, { "tag", TypeTag(g_log[i].type) } });
         }
         ctx["chat"] = chat;
         json events = json::array();
@@ -1747,6 +1813,7 @@ namespace
                         repeats = DropRepeats(lines, g_log, queued);
                         TrimMentions(lines, g_log, queued);
                         ThinEmojis(lines, g_log, queued);
+                        ResolvePictures(lines, g_log);
                     }
                     logger::info("World chat: {} turn answered, {} message(s){}", kind, lines.size(),
                         repeats ? std::format(" ({} repeat(s) dropped)", repeats) : std::string{});
@@ -1799,7 +1866,7 @@ namespace
             const auto start = burst.size() > 10 ? burst.size() - 10 : 0;
             std::set<std::string> speakers;
             for (std::size_t i = start; i < burst.size(); ++i) {
-                text += "\n" + (burst[i].who.empty() ? "[" + std::string(TypeTag(burst[i].type)) + "] " : burst[i].who + ": ") + burst[i].text;
+                text += "\n" + (burst[i].who.empty() ? "[" + std::string(TypeTag(burst[i].type)) + "] " : burst[i].who + ": ") + Readable(burst[i]);
                 if (!burst[i].who.empty() && !burst[i].player && burst[i].group != "divine") speakers.insert(burst[i].who);
             }
             std::set<std::uint32_t> owners(followerRefs.begin(), followerRefs.end());
@@ -2813,13 +2880,21 @@ namespace
         }
         for (const auto& ev : events) HandleSnEvent(ev);
 
+        static std::unordered_set<std::string> s_pictureWanted;   // who of the channel may have pictures taken
         if (now - g_lastFollowers > 5s) {
             g_lastFollowers = now;
             RefreshPlayerHold();
             if (!g_vendorRefsBuilt) FindVendorRefs();
             RefreshFollowers();
             RebuildRoster();
+            std::scoped_lock lock(g_lock);
+            s_pictureWanted.clear();
+            for (const auto& m : g_roster) {
+                const auto key = Util::Lower(m.name);
+                if (m.group != "divine" && !g_dead.contains(key)) s_pictureWanted.insert(key);
+            }
         }
+        if (On()) Pictures::Tick(s_pictureWanted);
 
         // Due lines. While the game is paused a new topic's lines wait (they would all come at once after).
         std::vector<Pending> due;
@@ -3389,7 +3464,11 @@ namespace WorldChat
         {
             std::scoped_lock lock(g_lock);
             json log = json::array(), events = json::array(), met = json::array();
-            for (const auto& l : g_log) log.push_back({ { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group }, { "type", l.type } });
+            for (const auto& l : g_log) {
+                json e = { { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group }, { "type", l.type } };
+                if (!l.pic.empty()) e["pic"] = l.pic;
+                log.push_back(std::move(e));
+            }
             for (const auto& e : g_events) events.push_back(e);
             for (const auto& m : g_met) met.push_back({ { "name", m.name }, { "base", m.base } });
             json whispers = json::array();
@@ -3424,7 +3503,7 @@ namespace WorldChat
                 g_log.clear();
                 for (const auto& l : j.value("log", json::array())) {
                     g_log.push_back({ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}),
-                        "", l.value("type", std::string{}) });
+                        "", l.value("type", std::string{}), l.value("pic", std::string{}) });
                 }
                 g_events.clear();
                 for (const auto& e : j.value("events", json::array())) {

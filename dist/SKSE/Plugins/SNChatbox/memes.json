@@ -1,0 +1,1106 @@
+{
+ "version": 1,
+ "about": "SNChatbox meme pictures, taken with Phantasm. Each NPC gets a few at random (wcPictureCount); one is kept only if the NPC can play its idle. Keys: id (letters, digits, _), framing (face = close up, figure = whole figure), expression (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted), lighting (studio, daylight, hearth, torchlight, moonlight, here), idle (words looked for in the names of the NPC's own idles, the first match plays; or one entry \"file:<animation path under Data/meshes>\"; empty = standing), say (what the picture shows, {name} for the NPC) and use (when it fits). Edit freely; new ids are taken for NPCs who still have room.",
+ "memes": [
+  {
+   "id": "smug",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} with a smug little grin, close up",
+   "use": "gloating, being right, a burn landed"
+  },
+  {
+   "id": "big_grin",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} grinning ear to ear, close up",
+   "use": "good news, pure joy, a win"
+  },
+  {
+   "id": "sunny_smile",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} smiling sweetly into the picture, close up",
+   "use": "flattering someone, faking innocence"
+  },
+  {
+   "id": "evil_grin",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [],
+   "say": "{name} grinning in torchlight, up to no good",
+   "use": "a scheme, a threat dressed as a joke"
+  },
+  {
+   "id": "dead_inside",
+   "framing": "face",
+   "expression": "neutral",
+   "lighting": "moonlight",
+   "idle": [],
+   "say": "{name} staring blankly, dead inside, close up",
+   "use": "exhaustion, giving up, another tax day"
+  },
+  {
+   "id": "thousand_yard",
+   "framing": "face",
+   "expression": "neutral",
+   "lighting": "here",
+   "idle": [],
+   "say": "{name} with a thousand-yard stare, close up",
+   "use": "remembering something awful, shell shock"
+  },
+  {
+   "id": "unimpressed",
+   "framing": "face",
+   "expression": "neutral",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} looking utterly unimpressed, close up",
+   "use": "a weak boast, a bad joke"
+  },
+  {
+   "id": "poker_face",
+   "framing": "face",
+   "expression": "neutral",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} keeping a perfect poker face, close up",
+   "use": "hiding something, playing it cool"
+  },
+  {
+   "id": "shocked",
+   "framing": "face",
+   "expression": "surprised",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} with a shocked, wide-eyed face, close up",
+   "use": "unbelievable news, a scandal"
+  },
+  {
+   "id": "gasp",
+   "framing": "face",
+   "expression": "surprised",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} gasping in surprise, close up",
+   "use": "drama, gossip, 'no way'"
+  },
+  {
+   "id": "jaw_drop",
+   "framing": "face",
+   "expression": "surprised",
+   "lighting": "torchlight",
+   "idle": [],
+   "say": "{name} jaw dropped in the dark, close up",
+   "use": "something outrageous just happened"
+  },
+  {
+   "id": "side_eye",
+   "framing": "face",
+   "expression": "puzzled",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} giving a suspicious side-eye, close up",
+   "use": "doubt, 'sure, buddy', a sketchy offer"
+  },
+  {
+   "id": "confused",
+   "framing": "face",
+   "expression": "puzzled",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} looking deeply confused, close up",
+   "use": "nonsense, a riddle, 'what did I just read'"
+  },
+  {
+   "id": "thinking_hard",
+   "framing": "face",
+   "expression": "puzzled",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} thinking very hard, close up",
+   "use": "a tricky question, plotting"
+  },
+  {
+   "id": "disgusted",
+   "framing": "face",
+   "expression": "disgusted",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} pulling a disgusted face, close up",
+   "use": "gross food, a bad deal, a vile person"
+  },
+  {
+   "id": "ew",
+   "framing": "face",
+   "expression": "disgusted",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} recoiling with an 'ew' face, close up",
+   "use": "cringe, an awful idea"
+  },
+  {
+   "id": "cringe",
+   "framing": "face",
+   "expression": "disgusted",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} cringing hard, close up",
+   "use": "second-hand embarrassment, a terrible pun"
+  },
+  {
+   "id": "rage",
+   "framing": "face",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [],
+   "say": "{name} red with rage, close up",
+   "use": "fury, an insult, a stolen sweetroll"
+  },
+  {
+   "id": "angry_glare",
+   "framing": "face",
+   "expression": "angry",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} glaring angrily, close up",
+   "use": "a warning, 'say that again'"
+  },
+  {
+   "id": "seething",
+   "framing": "face",
+   "expression": "angry",
+   "lighting": "moonlight",
+   "idle": [],
+   "say": "{name} quietly seething in the dark, close up",
+   "use": "holding a grudge, revenge"
+  },
+  {
+   "id": "scared",
+   "framing": "face",
+   "expression": "afraid",
+   "lighting": "moonlight",
+   "idle": [],
+   "say": "{name} looking terrified in the dark, close up",
+   "use": "a dragon, a vampire, bad news"
+  },
+  {
+   "id": "nervous",
+   "framing": "face",
+   "expression": "afraid",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} looking nervous and guilty, close up",
+   "use": "being caught, an awkward question"
+  },
+  {
+   "id": "panic",
+   "framing": "face",
+   "expression": "afraid",
+   "lighting": "torchlight",
+   "idle": [],
+   "say": "{name} in full panic, close up",
+   "use": "chaos, a disaster, the guards are coming"
+  },
+  {
+   "id": "sad",
+   "framing": "face",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [],
+   "say": "{name} looking sad and lonely, close up",
+   "use": "loss, rejection, a dead pet"
+  },
+  {
+   "id": "crying_inside",
+   "framing": "face",
+   "expression": "sad",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} trying not to cry, close up",
+   "use": "heartbreak, a lost bet"
+  },
+  {
+   "id": "pout",
+   "framing": "face",
+   "expression": "sad",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} pouting, close up",
+   "use": "not getting their way, being left out"
+  },
+  {
+   "id": "selfie_proud",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "here",
+   "idle": [],
+   "say": "{name} taking a proud selfie where they are",
+   "use": "showing off where they are, a flex"
+  },
+  {
+   "id": "selfie_bored",
+   "framing": "face",
+   "expression": "neutral",
+   "lighting": "here",
+   "idle": [],
+   "say": "{name} taking a bored selfie where they are",
+   "use": "boredom, 'nothing ever happens here'"
+  },
+  {
+   "id": "power_stance",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} standing tall in a power stance",
+   "use": "authority, 'I'm in charge', a flex"
+  },
+  {
+   "id": "hero_pose",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} posing like a hero in daylight",
+   "use": "bragging about a deed"
+  },
+  {
+   "id": "brooding",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "moonlight",
+   "idle": [],
+   "say": "{name} brooding alone in the moonlight",
+   "use": "drama, mysterious loner energy"
+  },
+  {
+   "id": "villain_reveal",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [],
+   "say": "{name} looming in torchlight like a villain",
+   "use": "a threat, a dramatic reveal"
+  },
+  {
+   "id": "awkward_stand",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} standing awkwardly, not knowing what to do",
+   "use": "an awkward moment, being ignored"
+  },
+  {
+   "id": "disappointed",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "hearth",
+   "idle": [],
+   "say": "{name} standing there, deeply disappointed",
+   "use": "a letdown, 'I expected better'"
+  },
+  {
+   "id": "unbothered",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "daylight",
+   "idle": [],
+   "say": "{name} standing completely unbothered",
+   "use": "ignoring drama, 'not my problem'"
+  },
+  {
+   "id": "suspicious_stand",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "torchlight",
+   "idle": [],
+   "say": "{name} eyeing someone suspiciously",
+   "use": "not trusting someone"
+  },
+  {
+   "id": "glow_up",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "studio",
+   "idle": [],
+   "say": "{name} showing off their look like a portrait",
+   "use": "a new outfit, 'how do I look'"
+  },
+  {
+   "id": "haunted",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "moonlight",
+   "idle": [],
+   "say": "{name} standing frozen in fear at night",
+   "use": "a ghost story, a draugr sighting"
+  },
+  {
+   "id": "slow_clap",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "hearth",
+   "idle": [
+    "applaud",
+    "clap"
+   ],
+   "say": "{name} slow-clapping with a blank face",
+   "use": "sarcastic approval, 'well done, genius'"
+  },
+  {
+   "id": "applause",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "applaud",
+    "clap"
+   ],
+   "say": "{name} clapping happily",
+   "use": "real praise, congratulations"
+  },
+  {
+   "id": "wave_hi",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "wave"
+   ],
+   "say": "{name} waving hello",
+   "use": "greeting, 'hi chat'"
+  },
+  {
+   "id": "wave_bye",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [
+    "wave"
+   ],
+   "say": "{name} waving goodbye sadly",
+   "use": "leaving, saying farewell"
+  },
+  {
+   "id": "salute",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "studio",
+   "idle": [
+    "salute"
+   ],
+   "say": "{name} saluting",
+   "use": "respect, o7, a fallen comrade"
+  },
+  {
+   "id": "salute_proud",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "salute"
+   ],
+   "say": "{name} saluting proudly",
+   "use": "duty done, honour"
+  },
+  {
+   "id": "laugh",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "laugh"
+   ],
+   "say": "{name} laughing out loud",
+   "use": "something hilarious, mocking someone"
+  },
+  {
+   "id": "laugh_at_you",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [
+    "laugh"
+   ],
+   "say": "{name} laughing at someone, mean",
+   "use": "mockery, 'lmao'"
+  },
+  {
+   "id": "point_laugh",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "point"
+   ],
+   "say": "{name} pointing and grinning",
+   "use": "calling someone out, 'look at this guy'"
+  },
+  {
+   "id": "point_angry",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "studio",
+   "idle": [
+    "point"
+   ],
+   "say": "{name} pointing angrily",
+   "use": "accusing someone, 'you did this'"
+  },
+  {
+   "id": "dance",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "dance"
+   ],
+   "say": "{name} dancing like nobody is watching",
+   "use": "celebration, victory dance"
+  },
+  {
+   "id": "dance_party",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [
+    "dance"
+   ],
+   "say": "{name} dancing wildly by torchlight",
+   "use": "a party, too much mead"
+  },
+  {
+   "id": "dance_awkward",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "studio",
+   "idle": [
+    "dance"
+   ],
+   "say": "{name} dancing awkwardly",
+   "use": "trying too hard, cringe fun"
+  },
+  {
+   "id": "drink",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "drink",
+    "mead"
+   ],
+   "say": "{name} raising a drink",
+   "use": "cheers, celebrating, drowning sorrows"
+  },
+  {
+   "id": "drink_sad",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [
+    "drink",
+    "mead"
+   ],
+   "say": "{name} drinking alone, gloomy",
+   "use": "a bad day, heartbreak"
+  },
+  {
+   "id": "eat",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "eat",
+    "food"
+   ],
+   "say": "{name} eating happily",
+   "use": "food talk, 'sweetrolls are back'"
+  },
+  {
+   "id": "eat_disgust",
+   "framing": "figure",
+   "expression": "disgusted",
+   "lighting": "studio",
+   "idle": [
+    "eat",
+    "food"
+   ],
+   "say": "{name} eating something gross",
+   "use": "bad cooking, a rotten deal"
+  },
+  {
+   "id": "lute",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "lute"
+   ],
+   "say": "{name} playing the lute",
+   "use": "a song, a bard flex, romance"
+  },
+  {
+   "id": "flute",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "flute"
+   ],
+   "say": "{name} playing the flute",
+   "use": "tooting their own horn, a tune"
+  },
+  {
+   "id": "drum",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [
+    "drum"
+   ],
+   "say": "{name} banging a drum",
+   "use": "hype, rallying, noise"
+  },
+  {
+   "id": "read",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "hearth",
+   "idle": [
+    "read",
+    "book"
+   ],
+   "say": "{name} reading, puzzled",
+   "use": "studying, lore, 'source?'"
+  },
+  {
+   "id": "read_bored",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "studio",
+   "idle": [
+    "read",
+    "book"
+   ],
+   "say": "{name} reading, bored to death",
+   "use": "homework, a long letter"
+  },
+  {
+   "id": "kneel",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [
+    "kneel"
+   ],
+   "say": "{name} kneeling",
+   "use": "begging, mourning, defeat"
+  },
+  {
+   "id": "kneel_pray",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "hearth",
+   "idle": [
+    "pray",
+    "shrine",
+    "worship"
+   ],
+   "say": "{name} praying",
+   "use": "hoping, 'pray for me', a vow"
+  },
+  {
+   "id": "cower",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "torchlight",
+   "idle": [
+    "cower",
+    "flinch",
+    "fear"
+   ],
+   "say": "{name} cowering in fear",
+   "use": "a dragon, the boss, the tax man"
+  },
+  {
+   "id": "warm_hands",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "moonlight",
+   "idle": [
+    "warm",
+    "hands",
+    "fire"
+   ],
+   "say": "{name} warming their hands, freezing",
+   "use": "cold weather, Winterhold, waiting"
+  },
+  {
+   "id": "wipe_brow",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "daylight",
+   "idle": [
+    "wipe",
+    "brow",
+    "sweat"
+   ],
+   "say": "{name} wiping their brow, exhausted",
+   "use": "hard work, a close call"
+  },
+  {
+   "id": "examine",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "studio",
+   "idle": [
+    "examine",
+    "inspect",
+    "look"
+   ],
+   "say": "{name} examining something closely",
+   "use": "checking a deal, 'is this real?'"
+  },
+  {
+   "id": "sweep",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "daylight",
+   "idle": [
+    "sweep",
+    "broom"
+   ],
+   "say": "{name} sweeping, unbothered",
+   "use": "chores, cleaning up someone's mess"
+  },
+  {
+   "id": "lean",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "hearth",
+   "idle": [
+    "lean",
+    "wall"
+   ],
+   "say": "{name} leaning back, cool",
+   "use": "waiting, judging, too cool"
+  },
+  {
+   "id": "sit",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "hearth",
+   "idle": [
+    "sit",
+    "chair",
+    "bench"
+   ],
+   "say": "{name} sitting around",
+   "use": "doing nothing, waiting"
+  },
+  {
+   "id": "sit_sad",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [
+    "sit",
+    "chair",
+    "bench"
+   ],
+   "say": "{name} sitting alone, sad",
+   "use": "loneliness, rejection"
+  },
+  {
+   "id": "sleep",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "moonlight",
+   "idle": [
+    "sleep",
+    "lay",
+    "bed"
+   ],
+   "say": "{name} asleep",
+   "use": "boredom, 'wake me when...'"
+  },
+  {
+   "id": "shrug",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "studio",
+   "idle": [
+    "shrug"
+   ],
+   "say": "{name} shrugging",
+   "use": "'no idea', not my problem"
+  },
+  {
+   "id": "bow",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "studio",
+   "idle": [
+    "bow"
+   ],
+   "say": "{name} bowing",
+   "use": "thanks, a performance, mock respect"
+  },
+  {
+   "id": "stretch",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "daylight",
+   "idle": [
+    "stretch"
+   ],
+   "say": "{name} stretching",
+   "use": "waking up, getting ready"
+  },
+  {
+   "id": "yawn",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "hearth",
+   "idle": [
+    "yawn",
+    "tired"
+   ],
+   "say": "{name} yawning",
+   "use": "boring talk, too early"
+  },
+  {
+   "id": "cheer",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "cheer",
+    "celebrat",
+    "victory"
+   ],
+   "say": "{name} cheering",
+   "use": "victory, hype"
+  },
+  {
+   "id": "beg",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "studio",
+   "idle": [
+    "beg",
+    "plead"
+   ],
+   "say": "{name} begging",
+   "use": "asking for gold, a favour"
+  },
+  {
+   "id": "arms_crossed",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "studio",
+   "idle": [
+    "cross",
+    "arms"
+   ],
+   "say": "{name} with arms crossed, annoyed",
+   "use": "impatience, disapproval"
+  },
+  {
+   "id": "taunt",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [
+    "taunt",
+    "provoke"
+   ],
+   "say": "{name} taunting",
+   "use": "a challenge, 'come at me'"
+  },
+  {
+   "id": "flex",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "flex",
+    "muscle",
+    "pose"
+   ],
+   "say": "{name} flexing",
+   "use": "strength, bragging"
+  },
+  {
+   "id": "think",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "hearth",
+   "idle": [
+    "think",
+    "ponder",
+    "chin"
+   ],
+   "say": "{name} pondering",
+   "use": "a big question, scheming"
+  },
+  {
+   "id": "scratch_head",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "daylight",
+   "idle": [
+    "scratch",
+    "head"
+   ],
+   "say": "{name} scratching their head",
+   "use": "confusion, a puzzle"
+  },
+  {
+   "id": "search",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "torchlight",
+   "idle": [
+    "search",
+    "look"
+   ],
+   "say": "{name} searching around",
+   "use": "lost something, looking for someone"
+  },
+  {
+   "id": "hammer",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "torchlight",
+   "idle": [
+    "hammer",
+    "smith",
+    "forge",
+    "anvil"
+   ],
+   "say": "{name} hammering at work",
+   "use": "crafting, hard work"
+  },
+  {
+   "id": "chop_wood",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "daylight",
+   "idle": [
+    "chop",
+    "wood",
+    "axe"
+   ],
+   "say": "{name} chopping wood",
+   "use": "honest work, chores"
+  },
+  {
+   "id": "mine",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "torchlight",
+   "idle": [
+    "mine",
+    "pick",
+    "ore"
+   ],
+   "say": "{name} mining",
+   "use": "grinding, gold rush"
+  },
+  {
+   "id": "cook",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "cook",
+    "stir",
+    "pot"
+   ],
+   "say": "{name} cooking",
+   "use": "dinner, a recipe, food talk"
+  },
+  {
+   "id": "write",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "hearth",
+   "idle": [
+    "write",
+    "note",
+    "quill"
+   ],
+   "say": "{name} writing a note",
+   "use": "a letter, a list of grudges"
+  },
+  {
+   "id": "map",
+   "framing": "figure",
+   "expression": "puzzled",
+   "lighting": "daylight",
+   "idle": [
+    "map"
+   ],
+   "say": "{name} looking at a map",
+   "use": "lost, planning a trip"
+  },
+  {
+   "id": "fish",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "daylight",
+   "idle": [
+    "fish"
+   ],
+   "say": "{name} fishing",
+   "use": "patience, slacking off"
+  },
+  {
+   "id": "nervous_rub",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "hearth",
+   "idle": [
+    "rub",
+    "nervous",
+    "fidget"
+   ],
+   "say": "{name} fidgeting nervously",
+   "use": "guilt, waiting for news"
+  },
+  {
+   "id": "bored",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "studio",
+   "idle": [
+    "bored",
+    "idle"
+   ],
+   "say": "{name} looking bored out of their mind",
+   "use": "nothing happens, a dull talk"
+  },
+  {
+   "id": "cry",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [
+    "cry",
+    "sob",
+    "weep"
+   ],
+   "say": "{name} crying",
+   "use": "sad news, losing"
+  },
+  {
+   "id": "angry_idle",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [
+    "angry",
+    "rage"
+   ],
+   "say": "{name} fuming",
+   "use": "rage, a feud"
+  },
+  {
+   "id": "magic",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [
+    "spell",
+    "magic",
+    "cast"
+   ],
+   "say": "{name} showing off magic",
+   "use": "a mage flex, a trick"
+  },
+  {
+   "id": "sneak",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "moonlight",
+   "idle": [
+    "sneak",
+    "crouch"
+   ],
+   "say": "{name} sneaking around",
+   "use": "stealth, up to no good"
+  },
+  {
+   "id": "look_up",
+   "framing": "figure",
+   "expression": "surprised",
+   "lighting": "daylight",
+   "idle": [
+    "look",
+    "sky",
+    "up"
+   ],
+   "say": "{name} looking up, surprised",
+   "use": "a dragon overhead, an omen"
+  },
+  {
+   "id": "guard_pose",
+   "framing": "figure",
+   "expression": "neutral",
+   "lighting": "studio",
+   "idle": [
+    "guard",
+    "attention",
+    "stand"
+   ],
+   "say": "{name} standing guard",
+   "use": "duty, 'move along'"
+  },
+  {
+   "id": "relax",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "relax",
+    "rest"
+   ],
+   "say": "{name} relaxing",
+   "use": "a day off, 'living my best life'"
+  },
+  {
+   "id": "cheers_happy",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "toast",
+    "drink"
+   ],
+   "say": "{name} raising a toast",
+   "use": "congratulations, a deal done"
+  },
+  {
+   "id": "facepalm",
+   "framing": "figure",
+   "expression": "disgusted",
+   "lighting": "studio",
+   "idle": [
+    "facepalm",
+    "face"
+   ],
+   "say": "{name} facepalming",
+   "use": "stupidity, a bad plan"
+  }
+ ]
+}

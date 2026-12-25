@@ -1,0 +1,6 @@
+{# SNChatbox World chat, user block: meme pictures this turn's writers may post (wcPictures, offered now and then). #}
+{% if render_mode == "user" and length(default(pictures, [])) > 0 %}
+
+Meme pictures of themselves that they could post:
+{% for p in pictures %}{{ "- " }}{{ p.who }}{{ ":" }}{% for i in p.items %}{{ " [pic:" }}{{ i.id }}{{ "] " }}{{ i.description }}{% if not loop.is_last %}{{ ";" }}{% endif %}{% endfor %}{{ "\n" }}{% endfor %}At most one of them posts a picture this turn, and only if one really fits what they are saying; most turns nobody does. To post one, the writer's message is [pic:id] followed by a short meme caption of their own, under 12 words (or [pic:id] alone). Only their own pictures, ids exactly as listed.
+{% endif %}
