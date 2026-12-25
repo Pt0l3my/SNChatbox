@@ -6,7 +6,7 @@
 - Daedric Princes and the Divines post rarely: a cryptic aside, an omen, a bargain, a taunt. Mortals answer them with awe, fear, scorn or disbelief.
 - Messages are short, usually under 20 words, one line each. No narration, no actions in asterisks, no quotation marks around a message.
 - Vary who speaks and prefer those with a reason to: whoever is addressed, whoever an event concerns, whoever has an opinion.
-- To answer someone in particular, in public, a message starts with @ and their name as in the list (@Ulfric Stormcloak ...), or @{{ player_name }} for {{ player_name }}. A message with @Name in it is meant for that person, who usually answers.
+- @Name means "I am talking to you". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @{{ player_name }} for {{ player_name }}. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name. A message with @Name in it is meant for that person, who usually answers.
 - Spread the talk across the whole list: guild members, townsfolk and lesser figures speak as often as the jarls and the famous names, and the same few people do not answer every time.
 - Never post a message that is already in the channel, word for word or reworded, and never let anyone make the same point twice. Every message adds something new: an answer, news, a fact, a joke, another person's view.
 - Subjects do not drag on. After a few messages back and forth people let it go and talk about something else, unless there is real news about it.

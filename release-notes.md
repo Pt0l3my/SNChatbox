@@ -27,6 +27,14 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - **New topics no longer arrive all at once.** An idle turn's posts are now separate topics from different people, and they appear at random moments spread over the time until the next idle turn (about 5 minutes by default), so the channel trickles instead of bursting. Nothing waits for them
 - **Answers have their own clock**, apart from the topic timer: answers to you, to a subject or to someone called out by @name come about 8 seconds apart (new slider **Answers, one about every**; 0 = as soon as written). Each new topic gets its own chance of an answer (the "Conversations go on" chance; news and a Prince's word 70%; calling someone out 80%)
 - While the game is paused, waiting posts wait too
+
+### Also in 1.8.2
+
+- **Titles before names**, as WoW shows them: [Jarl Balgruuf the Greater], [Arch-Mage Savos Aren], [Harbinger Kodlak Whitemane], [Steward Proventus Avenicci], [Housecarl Lydia], [Lord Harkon]. On by default (**Titles before names** under Who is in it). Clicking a name still gives @ and the name alone
+- **Emoji button** at the end of the input: opens a panel upwards with Skyrim's own drawings, Faces, Hands and Things. Click to put one at the caret, Shift+click to pick several
+- **@mentions** now use the same font as the names in brackets, in that person's colour, in bold
+- **@ the one you answer**: the prompt now says @Name means "I am talking to you", so an answer @'s the one who wrote what it answers, not the person it is about, and most messages need no @. Answers in a row that all start with the same @Name keep it only on the first (seen when everyone answering a joke about Balgruuf @'d Balgruuf)
+- **Selling in the right channel**: a message that starts with WTS, WTB or WTT, or says WTS/WTB in capitals, goes in [Trade] even when the model tagged it [Chat]; one starting with LFM (or LF2M...) goes in [LFM] and LFG in [LFG]. The prompt now says selling and buying is always [Trade], and no longer invites the "take it to [Trade]" joke that made models post ads in [Chat] on purpose
 - **Fix**: World chat's two world knowledge entries could be added again on each load, so NPC prompts carried them twice. SkyrimNet restores its saved entries after SNChatbox first looks, so SNChatbox now looks again about a minute after loading and removes any copy
 
 ### New in 1.8.1

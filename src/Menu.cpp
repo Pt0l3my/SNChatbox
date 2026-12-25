@@ -416,6 +416,9 @@ namespace
         EndDisabled();
 
         SeparatorText("Who is in it");
+        Toggle(v, "wcTitles", "Titles before names",
+            "Jarl Balgruuf the Greater, Arch-Mage Savos Aren, Harbinger Kodlak Whitemane, Steward Proventus Avenicci: "
+            "a title in front of the name in the box, as WoW shows one. Clicking a name still gives @ and the name alone.");
         Toggle(v, "wcCourts", "Jarls and their courts", "Jarls, stewards, housecarls, court wizards and the great families.");
         Toggle(v, "wcFactions", "Guild and faction leaders", "Companions, College, Thieves Guild, Dark Brotherhood, Bards College, Legion, Thalmor, Greybeards, Blades, Dawnguard, Silver Hand.");
         Toggle(v, "wcLegends", "Main quest, DLC and legends", "Alduin, Paarthurnax, Miraak, Harkon, Valerica, Serana, Neloth, the heroes of Sovngarde, M'aiq and more.");

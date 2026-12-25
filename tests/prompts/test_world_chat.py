@@ -62,7 +62,7 @@ check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf th
       "(Daedric Prince of madness)\n", "\n## How some of them speak\n### Ulfric Stormcloak\n", "\n## Rules\n", "\n## Emojis\n",
       "\n## Output\n", "\nThe World channel so far (oldest first, newest last). All of it is already posted", "## How some of them speak\n", "never write for Dragonborn",
       'Dragonborn just wrote in World: "who wants to buy cheese"', "\n#1 [Chat] Ulfric Stormcloak: skyrim belongs to the nords\n#2 [Trade] Dragonborn: lol\n",
-      "\n## Chat types\n", "- [Trade]: buying, selling", "- [LFM]: looking for more", "\n[Type] Name: message\n", "Answers keep the chat type",
+      "\n## Chat types\n", "- [Trade]: buying, selling", "- [LFM]: looking for more", "is always [Trade], never [Chat], even in the middle of a [Chat] conversation.\n", "\n[Type] Name: message\n", "Answers keep the chat type",
       "Never post a message that is already in the channel", "Subjects do not drag on", "Famous lines and catchphrases",
       "Spread the talk across the whole list", "a reply takes the type of the message it answers", "No slang word comes twice in one answer", "\n## Using slang\n", "poggers", "sadge", "copium",
       "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
@@ -143,7 +143,7 @@ check("no picked writers in a whisper", ctx(speakers=["Klimmek"], trigger={"kind
       absent=["This time the messages come from"])
 check("hashtags", ctx(styles={"hashtags": True}), want=["\n## Hashtags\nNow and then, not in every message, a hashtag meme", "#ulfricsucks"])
 check("no hashtags", ctx(styles={"hashtags": False}), absent=["## Hashtags"])
-check("mentions", ctx(), want=["a message starts with @ and their name as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn."])
+check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])
 check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi", "## Using slang", "rent free"],

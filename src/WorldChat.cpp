@@ -413,6 +413,55 @@ namespace
         return type;
     }
 
+    // The type a message's own words give it, for one the model tagged [Chat] or left untagged: "WTS ..." is Trade,
+    // "LFM ..." looking for more, "LFG ..." looking for a group (models sometimes post an ad in [Chat]). "" when
+    // nothing says.
+    std::string TypeFromText(const std::string& a_text)
+    {
+        std::size_t i = 0;   // past emojis, stars and other marks in front
+        while (i < a_text.size() && !std::isalnum(static_cast<unsigned char>(a_text[i]))) ++i;
+        std::string first;
+        for (; i < a_text.size() && std::isalnum(static_cast<unsigned char>(a_text[i])); ++i) first += static_cast<char>(std::tolower(static_cast<unsigned char>(a_text[i])));
+        if (first == "wts" || first == "wtb" || first == "wtt") return "trade";   // not "selling": "Selling us out, Ulfric?"
+        if (first == "lfm" || (first.size() == 4 && first.starts_with("lf") && std::isdigit(static_cast<unsigned char>(first[2])) && first[3] == 'm')) return "lfm";
+        if (first == "lfg") return "lfg";
+        for (const char* word : { "WTS", "WTB" }) {   // "Fresh from the forge! WTS steel ingots"
+            for (auto at = a_text.find(word); at != std::string::npos; at = a_text.find(word, at + 1)) {
+                const bool start = at == 0 || !std::isalnum(static_cast<unsigned char>(a_text[at - 1]));
+                const bool end = at + 3 >= a_text.size() || !std::isalnum(static_cast<unsigned char>(a_text[at + 3]));
+                if (start && end) return "trade";
+            }
+        }
+        return {};
+    }
+
+    // A title in front of a name, as WoW shows one ("Jarl Balgruuf the Greater"): the well-known ones by name, the
+    // rest from the person's role (a jarl, steward, housecarl, court wizard or thane). "" when none, or when the name
+    // already starts with it (General Tullius).
+    std::string TitleFor(const std::string& a_name, const std::string& a_role)
+    {
+        static const std::unordered_map<std::string, std::string> kByName = { { "kodlak whitemane", "Harbinger" },
+            { "savos aren", "Arch-Mage" }, { "mirabelle ervine", "Master Wizard" }, { "mercer frey", "Guild Master" },
+            { "karliah", "Nightingale" }, { "cicero", "Keeper" }, { "viarmo", "Headmaster" }, { "elenwen", "First Emissary" },
+            { "ondolemar", "Justiciar" }, { "arngeir", "Master" }, { "borri", "Master" }, { "einarth", "Master" },
+            { "wulfgar", "Master" }, { "harkon", "Lord" }, { "madanach", "King" }, { "lleril morvayn", "Councilor" },
+            { "galmar stone-fist", "" }, { "dengeir of stuhn", "" }, { "hrongar", "" } };
+        const auto name = Util::Lower(a_name);
+        std::string title;
+        if (const auto it = kByName.find(name); it != kByName.end()) {
+            title = it->second;
+        } else {
+            const auto role = Util::Lower(a_role);
+            static constexpr std::pair<const char*, const char*> kByRole[] = { { "jarl of ", "Jarl" }, { "steward of ", "Steward" },
+                { "steward to ", "Steward" }, { "housecarl", "Housecarl" }, { "court wizard", "Court Wizard" }, { "thane of ", "Thane" } };
+            for (const auto& [start, t] : kByRole) {
+                if (role.starts_with(start)) { title = t; break; }
+            }
+        }
+        if (title.empty() || name.starts_with(Util::Lower(title) + " ")) return {};
+        return title;
+    }
+
     std::mutex g_lock;
     std::vector<Member> g_seeded;                       // kSeeds found in the game (divines always)
     std::unordered_map<std::string, RE::FormID> g_uniqueByName;   // lowercase name -> unique TESNPC
@@ -788,6 +837,9 @@ namespace
             if (who.size() > 2 && who.front() == '[' && who.back() == ']') who = Util::Trim(who.substr(1, who.size() - 2));
             if (const auto t = TakeType(text); !t.empty()) type = t;   // "Name: [Trade] message"
             if (type == "news") type = "chat";                         // only the Network posts news
+            if (type.empty() || type == "chat") {
+                if (const auto t = TypeFromText(text); !t.empty()) type = t;   // "[Chat] Vanik: WTS masterwork heavy armor"
+            }
             if (text.size() > 1 && text.front() == '"' && text.back() == '"') text = Util::Trim(text.substr(1, text.size() - 2));
             if (who.empty() || text.empty() || Util::Lower(who) == player) continue;
             const Member* match = nullptr;
@@ -808,6 +860,12 @@ namespace
             }
             for (const auto& m : roster) {
                 if (Util::Lower(m.name) == key) { match = &m; break; }
+            }
+            if (!match) {   // "Jarl Balgruuf the Greater": the title as the page shows it, in front of the name
+                for (const auto& m : roster) {
+                    const auto title = TitleFor(m.name, m.role);
+                    if (!title.empty() && key == Util::Lower(title + " " + m.name)) { match = &m; who = m.name; break; }
+                }
             }
             if (!match) {
                 for (const auto& m : roster) {
@@ -928,6 +986,50 @@ namespace
         }
         a_lines = std::move(kept);
         return dropped;
+    }
+
+    // The name a message's "@Name" in front stands for, lowercase ("" when none): the longest of a_names after the @.
+    std::string LeadMention(const std::string& a_text, const std::vector<std::string>& a_names)
+    {
+        if (a_text.size() < 2 || a_text.front() != '@') return {};
+        const auto rest = Util::Lower(a_text.substr(1));
+        std::string best;
+        for (const auto& n : a_names) {
+            const auto ln = Util::Lower(n);
+            if (ln.size() > best.size() && rest.starts_with(ln) &&
+                (rest.size() == ln.size() || !std::isalnum(static_cast<unsigned char>(rest[ln.size()])))) best = ln;
+        }
+        return best;
+    }
+
+    // Answers in a row that all start "@Balgruuf the Greater" (seen when the Dragonborn joked about him, and the
+    // answers to the Dragonborn @'d the one joked about): only the first keeps it, and nobody @'s themselves. The
+    // others lose the @Name in front. g_lock held.
+    std::size_t TrimMentions(std::vector<Line>& a_lines, const std::deque<Line>& a_log, const std::vector<Line>& a_queued)
+    {
+        std::vector<std::string> names;
+        names.reserve(g_roster.size() + 1);
+        for (const auto& m : g_roster) names.push_back(m.name);
+        names.push_back(Util::PlayerName());
+        std::string prev;
+        if (!a_queued.empty()) prev = LeadMention(a_queued.back().text, names);
+        else if (!a_log.empty()) prev = LeadMention(a_log.back().text, names);
+        std::size_t trimmed = 0;
+        for (auto& l : a_lines) {
+            const auto lead = LeadMention(l.text, names);
+            if (!lead.empty() && (lead == prev || lead == Util::Lower(l.who))) {
+                auto rest = l.text.substr(1 + lead.size());
+                while (!rest.empty() && (rest.front() == ',' || rest.front() == ':' || rest.front() == '-' || rest.front() == ' ')) rest.erase(0, 1);
+                if (!rest.empty()) {
+                    logger::debug("World chat: took the repeated @ off {}'s message", l.who);
+                    l.text = std::move(rest);
+                    ++trimmed;
+                    continue;
+                }
+            }
+            prev = lead;
+        }
+        return trimmed;
     }
 
     // ---- pacing ---------------------------------------------------------------------------------------------------
@@ -1368,6 +1470,7 @@ namespace
                         std::vector<Line> queued;
                         for (const auto& p : g_posting) queued.push_back(p.line);
                         repeats = DropRepeats(lines, g_log, queued);
+                        TrimMentions(lines, g_log, queued);
                     }
                     logger::info("World chat: {} turn answered, {} message(s){}", kind, lines.size(),
                         repeats ? std::format(" ({} repeat(s) dropped)", repeats) : std::string{});
@@ -2380,8 +2483,13 @@ namespace
         {
             std::scoped_lock lock(g_lock);
             std::set<std::string> seen;
+            const bool titles = Flag("wcTitles");
             for (const auto& m : g_roster) {
-                roster.push_back({ { "name", m.name }, { "role", m.role }, { "group", m.group } });
+                json r = { { "name", m.name }, { "role", m.role }, { "group", m.group } };
+                if (titles && m.group != "divine") {
+                    if (const auto title = TitleFor(m.name, m.role); !title.empty()) r["title"] = title;
+                }
+                roster.push_back(std::move(r));
                 seen.insert(Util::Lower(m.name));
             }
             for (const auto& t : g_traders) {
@@ -2644,7 +2752,7 @@ namespace WorldChat
     void OnSetting(const std::string& a_key)
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
-        if (a_key == "worldChat") PushPage();
+        if (a_key == "worldChat" || a_key == "wcTitles") PushPage();
         if (a_key == "wcAmbientMinutes") {
             std::scoped_lock lock(g_lock);
             ScheduleAmbient();

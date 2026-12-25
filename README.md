@@ -179,9 +179,22 @@ Settings: **Ads and requests** with **One about every** (default 6 minutes), and
 trainers**, **Services** and **Quest givers**.
 
 **Mentions and hashtags.** Click a name to put `@Name ` in your line and answer that person in public; the one you
-mention is picked to answer. NPCs do the same: `@Ulfric Stormcloak sharpen ur axe, not ur keyboard`. A mention shows in
-that person's name colour. With **Hashtags** on they add a hashtag meme now and then (`#ulfricsucks`,
+mention is picked to answer. NPCs do the same: `@Ulfric Stormcloak sharpen ur axe, not ur keyboard`, and they @ the
+one they answer, not the one they talk about; several answers in a row never all start with the same @Name. A mention
+shows in the same font and colour as that person's name, in bold. With **Hashtags** on they add a hashtag meme now and then (`#ulfricsucks`,
 `#sweetrollgate`), shown in blue.
+
+**Titles.** With **Titles before names** on (the default), names in World show a title in front, as WoW does:
+`[Jarl Balgruuf the Greater]`, `[Arch-Mage Savos Aren]`, `[Harbinger Kodlak Whitemane]`, `[Steward Proventus
+Avenicci]`, `[Housecarl Lydia]`, `[Lord Harkon]`. Jarls, stewards, housecarls, court wizards and thanes get theirs from
+their place at court, and the heads of the guilds and orders (Arch-Mage, Harbinger, Guild Master, Nightingale, Keeper,
+Headmaster, First Emissary, Justiciar, the Greybeards' Master, King in Rags Madanach as King) have their own. Clicking a
+name still gives `@` and the name alone. Titles follow the game's start: a jarl replaced in the civil war keeps the
+title.
+
+**Emoji button.** The ☺ button at the end of the input opens a panel of emojis upwards: Skyrim (the box's 32 own
+drawings, put in as `:code:`), Faces, Hands and Things. Click one to put it at the caret; Shift+click to pick several
+before the panel closes. Esc or a click elsewhere closes it.
 
 **The name menu.** Right-click a name for Whisper, Who Is (their role and group), Mention (`@Name ` into your line)
 and Ignore or Unignore. Shift+click a name to whisper them. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
@@ -291,6 +304,7 @@ switched off.
 | `wcAdMinutes` | 6 | About how often one is posted (0 = never) |
 | `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
 | `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii`, `wcHashtags` | true, false, true, true, true | How they write (`wcAscii`: text faces) |
+| `wcTitles` | true | A title in front of a name in World: Jarl Balgruuf the Greater |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |
