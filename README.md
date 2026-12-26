@@ -1,6 +1,6 @@
 # SN Chatbox
 
-A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. It also carries **World chat**: Skyrim's notable people talking in a World of Warcraft style world channel that you can join. Press Enter to type, drag the title bar to move it, and drag the bottom-right corner to resize it. It draws through Magelight UI when that is installed and falls back to PrismaUI otherwise.
+A chat window for SkyrimNet that stays on screen. It shows SkyrimNet's lines, the game's own subtitles and corner notifications, and you can type to SkyrimNet from it. It also carries **World chat**: Skyrim's notable people talking in a World of Warcraft style world channel that you can join. Press Enter to type, drag the title bar to move it, and drag the bottom-right corner to resize it. It draws through Magelight UI.
 
 With Magelight, the box you see while playing is a click-through HUD view that holds no menu open, so other UI mods (QuickLoot and the like), Escape and the Journal behave exactly as without it. The interactive view is shown only between Enter and sending or Escape.
 
@@ -8,7 +8,7 @@ With Magelight, the box you see while playing is a click-through HUD view that h
 
 - SKSE and Address Library
 - SkyrimNet (built against 1.5.0-rc1's plugin API, v22, and works with 1.4.2; its lines need API v5 or later, World chat API v8 or later, quest givers v19)
-- Magelight UI 0.30.1 or later (recommended), or PrismaUI
+- Magelight UI 0.30.1 or later (the only UI host since 1.10.0; PrismaUI is no longer used)
 - Optional: SKSE Menu Framework (Nexus 120352), for the settings in its in-game menu
 
 Disable the old **ChatBox** mod. It also opens on Enter, and both would try to take the key.
@@ -19,7 +19,7 @@ Install the zip with MO2 like any other mod. It contains:
 
 ```
 SKSE/Plugins/SNChatbox.dll
-PrismaUI/views/SNChatbox/index.html    the window (Magelight loads it from here too)
+Magelight/SNChatbox/index.html         the window, in Magelight UI's own folder
 SKSE/Plugins/SkyrimNet/external/community.snchatbox/    World chat's SkyrimNet prompt and LLM row (a SkyrimNet plugin bundle)
 ```
 
@@ -76,7 +76,6 @@ the settings are edited in the file:
 | `maxMessages` | 300 | Lines kept in the log |
 | `captureGameSubtitles` | true | Log vanilla subtitles (read from the game's subtitle list, not the HUD) |
 | `captureNotifications` | true | Log corner notifications |
-| `host` | auto | `auto`, `magelight` or `prismaui` |
 | `logLevel` | info | `info`, or `debug` to also trace every Enter press (and why an open was refused), each send and its target, SkyrimNet's answer, and every captured line |
 | `page` | | Layout, tabs, filters, colours (`palette`: `wow` or `classic`) and styles. The box writes these itself. Defaults: about a fifth of the screen wide, text size 11 (at 1080p; it scales with the screen height). Text size changes only the chat lines. `textOpacity` (0.2 to 1) and `textOutline` (0 to 1, a dark edge that keeps text readable over bright scenes) apply to the chat lines only, separate from the backdrop sliders (`bgIdle`, `bgFocus`) |
 
@@ -217,8 +216,8 @@ NPCs whisper to each other** off.
 channel who come near you get meme pictures taken of themselves: up to 12 each (**Pictures each**), picked at random
 from a catalog of about 100 (`SKSE/Plugins/SNChatbox/memes.json`: a pose from their own idles, an expression, a light,
 a close-up or the whole figure, and what it shows). Phantasm draws them in its own studio, one at a time, with no
-effect on the NPC in the world; SNChatbox saves each as a JPEG under the page's folder (`PrismaUI/views/SNChatbox/
-pictures`, with `index.json`) and writes down what it shows. From then on, in about a quarter of turns (**Offered
+effect on the NPC in the world; SNChatbox saves each as a JPEG under the page's folder (`Magelight/SNChatbox/pictures`,
+with `index.json`; pictures from before 1.10.0 are copied over from the old `PrismaUI/views/SNChatbox/pictures` once) and writes down what it shows. From then on, in about a quarter of turns (**Offered
 in**), a turn's writers are told which of their pictures they could post, and one of them may post one that fits, with
 a caption of their own: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. They do
 this from anywhere, far away included. Only poses an NPC can play are taken (found by words in their idles' names), a
@@ -265,6 +264,23 @@ a deed is told of it, it resonates a little more and the name burns brighter in 
 | 8 | Mythic | 1100 | a star-gem | a violet-gold glow on a starry nameplate, small capitals (the mortal limit) | demigods: Alduin, Tsun, Barbas |
 | 9 | Ascendant | 1600 | a winged sun | a white-gold aura on a nameplate of moving rays | the Divines and the Princes |
 | 10 | Et'Ada | 2200 | a prismatic star at each side | a prism aura on a moving prism nameplate | Akatosh, Hermaeus Mora, Molag Bal, Mehrunes Dagon, Sheogorath |
+
+**Effect choices.** Each tier offers its own effects, as Discord lets you pick one: two plain styles up to Harmonic,
+three moving ones from Crowned on, fancier the higher. NPCs get one of their tier's at random, kept for good with their
+colour in `people.json`; you pick yours in the menu's **Flare** section (**Your effect**). Only the last 40 lines move.
+
+| Tier | Choices |
+| --- | --- |
+| 1 Kindled | Ember glow, Candle glow |
+| 2 Burnished | Bronze edge, Copper glow |
+| 3 Resonant | Silver neon, Frost neon |
+| 4 Harmonic | Gilded, Twin tone |
+| 5 Crowned | Gleam (a shine sweeps the name), Glint (a star flashes at its corner), Sparks |
+| 6 Aetherium | Aether shine, Static (small cyan arcs), Crystal motes (drifting Aetherium dust) |
+| 7 Heartsung | Heartbeat, Embers (sparks rising), Wildfire (embers and flickering flame) |
+| 8 Mythic | Starfall (twinkling stars and a falling star), Violet storm (lightning arcs), Comet (a spark circling the name) |
+| 9 Ascendant | Radiance (shine and glint), Golden storm (lightning and flashes), Halo (a halo above the name and a shine) |
+| 10 Et'Ada | Prism (shine and sparks), Tempest (lightning all round, flashes and a quick shine), Cosmos (stars and two comets) |
 
 **Blue broadcasts take a flare.** An ad from a merchant, trainer, service or quest giver rings out in the announcement
 blue only if its writer's flare is at least **Blue broadcasts from flare** (2, Burnished, by default; 0 makes every ad
@@ -413,6 +429,7 @@ switched off.
 | `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 25 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
 | `wcBadges`, `wcFlare`, `wcFlareNotices` | true | Badges beside names; flare tiers; a Network line when a flare rises |
 | `wcAdFlare` | 2 | The flare an ad needs to go out as a blue broadcast (0 = every ad) |
+| `wcFlareFx` | 1 | Your flare's effect: the 1st, 2nd or 3rd your tier offers |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |
@@ -510,10 +527,10 @@ box is hidden, and it comes back when the page closes. SNSextras (1.5.4 or later
 
 ## Other UI over the box (`othersOnTop`, on by default)
 
-Magelight UI and PrismaUI draw their pages over the finished game frame, so the game's own menus and ImGui windows
+Magelight UI draws its pages over the finished game frame, so the game's own menus and ImGui windows
 cannot be drawn over the box. With this on:
 
-- Other mods' Magelight and PrismaUI pages are drawn over the box (on Magelight its feed goes under other mods' HUD
+- Other mods' Magelight pages are drawn over the box (on Magelight its feed goes under other mods' HUD
   views too; their panels and popups are above it anyway). The box you are typing into stays on top.
 - The box steps aside while another mod's menu is open (one that pauses the game, shows the cursor, is modal or takes
   menu controls: a SkyUI or UIExtensions menu, a mod's own menu, a message box), while a SKSE Menu Framework window is
@@ -553,10 +570,10 @@ cmake --build build
 
 ## Licences
 
-MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), PrismaUI modder API (`include/prismaui`, provided by PrismaUI for mods to copy), SKSE Menu Framework API (MIT, `include/smf`), Phantasm API by Severause (MIT, `include/phantasm`), stb_image_write by Sean Barrett (public domain or MIT, `include/stb`).
+MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), SKSE Menu Framework API (MIT, `include/smf`), Phantasm API by Severause (MIT, `include/phantasm`), stb_image_write by Sean Barrett (public domain or MIT, `include/stb`).
 
 ## Maintenance
 
-`compat/` tracks every point where SN Chatbox depends on another mod (SkyrimNet, Magelight UI, PrismaUI, Fertility
+`compat/` tracks every point where SN Chatbox depends on another mod (SkyrimNet, Magelight UI, Fertility
 Mode Reloaded, Ultimate Immersion Toggle, SKSE Menu Framework), with labels (`SNC:...`) in the code. When one of them updates,
 `compat/check.py` reports what changed and which files to revisit; see `compat/README.md`.

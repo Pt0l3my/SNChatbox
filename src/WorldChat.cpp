@@ -3515,7 +3515,10 @@ namespace
                 if (flare) {
                     const int tier = TierOfMember(m);
                     Flare::Know(m.name, tier);
-                    if (tier) r["flare"] = tier;
+                    if (tier) {
+                        r["flare"] = tier;
+                        r["fx"] = Flare::FxOf(m.name) % static_cast<int>(std::max<std::size_t>(1, Flare::FxNames(tier).size()));
+                    }
                 }
                 roster.push_back(std::move(r));
                 seen.insert(Util::Lower(m.name));
@@ -3532,7 +3535,12 @@ namespace
             json you = { { "flare", 0 }, { "badges", json::array() } };
             {
                 std::scoped_lock lock(g_lock);
-                if (Flag("wcFlare")) you["flare"] = PlayerTier();
+                if (Flag("wcFlare")) {
+                    const int tier = PlayerTier();
+                    you["flare"] = tier;
+                    const int count = static_cast<int>(std::max<std::size_t>(1, Flare::FxNames(tier).size()));
+                    you["fx"] = std::clamp(static_cast<int>(Num("wcFlareFx")) - 1, 0, count - 1);
+                }
                 for (const auto& b : g_playerBadges) you["badges"].push_back(b);
             }
             host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead },
@@ -3696,6 +3704,7 @@ namespace WorldChat
         out["title"] = Flare::TierName(tier);
         out["next"] = Flare::NextNeed(renown + standing);
         out["ladder"] = Flare::Ladder();
+        out["fx"] = Flare::FxNames(tier);
         const auto catalog = Flare::BadgeCatalog();
         json badges = json::array();
         for (const auto& b : g_playerBadges) badges.push_back(catalog.contains(b) ? catalog[b].value("label", b) : b);
@@ -3824,7 +3833,7 @@ namespace WorldChat
     void OnSetting(const std::string& a_key)
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
-        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween" || a_key == "wcBadges" || a_key == "wcFlare") PushPage();
+        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween" || a_key == "wcBadges" || a_key == "wcFlare" || a_key == "wcFlareFx") PushPage();
         // A new timer, but never later than the one already running (only switching one off puts it off): turning the
         // news down to 2 minutes should not wait out what was left of the old 8.
         const auto sooner = [](Clock::time_point& a_next, void (*a_schedule)()) {

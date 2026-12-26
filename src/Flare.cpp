@@ -12,6 +12,8 @@
 
 #include "SNChatbox.h"
 
+#include <random>
+
 #include <fstream>
 #include <map>
 #include <unordered_set>
@@ -26,6 +28,7 @@ namespace
     constexpr const char* kColors[] = { "#c69b6d", "#f48cba", "#aad372", "#fff468", "#f0f0f0", "#e0505f", "#4a9ae8",
         "#3fc7eb", "#8788ee", "#00ff98", "#ff7c0a", "#b657e0", "#33b39a" };
     std::map<std::string, std::string> g_colors;   // lower-case name -> colour
+    std::map<std::string, int> g_fx;               // lower-case name -> flare effect choice (0 to 2), picked once
     bool g_colorsDirty = false;
     Clock::time_point g_colorsSaveAt{};
 
@@ -210,6 +213,7 @@ namespace Flare
             const auto j = json::parse(in);
             for (const auto& [key, p] : j.value("people", json::object()).items()) {
                 if (p.is_object() && p.contains("color")) g_colors[key] = p.value("color", std::string{});
+                if (p.is_object() && p.contains("fx") && p["fx"].is_number_integer()) g_fx[key] = std::clamp(p["fx"].get<int>(), 0, 2);
             }
             logger::info("Flare: {} name colour(s) kept", g_colors.size());
         } catch (const std::exception& e) {
@@ -230,6 +234,40 @@ namespace Flare
         return c;
     }
 
+    int FxOf(const std::string& a_name)
+    {
+        if (a_name.empty()) return 0;
+        std::scoped_lock lock(g_mx);
+        const auto key = Util::Lower(a_name);
+        if (const auto it = g_fx.find(key); it != g_fx.end()) return it->second;
+        static std::mt19937 rng{ std::random_device{}() };
+        const int fx = static_cast<int>(rng() % 3);
+        g_fx[key] = fx;
+        if (!g_colorsDirty) g_colorsSaveAt = Clock::now() + std::chrono::seconds(20);
+        g_colorsDirty = true;
+        return fx;
+    }
+
+    // The effects each tier offers (the box draws them by tier and number): two plain styles up to Harmonic, three
+    // effects from Crowned on, fancier with each tier.
+    std::vector<std::string> FxNames(int a_tier)
+    {
+        static const std::vector<std::vector<std::string>> kNames = {
+            {},
+            { "Ember glow", "Candle glow" },
+            { "Bronze edge", "Copper glow" },
+            { "Silver neon", "Frost neon" },
+            { "Gilded", "Twin tone" },
+            { "Gleam", "Glint", "Sparks" },
+            { "Aether shine", "Static", "Crystal motes" },
+            { "Heartbeat", "Embers", "Wildfire" },
+            { "Starfall", "Violet storm", "Comet" },
+            { "Radiance", "Golden storm", "Halo" },
+            { "Prism", "Tempest", "Cosmos" },
+        };
+        return kNames[std::clamp(a_tier, 0, 10)];
+    }
+
     void SaveColorsIfDue(bool a_now)
     {
         std::scoped_lock lock(g_mx);
@@ -237,6 +275,7 @@ namespace Flare
         g_colorsDirty = false;
         json people = json::object();
         for (const auto& [key, c] : g_colors) people[key] = { { "color", c } };
+        for (const auto& [key, fx] : g_fx) people[key]["fx"] = fx;
         try {
             std::filesystem::create_directories(PeoplePath().parent_path());
             const auto tmp = std::filesystem::path(PeoplePath().wstring() + L".tmp");

@@ -72,6 +72,7 @@ namespace
             { "wcTitles", true },
             { "wcFlare", true },              // renown tiers: names flare in the hum (Kindled, Resonant, Aetherium)
             { "wcFlareNotices", true },       // the Network says when someone's flare rises
+            { "wcFlareFx", 1.0 },             // your flare's effect: the 1st, 2nd or 3rd your tier offers
             { "wcBadges", true },             // faction badges beside names
             { "wcPictures", true },           // meme pictures (taken with Phantasm), posted now and then
             { "wcPictureCount", 12 },         // pictures each NPC gets
@@ -85,7 +86,6 @@ namespace
             { "maxMessages", 300 },
             { "captureGameSubtitles", true },
             { "captureNotifications", true },
-            { "host", "auto" },
             { "logLevel", "info" },          // "debug" also traces keys, sends, SN answers and captured lines
             { "page",
                 { { "layout", { { "x", 0.015 }, { "y", 0.55 }, { "w", 0.21 }, { "h", 0.23 } } },
@@ -187,8 +187,7 @@ namespace Config
         }
 
         ApplyLogLevelLocked();
-        logger::info("Config loaded (openKey {}, host '{}', logLevel '{}')", g_cfg.value("openKey", 28),
-            g_cfg.value("host", std::string("auto")), g_cfg.value("logLevel", std::string("info")));
+        logger::info("Config loaded (openKey {}, logLevel '{}')", g_cfg.value("openKey", 28), g_cfg.value("logLevel", std::string("info")));
     }
 
     void SavePage(const json& page)
@@ -268,5 +267,4 @@ namespace Config
     int   MaxMessages() { return std::clamp(Value<int>("maxMessages"), 20, 2000); }
     bool  CaptureGameSubtitles() { return Value<bool>("captureGameSubtitles"); }
     bool  CaptureNotifications() { return Value<bool>("captureNotifications"); }
-    std::string HostPreference() { return Util::Lower(Value<std::string>("host")); }
 }

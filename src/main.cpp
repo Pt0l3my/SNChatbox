@@ -16,16 +16,9 @@ namespace
 
     void PickHost()
     {
-        const auto pref = Config::HostPreference();
-        Host* host = nullptr;
-        if (pref != "prismaui") {
-            host = Hosts::CreateMagelight();
-        }
-        if (!host && pref != "magelight") {
-            host = Hosts::CreatePrisma();
-        }
+        Host* host = Hosts::CreateMagelight();
         if (!host) {
-            logger::error("No UI host: install Magelight UI (preferred) or PrismaUI. host preference = '{}'", pref);
+            logger::error("No UI host: SNChatbox needs Magelight UI (0.30.1 or later)");
             return;
         }
         if (!host->Create()) {

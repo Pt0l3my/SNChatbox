@@ -8,7 +8,7 @@ PROMPTS = os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external",
 TPL = os.path.join(PROMPTS, "snchatbox_world_chat.prompt")
 SUBDIR = os.path.join(PROMPTS, "submodules", "snchatbox_world")
 SRC = open(os.path.join(ROOT, "src", "WorldChat.cpp"), encoding="utf-8").read()
-PAGE = open(os.path.join(ROOT, "dist", "PrismaUI", "views", "SNChatbox", "index.html"), encoding="utf-8").read()
+PAGE = open(os.path.join(ROOT, "dist", "Magelight", "SNChatbox", "index.html"), encoding="utf-8").read()
 tmp = tempfile.mkdtemp()
 
 emojis = re.findall(r'\{ "([a-z]+)", "([^"]+)" \}', SRC[SRC.index("kSkyrimEmojis"):SRC.index("// wcLore")])

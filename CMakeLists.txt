@@ -32,7 +32,7 @@ add_library(${PROJECT_NAME} SHARED
     src/Chat.cpp
     src/UIState.cpp
     src/HostMagelight.cpp
-    src/HostPrisma.cpp
+    src/Hosts.cpp
     src/SkyNet.cpp
     src/GameCapture.cpp
     src/Input.cpp
@@ -48,7 +48,6 @@ add_library(${PROJECT_NAME} SHARED
 target_include_directories(${PROJECT_NAME} PRIVATE
     src
     include/magelight
-    include/prismaui
     include/skyrimnet
     include/smf
     include/phantasm
@@ -75,7 +74,7 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     PLUGIN_VERSION_PATCH=${PROJECT_VERSION_PATCH}
     NOMINMAX
     WIN32_LEAN_AND_MEAN
-    UNICODE   # PrismaUI's header calls GetModuleHandle(L"...")
+    UNICODE   # wide-character Windows API
     _UNICODE
     _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 )

@@ -82,7 +82,7 @@ namespace
         if (!TreeNode("Pictures of each NPC###wcPicChecker")) return;
         std::size_t count = 0;
         for (const auto& [name, pics] : all) count += pics.size();
-        TextDisabled("%zu pictures of %zu people, in Data/PrismaUI/views/SNChatbox/pictures (under MO2: overwrite).", count, all.size());
+        TextDisabled("%zu pictures of %zu people, in Data/Magelight/SNChatbox/pictures (under MO2: overwrite).", count, all.size());
         const auto* chosen = &all.front();
         for (const auto& row : all) {
             if (row.first == who) chosen = &row;
@@ -151,6 +151,21 @@ namespace
             ProgressBar(std::clamp(part, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), label.c_str());
         } else {
             TextDisabled("Mythic is as bright as a mortal burns.");
+        }
+        if (const auto fx = s.value("fx", json::array()); tier > 0 && fx.is_array() && !fx.empty()) {
+            const auto v = Config::Values();
+            const int chosen = std::clamp(v.value("wcFlareFx", 1) - 1, 0, static_cast<int>(fx.size()) - 1);
+            const auto preview = fx[chosen].get<std::string>();
+            SetNextItemWidth(220.0f);
+            if (BeginCombo("Your effect###wcFlareFx", preview.c_str())) {
+                for (int i = 0; i < static_cast<int>(fx.size()); ++i) {
+                    if (Selectable(fx[i].get<std::string>().c_str(), i == chosen)) Save("wcFlareFx", i + 1);
+                }
+                EndCombo();
+            }
+            Tip("The look of your name at your tier, as Discord lets you pick an effect. Each tier offers its own; NPCs "
+                "get one of theirs at random, kept for good. From Crowned on they move: shines, glints, sparks, embers, "
+                "lightning, halos, comets.");
         }
         std::string badges;
         for (const auto& b : s.value("badges", json::array())) badges += (badges.empty() ? "" : ", ") + b.get<std::string>();
@@ -295,7 +310,7 @@ namespace
         Toggle(v, "captureNotifications", "The game's notifications", "The messages at the top left of the screen.");
         Toggle(v, "hideInMenus", "Hide in menus", "Inventory, map, journal and other full-screen menus hide the box.");
         Toggle(v, "othersOnTop", "Let other UI draw over the box",
-            "Other mods' Magelight and PrismaUI pages are drawn over the box, and it steps aside while another mod's menu "
+            "Other mods' Magelight pages are drawn over the box, and it steps aside while another mod's menu "
             "(a SkyUI or UIExtensions menu, a mod's own menu, a message box), a SKSE Menu Framework window or another "
             "page that takes input is open. Takes effect at once.");
         Toggle(v, "prefillHistory", "Fill it with recent history after a load",
@@ -306,8 +321,6 @@ namespace
         Slider(v, "maxMessages", "Lines kept", 20.0f, 2000.0f, "%.0f", true, "Older lines drop off the top.");
 
         SeparatorText("Advanced");
-        Choice(v, "host", "Drawn by", { { "auto", "Magelight UI if installed, else PrismaUI" }, { "magelight", "Magelight UI" }, { "prismaui", "PrismaUI" } },
-            "Takes effect after restarting the game.");
         Choice(v, "logLevel", "Log", { { "info", "Normal" }, { "debug", "Detailed (debug)" } },
             "Detailed also traces keys, sends, SkyrimNet's answers and captured lines in SNChatbox.log (never the "
             "text itself). Takes effect at once.");

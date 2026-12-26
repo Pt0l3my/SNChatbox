@@ -335,6 +335,101 @@ body.hide-badges .msg .badge { display: none; }
   60% { text-shadow: 0 0 2px #fff, 0 0 9px #7ac8ff, 0 0 18px rgba(122, 200, 255, 0.5); }
   80% { text-shadow: 0 0 2px #fff, 0 0 9px #d07aff, 0 0 18px rgba(208, 122, 255, 0.5); } }
 @keyframes flPrismPlate { from { background-position: 0% 0; } to { background-position: 300% 0; } }
+/* Effect choices: each tier offers its own (two plain styles up to Harmonic, three moving effects from Crowned on,
+   fancier the higher: shines, glints, sparks, motes, embers, lightning arcs, halos, comets). NPCs get one at random,
+   kept for good; you pick yours in the menu. Only the last 40 lines show them. */
+.msg .wname.flare1.fxv1 { text-shadow: 0 0 5px rgba(255, 236, 170, 0.8); }
+.msg .wname.flare2.fxv1 { text-shadow: 0 0 4px rgba(200, 110, 60, 0.95), 0 0 1px rgba(255, 190, 140, 0.8); }
+.msg .wname.flare3.fxv1 { text-shadow: 0 0 1px #ffffff, 0 0 5px #aef3ff, 0 0 10px rgba(120, 220, 255, 0.55); }
+.msg .wname.flare4.fxv1 { text-shadow: 0 0 5px rgba(255, 205, 100, 0.7), 0 0 9px rgba(127, 232, 255, 0.5); }
+.msg:nth-last-child(-n+40) .wname.flare3.fxv1 { animation: fxFrost 2.6s ease-in-out infinite; }
+.msg:nth-last-child(-n+40) .wname.flare4.fxv1 { animation: fxTwin 3.4s ease-in-out infinite; }
+@keyframes fxFrost { 0%, 100% { text-shadow: 0 0 1px #fff, 0 0 3px #aef3ff, 0 0 6px rgba(120, 220, 255, 0.3); }
+  50% { text-shadow: 0 0 1px #fff, 0 0 7px #aef3ff, 0 0 14px rgba(120, 220, 255, 0.7); } }
+@keyframes fxTwin { 0%, 100% { text-shadow: 0 0 6px rgba(255, 205, 100, 0.9), 0 0 2px rgba(255, 230, 160, 0.8); }
+  50% { text-shadow: 0 0 6px rgba(127, 232, 255, 0.9), 0 0 2px rgba(220, 250, 255, 0.8); } }
+.msg .wname.flare5, .msg .wname.flare6, .msg .wname.flare7, .msg .wname.flare8, .msg .wname.flare9, .msg .wname.flare10 {
+  position: relative; display: inline-block; }
+.msg .wname .fx { position: absolute; pointer-events: none; }
+.msg:not(:nth-last-child(-n+40)) .wname .fx { display: none; }
+/* a shine: a band of light that sweeps the name */
+.msg .wname .fx-shine { left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; border-radius: 3px; }
+.msg .wname .fx-shine::before { content: ''; position: absolute; top: -30%; bottom: -30%; width: 32%; left: -45%;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); transform: skewX(-18deg);
+  animation: fxShine 3.6s ease-in-out infinite; }
+.msg .wname .fx-shine.quick::before { animation-duration: 2.2s; }
+@keyframes fxShine { 0% { left: -45%; } 55%, 100% { left: 125%; } }
+/* a glint: a star that flashes at the name's corner */
+.msg .wname .fx-glint { right: -0.4em; top: -0.55em; font-size: 0.8em; line-height: 1; color: #fff; text-shadow: 0 0 4px var(--fx), 0 0 9px var(--fx);
+  animation: fxGlint 2.8s ease-in-out infinite; }
+.msg .wname .fx-glint::before { content: '\2726'; }
+@keyframes fxGlint { 0%, 60%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); } 70% { opacity: 1; transform: scale(1.25) rotate(45deg); }
+  82% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
+/* sparks and starlight: little stars that twinkle around the name */
+.msg .wname .fx-sparks, .msg .wname .fx-stars { left: 0; right: 0; top: 0; bottom: 0; }
+.msg .wname .fx-sparks i, .msg .wname .fx-stars i { position: absolute; font-style: normal; line-height: 1; animation: fxTwinkle 1.8s ease-in-out infinite; }
+.msg .wname .fx-sparks i { font-size: 0.55em; color: var(--fx); text-shadow: 0 0 5px var(--fx); }
+.msg .wname .fx-sparks i::before { content: '\2726'; }
+.msg .wname .fx-stars i { width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px #fff, 0 0 7px var(--fx); }
+.msg .wname .fx i:nth-child(1) { left: 4%; top: -35%; animation-delay: 0s; }
+.msg .wname .fx i:nth-child(2) { left: 48%; top: 78%; animation-delay: 0.6s; }
+.msg .wname .fx i:nth-child(3) { left: 93%; top: -25%; animation-delay: 1.2s; }
+.msg .wname .fx i:nth-child(4) { left: 26%; top: 30%; animation-delay: 0.9s; }
+.msg .wname .fx-stars i:nth-child(1) { top: 20%; } .msg .wname .fx-stars i:nth-child(2) { top: 70%; } .msg .wname .fx-stars i:nth-child(3) { top: 30%; }
+@keyframes fxTwinkle { 0%, 100% { opacity: 0.1; transform: scale(0.6); } 50% { opacity: 1; transform: scale(1.2); } }
+/* motes: Aetherium dust drifting about the name */
+.msg .wname .fx-motes { left: 0; right: 0; top: 0; bottom: 0; }
+.msg .wname .fx-motes i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--fx); box-shadow: 0 0 5px var(--fx);
+  animation: fxDrift 3.2s ease-in-out infinite; }
+.msg .wname .fx-motes i:nth-child(1) { left: 10%; top: -20%; } .msg .wname .fx-motes i:nth-child(2) { left: 60%; top: 95%; animation-delay: -1.1s; }
+.msg .wname .fx-motes i:nth-child(3) { left: 88%; top: 10%; animation-delay: -2.2s; }
+@keyframes fxDrift { 0%, 100% { transform: translate(0, 0); opacity: 0.3; } 25% { transform: translate(4px, -3px); opacity: 1; }
+  50% { transform: translate(8px, 1px); opacity: 0.6; } 75% { transform: translate(3px, 4px); opacity: 1; } }
+/* embers: sparks rising from the name */
+.msg .wname .fx-embers { left: 0; right: 0; top: 0; bottom: 0; }
+.msg .wname .fx-embers i { position: absolute; bottom: 0; width: 2px; height: 2px; border-radius: 50%; background: #ffd08a; box-shadow: 0 0 4px var(--fx), 0 0 7px var(--fx);
+  animation: fxRise 2s ease-out infinite; opacity: 0; }
+.msg .wname .fx-embers i:nth-child(1) { left: 12%; } .msg .wname .fx-embers i:nth-child(2) { left: 34%; animation-delay: 0.7s; animation-duration: 2.4s; }
+.msg .wname .fx-embers i:nth-child(3) { left: 58%; animation-delay: 1.3s; } .msg .wname .fx-embers i:nth-child(4) { left: 80%; animation-delay: 0.35s; animation-duration: 1.7s; }
+.msg .wname .fx-embers i:nth-child(5) { left: 94%; animation-delay: 1.7s; animation-duration: 2.2s; }
+@keyframes fxRise { 0% { transform: translate(0, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(3px, -1.7em); opacity: 0; } }
+/* lightning: arcs that crackle about the name */
+.msg .wname .fx-arcs { left: -0.45em; right: -0.45em; top: -0.42em; bottom: -0.36em; color: var(--fx); }
+.msg .wname .fx-arcs svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.msg .wname .fx-arcs path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; opacity: 0; animation: fxBolt 2.3s linear infinite; }
+.msg .wname .fx-arcs path.g { stroke-width: 3px; stroke-opacity: 0.35; }
+.msg .wname .fx-arcs path.c { stroke-width: 1px; stroke: #ffffff; }
+.msg .wname .fx-arcs .b2 { animation-duration: 2.9s; animation-delay: 0.5s; } .msg .wname .fx-arcs .b3 { animation-duration: 3.4s; animation-delay: 1.1s; }
+.msg .wname .fx-arcs .b4 { animation-duration: 2.6s; animation-delay: 1.6s; } .msg .wname .fx-arcs .b5 { animation-duration: 1.9s; animation-delay: 0.9s; }
+.msg .wname .fx-arcs .b6 { animation-duration: 3.1s; animation-delay: 0.2s; }
+@keyframes fxBolt { 0%, 100% { opacity: 0; } 2% { opacity: 1; } 4% { opacity: 0.15; } 6% { opacity: 1; } 10% { opacity: 0; } }
+/* a comet: a spark that runs round the name */
+.msg .wname .fx-orbit { width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff; box-shadow: 0 0 5px var(--fx), 0 0 10px var(--fx);
+  animation: fxOrbit 3.2s linear infinite; }
+.msg .wname .fx-orbit.late { animation-delay: -1.6s; background: var(--fx); }
+@keyframes fxOrbit { 0% { left: 0; top: -12%; } 25% { left: 100%; top: -12%; } 50% { left: 100%; top: 108%; } 75% { left: 0; top: 108%; } 100% { left: 0; top: -12%; } }
+/* a halo above the name */
+.msg .wname .fx-halo { left: 24%; right: 24%; top: -0.36em; height: 0.3em; border: 1px solid var(--fx); border-radius: 50%;
+  box-shadow: 0 0 6px var(--fx), inset 0 0 3px var(--fx); animation: fxHalo 2.6s ease-in-out infinite; }
+@keyframes fxHalo { 0%, 100% { transform: translateY(0); opacity: 0.75; } 50% { transform: translateY(-2px); opacity: 1; } }
+/* a falling star across the nameplate */
+.msg .wname .fx-streak { left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; border-radius: 3px; }
+.msg .wname .fx-streak::before { content: ''; position: absolute; width: 1.4em; height: 1px; left: -30%; top: 10%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #ffffff); box-shadow: 0 0 4px #fff; transform: rotate(18deg); animation: fxStreak 3.8s ease-in infinite; }
+@keyframes fxStreak { 0% { left: -30%; top: 5%; opacity: 0; } 8% { opacity: 1; } 30% { left: 110%; top: 85%; opacity: 0; } 100% { left: 110%; top: 85%; opacity: 0; } }
+/* wildfire: the letters' glow flickers like flame */
+.msg:nth-last-child(-n+40) .wname.flare7.fxflick { animation: fxFlame 1.1s ease-in-out infinite; }
+@keyframes fxFlame { 0%, 100% { text-shadow: 0 0 1px #fff0e0, 0 0 6px #ff6a3a, 0 -2px 12px rgba(255, 120, 30, 0.6); }
+  25% { text-shadow: 0 0 1px #fff0e0, 0 0 9px #ff8a3a, 0 -4px 16px rgba(255, 160, 40, 0.7); }
+  50% { text-shadow: 0 0 1px #fff0e0, 0 0 5px #ff5a2a, 0 -1px 10px rgba(255, 90, 30, 0.5); }
+  75% { text-shadow: 0 0 2px #fff0e0, 0 0 10px #ff9a4a, 0 -3px 18px rgba(255, 140, 40, 0.75); } }
+/* storms: the nameplate flashes with the lightning */
+.msg:nth-last-child(-n+40) .wname.flare9.fxflash { animation: flAscend 2.6s ease-in-out infinite, flRays 6s linear infinite, fxFlashGold 2.3s linear infinite; }
+.msg:nth-last-child(-n+40) .wname.flare10.fxflash { animation: flPrismAura 6s linear infinite, flPrismPlate 8s linear infinite, fxFlashWhite 1.9s linear infinite; }
+@keyframes fxFlashGold { 0%, 100% { box-shadow: none; } 3% { box-shadow: 0 0 10px rgba(255, 233, 160, 0.9); } 5% { box-shadow: none; }
+  7% { box-shadow: 0 0 14px rgba(255, 233, 160, 0.8); } 11% { box-shadow: none; } }
+@keyframes fxFlashWhite { 0%, 100% { box-shadow: none; } 3% { box-shadow: 0 0 12px rgba(239, 228, 255, 0.95); } 5% { box-shadow: none; }
+  8% { box-shadow: 0 0 16px rgba(200, 170, 255, 0.85); } 12% { box-shadow: none; } }
 /* The tier marks move with their tier: the higher, the livelier. */
 .msg:nth-last-child(-n+40) .fmark.m3 { animation: mkBreathe 2.8s ease-in-out infinite; }
 .msg:nth-last-child(-n+40) .fmark.m5 { animation: mkBreathe 2.6s ease-in-out infinite; }
@@ -567,7 +662,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
 
   var state = {
     ready: false,
-    role: 'single',   // 'feed' (Magelight's click-through display view), 'input' (its typing view), 'single' (PrismaUI)
+    role: 'single',   // 'feed' (Magelight's click-through display view), 'input' (its typing view), 'single' (one view: the browser preview)
     open: false,
     player: 'You',
     names: [],
@@ -592,7 +687,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     worldRoster: [],           // [{name, role, group, title, color, badge, flare}] in the World channel (the plugin's cbWorld)
     worldColors: {},           // lower-case name -> the colour the plugin keeps for it (kept after the name leaves the list)
     worldBadges: {},           // badge id -> {label, tag, color, secret}
-    worldYou: { flare: 0, badges: [] },   // the player's flare tier and badges
+    worldYou: { flare: 0, fx: 0, badges: [] },   // the player's flare tier, effect choice and badges
     worldNames: {},            // everyone who has written in World (traders too), for @mentions
     worldIgnored: [],          // names taken out or ignored
     worldDead: [],             // lowercase names that died in this game
@@ -621,7 +716,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     return false;
   }
 
-  // Errors go to SNChatbox.log. Magelight already forwards uncaught page errors itself; PrismaUI does not.
+  // Errors go to SNChatbox.log. Magelight already forwards uncaught page errors itself.
   var hostName = '', pendingReports = [];
   function report(msg) {
     msg = String(msg).slice(0, 600);
@@ -647,7 +742,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   function sendReady() {
     if (state.ready) return;
     if (send('ready', '')) return;
-    if (++readyTries < 100) setTimeout(sendReady, 100);   // PrismaUI may add the listener after our first script
+    if (++readyTries < 100) setTimeout(sendReady, 100);   // the host may add the listener after our first script
   }
 
   // ---- layout / style -----------------------------------------------------------------------------------------
@@ -1298,6 +1393,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     if (wt.you) {
       var mine = span('wname you', '[' + who + ']'), yf = flareOf(who);
       if (yf) mine.className += ' flare' + yf;
+      applyFx(mine, who);
       appendName(el, mine, who, false);
     } else {
       appendName(el, nameSpan(who, wt.divine), who, wt.divine);
@@ -1425,6 +1521,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     var f = flareOf(who);
     if (f) nm.className += ' flare' + f;
     nm.dataset.name = who;
+    applyFx(nm, who);
     return nm;
   }
   // The name, then its badge tag and an Aetherium spark (shown or hidden by the menu's switches).
@@ -1443,6 +1540,62 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     9: '<svg viewBox="0 0 16 16"><path d="M7 8C5 5.6 2.6 5 .4 5.6c1.4.6 2.4 1.4 3 2.4-1 .2-2 .8-2.6 1.6 2-.2 3.8 0 5.2.8zM9 8c2-2.4 4.4-3 6.6-2.4-1.4.6-2.4 1.4-3 2.4 1 .2 2 .8 2.6 1.6-2-.2-3.8 0-5.2.8z" fill="#ffe9a0"/><circle cx="8" cy="8.2" r="3.2" fill="#fff6d0" stroke="#e0a830" stroke-width=".8"/><path d="M8 2.4v1.6M8 12.4V14M4.4 4.6l1 1M11.6 4.6l-1 1" stroke="#ffd75e" stroke-width=".9" stroke-linecap="round"/></svg>',
     10: '<svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="7.4" ry="2.8" fill="none" stroke="#e8e4ff" stroke-width=".7" transform="rotate(-25 8 8)"/><path d="M8 1.2L9.6 6.4 8 8z" fill="#ff8a8a"/><path d="M14.8 8L9.6 9.6 8 8z" fill="#ffd75e"/><path d="M8 14.8L6.4 9.6 8 8z" fill="#7affc0"/><path d="M1.2 8l5.2-1.6L8 8z" fill="#7ac8ff"/><path d="M9.6 6.4L14.8 8 8 8zM6.4 9.6L1.2 8 8 8z" fill="#d07aff"/><path d="M8 1.2l1.6 5.2 5.2 1.6-5.2 1.6L8 14.8 6.4 9.6 1.2 8l5.2-1.6z" fill="none" stroke="#fff" stroke-width=".5" stroke-linejoin="round"/></svg>'
   };
+  // Effect choices by tier (the plugin's Flare::FxNames gives the same names): the parts each choice adds.
+  var FX_PARTS = { 5: [['shine'], ['glint'], ['sparks']], 6: [['shine'], ['arcsLite'], ['motes']], 7: [[], ['embers'], ['embers', 'flick']],
+                   8: [['stars', 'streak'], ['arcs'], ['orbit']], 9: [['shine', 'glint'], ['arcs', 'flash'], ['halo', 'shine']],
+                   10: [['shine', 'sparks'], ['arcsAll', 'flash', 'shineQuick'], ['stars', 'orbit2']] };
+  var FX_COUNT = { 1: 2, 2: 2, 3: 2, 4: 2 };
+  var FX_COLOR = { 5: '#ffd75e', 6: '#7fe8ff', 7: '#ff8a4a', 8: '#c58aff', 9: '#ffe9a0', 10: '#efe4ff' };
+  var BOLTS = ['M3 6L11 2L17 7L26 3L31 8L40 2', 'M97 4L93 11L98 15L94 22L97 27', 'M60 27L68 22L73 28L82 23L88 28L97 24',
+               'M3 25L7 18L2 13L6 6', 'M18 26L30 17L35 23L47 12L52 18L64 8', 'M45 3L57 7L62 2L74 6L80 1L92 5'];
+  function fxArcs(n) {
+    var svg = '<svg viewBox="0 0 100 30" preserveAspectRatio="none">';
+    for (var i = 0; i < n; i++) {
+      svg += '<path class="g b' + (i + 1) + '" vector-effect="non-scaling-stroke" d="' + BOLTS[i] + '"/>' +
+             '<path class="c b' + (i + 1) + '" vector-effect="non-scaling-stroke" d="' + BOLTS[i] + '"/>';
+    }
+    return svg + '</svg>';
+  }
+  function fxPart(p) {
+    var el = span('fx', ''), i;
+    switch (p) {
+      case 'shine': case 'shineQuick': el.className += ' fx-shine' + (p === 'shineQuick' ? ' quick' : ''); break;
+      case 'glint': el.className += ' fx-glint'; break;
+      case 'sparks': case 'stars': case 'motes': case 'embers':
+        el.className += ' fx-' + p;
+        for (i = 0; i < (p === 'embers' ? 5 : p === 'stars' ? 4 : 3); i++) el.appendChild(document.createElement('i'));
+        break;
+      case 'arcsLite': case 'arcs': case 'arcsAll':
+        el.className += ' fx-arcs';
+        el.innerHTML = fxArcs(p === 'arcsLite' ? 2 : p === 'arcs' ? 4 : 6);   // fixed drawings, never chat text
+        break;
+      case 'orbit': el.className += ' fx-orbit'; break;
+      case 'halo': el.className += ' fx-halo'; break;
+      case 'streak': el.className += ' fx-streak'; break;
+    }
+    return el;
+  }
+  function fxOf(name) {
+    if (state.player && String(name).toLowerCase() === state.player.toLowerCase()) return (state.worldYou && state.worldYou.fx) || 0;
+    var e = rosterEntry(name);
+    return e && e.fx ? e.fx : 0;
+  }
+  // A name's effect: its choice's class, and the parts it adds after the name's text (again after every refresh).
+  function applyFx(nm, who) {
+    var old = nm.querySelectorAll('.fx');
+    for (var k = 0; k < old.length; k++) old[k].parentNode.removeChild(old[k]);
+    nm.className = nm.className.replace(/\s*\bfx(v\d|flick|flash)\b/g, '');
+    var f = tierOf(nm);
+    if (!f) return;
+    var count = FX_PARTS[f] ? FX_PARTS[f].length : FX_COUNT[f] || 1, v = Math.min(Math.max(fxOf(who) | 0, 0), count - 1);
+    nm.className += ' fxv' + v;
+    var parts = FX_PARTS[f] ? FX_PARTS[f][v] : [];
+    if (parts.length) nm.style.setProperty('--fx', FX_COLOR[f]);
+    parts.forEach(function (p) {
+      if (p === 'flick' || p === 'flash') nm.className += ' fx' + p;
+      else nm.appendChild(fxPart(p));
+    });
+  }
   function flareMark(f, trail) {
     if (!FLARE_MARK[f]) return null;
     var m = span('fmark m' + f + (trail ? ' trail' : ''), '');
@@ -1506,9 +1659,10 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
       nm.style.color = colorOf(who);
     }
     if (nm.previousSibling && nm.previousSibling.classList && nm.previousSibling.classList.contains('fmark')) nm.parentNode.removeChild(nm.previousSibling);
-    nm.className = nm.className.replace(/\s*\bflare\d\b/g, '');
+    nm.className = nm.className.replace(/\s*\bflare\d+\b/g, '');
     var f = flareOf(who);
     if (f) nm.className += ' flare' + f;
+    applyFx(nm, who);
     while (nm.nextSibling && nm.nextSibling.classList && (nm.nextSibling.classList.contains('fmark') || nm.nextSibling.classList.contains('badge')))
       nm.parentNode.removeChild(nm.nextSibling);
     var after = nm.nextSibling, pre = preSpark(nm);
@@ -2327,7 +2481,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     state.worldEnabled = !!d.enabled;
     if (typeof d.npcWhispers === 'boolean') document.body.classList.toggle('hide-npcw', !d.npcWhispers);
     if (d.badges && typeof d.badges === 'object') state.worldBadges = d.badges;
-    if (d.you && typeof d.you === 'object') state.worldYou = { flare: d.you.flare || 0, badges: Array.isArray(d.you.badges) ? d.you.badges : [] };
+    if (d.you && typeof d.you === 'object') state.worldYou = { flare: d.you.flare || 0, fx: d.you.fx || 0, badges: Array.isArray(d.you.badges) ? d.you.badges : [] };
     if (typeof d.showBadges === 'boolean') document.body.classList.toggle('hide-badges', !d.showBadges);
     if (Array.isArray(d.roster)) {
       state.worldRoster = d.roster;

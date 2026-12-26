@@ -2,7 +2,7 @@
 // Module interfaces for SN Chatbox. One header keeps the moving parts visible:
 //
 //   GameCapture --+
-//   SkyNet -------+--> Chat (history, dedupe) --> Host (Magelight or PrismaUI view) --> page
+//   SkyNet -------+--> Chat (history, dedupe) --> Host (Magelight UI views) --> page
 //   Input (Enter) ----> UIState (open/close) ---> Host focus
 //   page messages ----> UIState::OnPage (game thread) --> SkyNet::HandleInput / Config::SavePage
 
@@ -51,7 +51,6 @@ namespace Config
     int   MaxMessages();
     bool  CaptureGameSubtitles();
     bool  CaptureNotifications();
-    std::string HostPreference();      // "auto" | "magelight" | "prismaui"
 }
 
 // The settings in SKSE Menu Framework's menu (when that mod is installed). kDataLoaded.
@@ -92,7 +91,7 @@ public:
     virtual const char* Name() const = 0;
     virtual bool Create() = 0;
     virtual void Call(const char* fn, const std::string& arg) = 0;   // window.<fn>(arg) on every view; any thread
-    // window.<fn>(arg) on one view: "feed" / "input" (Magelight's two views) or "single" (PrismaUI's one view).
+    // window.<fn>(arg) on one view: "feed" / "input" (Magelight's two views).
     virtual void CallRole(const std::string& role, const char* fn, const std::string& arg) = 0;
     virtual void Focus(bool pauseGame) = 0;                          // game thread
     virtual void Unfocus() = 0;                                       // game thread
@@ -105,11 +104,9 @@ public:
 namespace Hosts
 {
     Host* CreateMagelight();   // nullptr when Magelight UI is absent or too old
-    Host* CreatePrisma();      // nullptr when PrismaUI is absent
     Host* Get();
     void Set(Host* host);
-    std::string PagePathAbsolute();             // UTF-8, for Magelight
-    inline constexpr auto kPageRelative = "SNChatbox/index.html";   // PrismaUI resolves under Data/PrismaUI/views
+    std::string PagePathAbsolute();             // UTF-8: Data/Magelight/SNChatbox/index.html
 }
 
 namespace UIState
@@ -247,6 +244,8 @@ namespace Flare
     int LoreTier(const std::string& name);                // a god's, Prince's, demigod's or legend's tier by lore, else -1
     int NextNeed(int points, int cap = kMortalCap);       // the score of the next tier (0 at the cap)
     json Ladder();                                        // [{tier, title, need}]
+    int FxOf(const std::string& name);                    // an NPC's flare effect choice (0 to 2), picked once and kept
+    std::vector<std::string> FxNames(int tier);           // the effects that tier offers
     std::optional<std::pair<std::string, int>> TakeTierUp();
     std::vector<std::pair<std::string, int>> Top(std::size_t max);
     json Save();

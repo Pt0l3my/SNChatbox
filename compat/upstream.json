@@ -16,11 +16,6 @@
       "version": "1.11.0",
       "where": "The Magelight UI release (api/MagelightUI_API.h in the source archive; SKSE/Plugins/Magelight.dll in the mod)."
     },
-    "prismaui": {
-      "name": "PrismaUI",
-      "version": "vendored",
-      "where": "The PrismaUI plugin API header (PrismaUI_API.h). Baseline is the copy in include/prismaui."
-    },
     "fmr": {
       "name": "Fertility Mode Reloaded",
       "version": "1.0.7",
@@ -208,19 +203,6 @@
           "type": "sha256",
           "glob": "**/SKSEMenuFramework.h",
           "sha256": "8f5b8be01b60ee2c258a2b3c2c97ccc4118cf7ab9fe17775a8375bf69378683e"
-        }
-      ]
-    },
-    {
-      "label": "PRISMAUI-API",
-      "upstream": "prismaui",
-      "kind": "vendored",
-      "summary": "include/prismaui/PrismaUI_API.h is a copy of PrismaUI's API header",
-      "checks": [
-        {
-          "type": "sha256",
-          "glob": "**/PrismaUI_API.h",
-          "sha256": "c359a4b0b20da6def31b9785e7c4986eab8bfbbc2439214b8a3eb0c0d2852041"
         }
       ]
     },

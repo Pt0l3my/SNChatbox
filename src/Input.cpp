@@ -45,8 +45,8 @@ namespace
     // shows the cursor, is modal or takes menu controls, such as a SkyUI or UIExtensions menu, a mod's own menu or a
     // message box), a SKSE Menu Framework window, or another mod's page that has input. Not the vanilla full-screen
     // menus (hideInMenus), the dialogue menu (the box stays up for it), HUD menus (QuickLoot, TrueHUD) or Magelight's
-    // own carrier menus. Magelight and PrismaUI pages of other mods are drawn over the box instead (SetBelowOthers);
-    // anything else (Scaleform menus, ImGui windows) is drawn before Magelight's and PrismaUI's overlays, so the box
+    // own carrier menus. Magelight pages of other mods are drawn over the box instead (SetBelowOthers);
+    // anything else (Scaleform menus, ImGui windows) is drawn before Magelight's overlay, so the box
     // can only get out of its way.
     std::string OthersUp()
     {

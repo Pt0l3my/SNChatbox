@@ -5,7 +5,7 @@
 // (SKSE/Plugins/SNChatbox/memes.json): a pose (one of the NPC's own idles, found by words in their names), an
 // expression, a light and a framing. One view of the NPC is opened in Phantasm, its idles are asked for, then for each
 // picture the hints are set and a Figure still of what the view shows is taken, saved as a JPEG under the page's
-// folder (PrismaUI/views/SNChatbox/pictures) and listed in pictures/index.json. One NPC at a time, one picture at a
+// folder (Magelight/SNChatbox/pictures) and listed in pictures/index.json. One NPC at a time, one picture at a
 // time; the view is closed after the last one. Without Phantasm nothing happens.
 
 #include "SNChatbox.h"
@@ -93,7 +93,19 @@ namespace
         ::GetModuleFileNameW(nullptr, buf, MAX_PATH);
         return std::filesystem::path(buf).parent_path();
     }
-    std::filesystem::path Folder() { return GameFolder() / L"Data" / L"PrismaUI" / L"views" / L"SNChatbox" / L"pictures"; }
+    std::filesystem::path Folder() { return GameFolder() / L"Data" / L"Magelight" / L"SNChatbox" / L"pictures"; }
+    // Before 1.10.0 the page and its pictures were under Data/PrismaUI/views/SNChatbox: pictures found there are
+    // copied over once (the old ones stay where they are).
+    void MoveOldPictures()
+    {
+        std::error_code ec;
+        const auto old = GameFolder() / L"Data" / L"PrismaUI" / L"views" / L"SNChatbox" / L"pictures";
+        if (!std::filesystem::exists(old / L"index.json", ec) || std::filesystem::exists(Folder() / L"index.json", ec)) return;
+        std::filesystem::create_directories(Folder(), ec);
+        std::filesystem::copy(old, Folder(), std::filesystem::copy_options::recursive | std::filesystem::copy_options::skip_existing, ec);
+        if (ec) logger::warn("Pictures: the pictures in the old folder could not be copied over: {}", ec.message());
+        else logger::info("Pictures: pictures from the old folder (Data/PrismaUI/views/SNChatbox/pictures) copied to Data/Magelight/SNChatbox/pictures");
+    }
     // The menu's previews: a small PNG of each picture (the menu's texture loader is sure of PNG).
     std::filesystem::path ThumbOf(const std::string& a_file)
     {
@@ -469,6 +481,7 @@ namespace Pictures
     void Init()
     {
         LoadCatalog();
+        MoveOldPictures();
         LoadIndex();
         auto* module = ::GetModuleHandleW(L"Phantasm.dll");
         auto* get = module ? reinterpret_cast<PHANTASM_API::RequestPluginAPIFn>(::GetProcAddress(module, "RequestPluginAPI")) : nullptr;
@@ -602,7 +615,7 @@ namespace Pictures
         return out;
     }
 
-    // A picture's preview for the menu, as the game folder sees it ("Data\\PrismaUI\\...\\thumbs\\x.png"), or the
+    // A picture's preview for the menu, as the game folder sees it ("Data\\Magelight\\...\\thumbs\\x.png"), or the
     // picture itself for those taken before previews were made; "" when neither is on disk.
     std::string PathOf(const std::string& a_file)
     {
