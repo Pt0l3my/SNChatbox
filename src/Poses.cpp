@@ -442,9 +442,9 @@ namespace Poses
         const float yaw = a_actor->GetAngleZ();
         const RE::NiPoint3 fwd{ std::sin(yaw), std::cos(yaw), 0.0f }, up{ 0.0f, 0.0f, 1.0f };
         const auto right = Unit(Cross(fwd, up));
-        // the phone hand: just behind the lens, a little to the side and below it, so the arm comes in from the corner
+        // the phone hand: just short of the lens, to the side and below it, so the arm comes in from the lower corner
         const auto toFace = Unit(head - a_plan.lens);
-        const auto handAt = a_plan.lens - toFace * 5.0f + right * 3.0f - up * 4.0f;
+        const auto handAt = a_plan.lens - toFace * 6.0f + right * 5.0f - up * 10.0f;
         ReachArm(root, true, handAt, (right * 0.6f - up) + fwd * -0.2f);
         OrientHand(root, true, Unit(up + toFace * -0.4f), toFace);   // fingers up behind the slate, the palm toward the face
         SetFingers(root, true, { 0.35f, 0.9f, 0.9f, 0.9f, 0.9f });   // holding the slate

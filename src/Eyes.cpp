@@ -280,6 +280,14 @@ namespace
                 ++g_cameraDrift;   // something else holds the camera: not this frame
                 return;
             }
+            if (g_prep.on && g_prep.shot.selfie) {   // a selfie: the eyes stay on the lens
+                if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_prep.fid); actor && actor->Is3DLoaded()) {
+                    if (auto* process = actor->GetActorRuntimeData().currentProcess) {
+                        auto at = g_eye;
+                        process->SetHeadtrackTarget(actor, at);
+                    }
+                }
+            }
             if (g_snapOn.load()) {   // the selfie's arm and hand, set after the game's animation for this frame
                 if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_snapFid); actor && actor->Is3DLoaded()) Poses::ApplySnap(actor, g_snapPlan);
             }

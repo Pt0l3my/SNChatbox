@@ -46,6 +46,7 @@ namespace
         bool sent = false;
         bool external = false;   // held for a picture's pose (Eyes.cpp): it keeps the pose and ends it
         bool phone = false;      // EnaPoser's smartphone kept instead of the slate (wcDevicePhone)
+        bool onProp = false;     // the slate took a prop's place (when the prop goes, the pose has ended)
         RE::BSSoundHandle sound;
         Clock::time_point soundAt{};   // the next try at the typing sound
     };
@@ -248,6 +249,7 @@ namespace
         RE::NiUpdateData ud{};
         slate->Update(ud);
         for (auto* p : props) p->SetAppCulled(true);
+        a_u.onProp = !props.empty();
         a_u.slate = slate;
         a_u.parent.reset(parent);
         logger::debug("Slate: {} holds the slate ({}, size {:.2f})", a_u.name, a_u.how == How::Hand ? "in the hand" : "in place of the pose's prop", scale);
@@ -394,7 +396,13 @@ namespace Slate
             } else if (!u.slate) {
                 Attach(u, actor);
             } else {
-                for (auto* p : Poses::Props(actor)) p->SetAppCulled(true);   // the pose may bring its prop back
+                const auto props = Poses::Props(actor);
+                if (u.onProp && props.empty() && !u.external) {   // the pose ended on its own (the NPC's AI moved on)
+                    Finish(u, false);
+                    u.fid = 0;
+                    continue;
+                }
+                for (auto* p : props) p->SetAppCulled(true);   // the pose may bring its prop back
             }
             if (u.why == Why::Typing && !u.sent && !u.external && (u.slate || u.phone) && now >= u.soundAt && !u.sound.IsPlaying()) {
                 PlayAt(u.sound, "slate_typing.wav", actor, 0.55f);
