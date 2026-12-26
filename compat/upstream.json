@@ -144,7 +144,7 @@
       "label": "SN-WORLD-VARIANT",
       "upstream": "skyrimnet",
       "kind": "reads",
-      "summary": "World chat's own LLM row: the bundle's settings/SNChatbox.yaml (plugin settings with a variants list and llm.temperature / llm.max_tokens fields that seed a row with no saved settings), sent by name; an unknown row falls back to the default config",
+      "summary": "World chat's own LLM row: the bundle's settings/SNChatbox.yaml (plugin settings with a variants list and an llm.temperature field that seeds a row with no saved settings), sent by name; an unknown row falls back to the default config",
       "checks": [
         {
           "type": "binary-symbols",

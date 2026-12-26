@@ -19,9 +19,8 @@ variants:
   - name: snchatbox_world_chat
     description: "SNChatbox World chat: a few short chat messages per turn (1 to 6 lines of \"[Type] Name: message\"), written when you post in World, when something happens in the world, now and then on their own and as follow-ups, the answer when you whisper someone (/w, one person, 1 or 2 lines), and one-line ads and requests from merchants, trainers, services and quest givers. Plain text, no reasoning needed. A temperature around 0.9 to 1.1 reads best; at 0 the chat repeats itself."
 
-# Starting values for the row while it has no saved settings (1.6.0 had them, 1.7.0 dropped them, 1.11.0 brings these
-# two back): a row left at temperature 0 repeats itself, and a large token limit lets a repeating answer run until the
-# request times out.
+# A starting temperature for the row while it has no saved settings (1.6.0 had it, 1.7.0 dropped it, 1.11.0 brings it
+# back): a row left at temperature 0 repeats itself. Everything else, max tokens included, is SkyrimNet's base config.
 schema:
   description: "World chat's prompt is on SkyrimNet's Prompts page, in parts under submodules > snchatbox_world: open a part to read or edit it, and delete your edit to restore the default. Its model, temperature and other LLM settings are the snchatbox_world_chat row on the AI > LLMs page (a temperature around 0.9 to 1.1 suits chat banter; at 0 it repeats itself). Everything else, from who is in the channel to slang and emojis, is in SKSE Menu Framework > SNChatbox."
   fields:
@@ -32,13 +31,4 @@ schema:
       defaultValue: 1.0
       min: 0.0
       max: 2.0
-      category: "World chat LLM"
-
-    - name: "Max Tokens"
-      path: "llm.max_tokens"
-      type: "int"
-      description: "Starting max response tokens for the World chat row while it has no saved settings. A turn is at most 6 short lines and the reactions pass a few dozen short ones: 400 is plenty, and a repeating answer stops in about two seconds instead of running until the timeout. A row already saved keeps its own: change it there."
-      defaultValue: 400
-      min: 100
-      max: 4096
       category: "World chat LLM"

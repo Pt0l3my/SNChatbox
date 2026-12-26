@@ -2622,8 +2622,8 @@ namespace
         }).detach();
     }
 
-    // Signs that World chat's LLM row runs at temperature 0 or with a large token limit (the same ad back word for word,
-    // a turn that never ends and times out): said once a session, in the log and at the top of the menu's World chat
+    // Signs that World chat's LLM row runs at temperature 0 (the same ad back word for word, a turn that repeats until
+    // it times out): said once a session, in the log and at the top of the menu's World chat
     // section, since a saved row keeps its own settings whatever the plugin seeds a new one with.
     std::atomic_int g_adRepeats = 0;
     std::string g_rowNote;   // g_lock
@@ -2640,12 +2640,12 @@ namespace
         {
             std::scoped_lock lock(g_lock);
             if (!g_rowNote.empty()) return;
-            g_rowNote = what + ": the '" + RowName() + "' row on SkyrimNet's AI > LLMs page likely runs at temperature 0 or with a "
-                        "large max tokens. Set its temperature to about 1.0 and its max tokens to about 400.";
+            g_rowNote = what + ": the '" + RowName() + "' row on SkyrimNet's AI > LLMs page likely runs at temperature 0, where "
+                        "the model repeats itself. Set its temperature to about 1.0.";
         }
-        logger::warn("World chat: {}. That is what the '{}' row does at temperature 0 (repeats) or with a large max tokens (a "
-                     "repeating answer runs until the timeout): on SkyrimNet's AI > LLMs page set its temperature to about 1.0 "
-                     "and its max tokens to about 400", what, RowName());
+        logger::warn("World chat: {}. That is what the '{}' row does at temperature 0 (the model repeats itself, and a "
+                     "repeating answer can run until the timeout): on SkyrimNet's AI > LLMs page set its temperature to about 1.0",
+                     what, RowName());
     }
 
     void Send(json a_ctx, std::string a_kind)

@@ -231,15 +231,14 @@ else:
     failed += 1
     print("FAIL the LLM row the DLL uses", sent, "is not the one settings/SNChatbox.yaml declares", declared)
 
-# Starting values for a new row (1.11.0): temperature 1.0 and 400 tokens, and nothing else of the row (endpoint, key,
-# model stay SkyrimNet's).
+# A starting temperature for a new row (1.11.0), and nothing else of the row (max tokens, endpoint, key, model stay
+# SkyrimNet's base config).
 paths = re.findall(r'^      path: "([^"]+)"$', SETTINGS, re.M)
 temp = re.search(r'path: "llm.temperature"\n(?:      .*\n)*?      defaultValue: ([0-9.]+)', SETTINGS)
-toks = re.search(r'path: "llm.max_tokens"\n(?:      .*\n)*?      defaultValue: ([0-9]+)', SETTINGS)
-if paths == ["llm.temperature", "llm.max_tokens"] and temp and float(temp.group(1)) == 1.0 and toks and int(toks.group(1)) == 400: passed += 1
+if paths == ["llm.temperature"] and temp and float(temp.group(1)) == 1.0: passed += 1
 else:
     failed += 1
-    print("FAIL settings/SNChatbox.yaml should seed only llm.temperature 1.0 and llm.max_tokens 400:", paths, temp and temp.group(1), toks and toks.group(1))
+    print("FAIL settings/SNChatbox.yaml should seed only llm.temperature 1.0:", paths, temp and temp.group(1))
 
 # Each part prints in one block only: every file checks render_mode.
 for f in sorted(os.listdir(SUBDIR)):

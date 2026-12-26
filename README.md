@@ -518,7 +518,7 @@ The chat, recent events, the NPCs you have met and who has died are kept in your
 **Its own LLM row.** World chat has its own row on SkyrimNet's **AI > LLMs** page, `snchatbox_world_chat`, so it can
 run on its own model and provider with its own temperature, token limit, timeout and other settings, apart from NPC
 dialogue. Until you change the row it uses SkyrimNet's base model; set it there. A short, warm setup suits it:
-temperature around 0.9 to 1.1 (at 0 the chat repeats itself), about 400 max tokens, no reasoning. Each request is a
+temperature around 0.9 to 1.1 (at 0 the chat repeats itself), no reasoning. Each request is a
 system message that changes only with the settings and who is in the channel (so a local server's prompt cache keeps
 it) and a user message with what changes every turn. To send World chat on another row instead, type that row's name
 in SKSE Menu Framework > SNChatbox > World chat > Advanced. A SkyrimNet that does not know the row uses its default
