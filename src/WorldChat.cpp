@@ -331,11 +331,15 @@ namespace
         "the hum when they please, as they reach mortals through shrines and dreams. Few have ever seen Blackreach "
         "itself. Guilds, courts and orders tune their sigil into their members' resonators, so a badge shows beside a "
         "member's name: the Companions, the College, a jarl's court, the Legion or the Stormcloaks, the Bards, even the "
-        "Thieves Guild for those who know how to read it; a badge cannot be claimed, only given. Renown makes a voice "
-        "burn brighter in the hum: the much spoken of and the high born gain flare, in three degrees the tinkerers call "
-        "Kindled, Resonant and Aetherium, the last said to ring with the same tones as the lost Aetherium forge. A "
-        "Resonant or Aetherium flare wakes old Dwemer glyphs in the resonator that only its owner can send. Flare cannot "
-        "be bought, though many have tried.";
+        "Thieves Guild for those who know how to read it; a badge cannot be claimed, only given. The lattice also tunes "
+        "itself to the voices it carries: each time a name is spoken in the hum or a deed is told of it, it resonates a "
+        "little more, and the name burns brighter in every resonator. Tinkerers call this flare and count ten degrees: "
+        "Kindled, Burnished, Resonant, Harmonic, Crowned, Aetherium, Heartsung, Mythic, Ascendant and Et'Ada. Jarls burn "
+        "Crowned from the day they take the throne, the Emperor and living legends Heartsung, demigods such as Alduin "
+        "Mythic, and no mortal voice has ever burned brighter; the Divines and the Princes burn Ascendant, and the "
+        "mightiest of them, Akatosh, Hermaeus Mora, Molag Bal, Mehrunes Dagon and Sheogorath, Et'Ada, as the spirits that "
+        "were before the world. From Resonant on, old Dwemer glyphs wake in a resonator that only its owner can send. "
+        "Flare cannot be bought, though many have tried: only renown raises it.";
     // wcAware: that the network exists, in every NPC's prompts (SkyrimNet world knowledge, always injected), so it is
     // kept short; the lore (wcLore) is a second entry that only comes up when a talk touches on it.
     constexpr auto kAware =
@@ -1157,6 +1161,7 @@ namespace
         return t;
     }
 
+    constexpr int kGlyphTier = 3;   // Resonant: the glyphs wake
     // Flare emojis: Dwemer glyphs only a Resonant or Aetherium flare carries (the page draws them; others lose them).
     constexpr const char* kFlareEmojis[] = { "aetherium", "resonator", "cog", "tonal", "centurion", "lexicon", "aetherflame",
         "blackreach", "glyph", "flaregem" };
@@ -1482,23 +1487,40 @@ namespace
         return b;
     }
 
-    // Standing: what a person brings to the hum before any renown (a jarl's word carries from the start). g_lock held.
-    int StandingOf(const Member& a_m)
+    // Standing: the tier a person starts at before any renown, by lore for gods, Princes, demigods and legends, else by
+    // station: an emperor or king 7, a jarl 5 (Crowned), a general 5, a guild's or order's head 4, a court's steward,
+    // housecarl, wizard or thane 3, the legends 5, guild members 2, notable townsfolk 1. g_lock held.
+    int BaseTierOf(const Member& a_m)
     {
+        if (const int lore = Flare::LoreTier(a_m.name); lore >= 0) return lore;
+        if (a_m.group == "divine") return 9;
         const auto title = TitleFor(a_m.name, a_m.role);
-        if (title == "Jarl" || title == "King") return 40;
-        if (!title.empty() && title != "Steward" && title != "Housecarl" && title != "Court Wizard" && title != "Thane") return 30;
-        if (a_m.name.starts_with("General ") || a_m.name.starts_with("Legate ")) return 30;
-        if (a_m.group == "legend") return 20;
-        if (a_m.group == "court") return 15;
-        if (a_m.group == "faction" || a_m.group == "notable") return 10;
+        if (title == "King" || title == "Queen" || title == "Emperor" || title == "High King" || title == "High Queen") return 7;
+        if (title == "Jarl") return 5;
+        if (a_m.name.starts_with("General ")) return 5;
+        if (title == "Steward" || title == "Housecarl" || title == "Court Wizard" || title == "Thane") return 3;
+        if (!title.empty() || a_m.name.starts_with("Legate ")) return 4;
+        if (a_m.group == "legend") return 5;
+        if (a_m.group == "court") return 3;
+        if (a_m.group == "faction") return 2;
+        if (a_m.group == "notable") return 1;
         return 0;
     }
+    int StandingOf(const Member& a_m) { return Flare::StandingFor(BaseTierOf(a_m)); }
+    // A member's tier now: gods keep theirs; mortals climb from their standing by renown, up to Mythic.
+    int TierOfMember(const Member& a_m)
+    {
+        const int base = BaseTierOf(a_m);
+        if (a_m.group == "divine" || base > Flare::kMortalCap) return base;
+        return std::max(base, std::min(Flare::Tier(Flare::Renown(a_m.name) + Flare::StandingFor(base)), Flare::kMortalCap));
+    }
+    // The player's standing: what their level has made of them (level 25 is Resonant, 45 Harmonic); the rest is deeds.
     int PlayerStanding()
     {
         auto* player = RE::PlayerCharacter::GetSingleton();
-        return player ? static_cast<int>(player->GetLevel()) * 2 : 0;
+        return player ? static_cast<int>(player->GetLevel()) * 4 : 0;
     }
+    int PlayerTier() { return std::min(Flare::Tier(Flare::Renown("") + PlayerStanding()), Flare::kMortalCap); }
     const Member* MemberOf(const std::string& a_name)   // g_lock held
     {
         const auto key = Util::Lower(a_name);
@@ -1509,10 +1531,9 @@ namespace
     }
     int FlareTierOf(const std::string& a_name)   // g_lock held; "" or the player's name = the player
     {
-        if (a_name.empty() || Util::Lower(a_name) == Util::Lower(Util::PlayerName())) return Flare::Tier(Flare::Renown("") + PlayerStanding());
+        if (a_name.empty() || Util::Lower(a_name) == Util::Lower(Util::PlayerName())) return PlayerTier();
         const auto* m = MemberOf(a_name);
-        if (!m || m->group == "divine") return 0;
-        return Flare::Tier(Flare::Renown(m->name) + StandingOf(*m));
+        return m ? TierOfMember(*m) : 0;
     }
 
     // A posted World line's renown: +1 for its writer, +2 for each person it names, +3 for the one news is about,
@@ -1546,7 +1567,7 @@ namespace
     void StripFlareEmojis(std::vector<Line>& a_lines)
     {
         for (auto& l : a_lines) {
-            if (Flag("wcFlare") && FlareTierOf(l.who) >= 2) continue;
+            if (Flag("wcFlare") && FlareTierOf(l.who) >= kGlyphTier) continue;
             for (const char* code : kFlareEmojis) {
                 const std::string tag = std::string(":") + code + ":";
                 for (auto at = l.text.find(tag); at != std::string::npos; at = l.text.find(tag)) l.text.erase(at, tag.size());
@@ -1919,7 +1940,7 @@ namespace
                     const int tier = FlareTierOf(name);
                     if (tier <= 0) continue;
                     flare.push_back({ { "name", name }, { "tier", Flare::TierName(tier) } });
-                    if (tier >= 2 && Util::Lower(name) != Util::Lower(me)) flared.push_back(name);
+                    if (tier >= kGlyphTier && Util::Lower(name) != Util::Lower(me)) flared.push_back(name);
                 }
                 if (!flared.empty() && Flag("wcEmoji")) {
                     for (std::size_t i = 0; i < std::size(kFlareEmojis); ++i)
@@ -2513,7 +2534,7 @@ namespace
             const auto now = Clock::now();
             if (auto it = g_questSeen.find(quest); it != g_questSeen.end() && now - it->second < 10min && type == "quest_stage") return;
             g_questSeen[quest] = now;
-            if (Flag("wcFlare")) Flare::AddRenown("", type == "quest_stage" ? 2 : 5, PlayerStanding());
+            if (Flag("wcFlare")) Flare::AddRenown("", type == "quest_stage" ? 2 : 10, PlayerStanding());
             if (type == "quest_stage") {
                 AddEvent("The quest \"" + quest + "\" moved on for " + player + ".");
             } else {
@@ -2523,7 +2544,7 @@ namespace
             return;
         }
         if (type == "dragon_soul") {
-            if (Flag("wcFlare")) Flare::AddRenown("", 8, PlayerStanding());
+            if (Flag("wcFlare")) Flare::AddRenown("", 15, PlayerStanding());
             if (!Flag("wcEventDragonSouls")) return;
             auto dragon = Str(data, "dragon_name");
             AddEvent(player + " absorbed the soul of " + (dragon.empty() ? std::string("a dragon") : dragon) + ".");
@@ -3312,9 +3333,8 @@ namespace
             if (const auto up = Flare::TakeTierUp()) {   // as Discord says someone boosted: the Network says whose voice flares now
                 s_flareNoticeAt = now + 90s;
                 const auto who = up->first.empty() ? Util::PlayerName() : up->first;
-                static constexpr const char* kSay[] = { "", "now burns with a Kindled flare", "now carries a Resonant flare",
-                    "now blazes with an Aetherium flare" };
-                Post(Line{ "", who + "'s resonator " + kSay[std::clamp(up->second, 1, 3)] + ".", false, "", "", "system" });
+                Post(Line{ "", who + "'s resonator now burns " + Flare::TierName(up->second) + " (flare " + std::to_string(up->second) + ").",
+                    false, "", "", "system" });
                 WorldChat::PushPage();
             }
         }
@@ -3482,8 +3502,8 @@ namespace
                     if (const auto title = TitleFor(m.name, m.role); !title.empty()) r["title"] = title;
                 }
                 if (const auto b = BadgeFor(m); !b.empty()) r["badge"] = b;
-                if (flare && m.group != "divine") {
-                    const int tier = Flare::Tier(Flare::Renown(m.name) + StandingOf(m));
+                if (flare) {
+                    const int tier = TierOfMember(m);
                     Flare::Know(m.name, tier);
                     if (tier) r["flare"] = tier;
                 }
@@ -3502,7 +3522,7 @@ namespace
             json you = { { "flare", 0 }, { "badges", json::array() } };
             {
                 std::scoped_lock lock(g_lock);
-                if (Flag("wcFlare")) you["flare"] = Flare::Tier(Flare::Renown("") + PlayerStanding());
+                if (Flag("wcFlare")) you["flare"] = PlayerTier();
                 for (const auto& b : g_playerBadges) you["badges"].push_back(b);
             }
             host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead },
@@ -3659,11 +3679,13 @@ namespace WorldChat
     {
         json out;
         std::scoped_lock lock(g_lock);
-        const int renown = Flare::Renown(""), standing = PlayerStanding(), tier = Flare::Tier(renown + standing);
+        const int renown = Flare::Renown(""), standing = PlayerStanding(), tier = PlayerTier();
         out["renown"] = renown;
         out["standing"] = standing;
         out["tier"] = tier;
+        out["title"] = Flare::TierName(tier);
         out["next"] = Flare::NextNeed(renown + standing);
+        out["ladder"] = Flare::Ladder();
         const auto catalog = Flare::BadgeCatalog();
         json badges = json::array();
         for (const auto& b : g_playerBadges) badges.push_back(catalog.contains(b) ? catalog[b].value("label", b) : b);
@@ -3672,13 +3694,13 @@ namespace WorldChat
         for (const auto& [name, points] : Flare::Top(12)) {
             if (name.empty()) continue;
             const auto* m = MemberOf(name);
-            const int st = m ? StandingOf(*m) : 0;
+            const int st = m ? StandingOf(*m) : 0, tierNow = m ? TierOfMember(*m) : std::min(Flare::Tier(points), Flare::kMortalCap);
             std::string badge;
             if (m) {
                 const auto id = BadgeFor(*m);
                 badge = id.empty() ? "" : catalog.contains(id) ? catalog[id].value("label", id) : id;
             }
-            top.push_back({ { "name", m ? m->name : name }, { "renown", points }, { "standing", st }, { "tier", Flare::TierName(Flare::Tier(points + st)) },
+            top.push_back({ { "name", m ? m->name : name }, { "renown", points }, { "standing", st }, { "tier", std::to_string(tierNow) + " " + Flare::TierName(tierNow) },
                 { "badge", badge } });
         }
         out["top"] = top;
@@ -3826,8 +3848,17 @@ namespace WorldChat
     std::vector<RosterRow> Roster()
     {
         std::vector<RosterRow> out;
+        const auto catalog = Flare::BadgeCatalog();
         std::scoped_lock lock(g_lock);
-        for (const auto& m : g_roster) out.push_back({ m.name, m.role, m.group });
+        for (const auto& m : g_roster) {
+            RosterRow row{ m.name, m.role, m.group };
+            row.flare = TierOfMember(m);
+            if (const auto b = BadgeFor(m); !b.empty() && catalog.contains(b)) {
+                row.badge = catalog[b].value("label", b);
+                row.badgeColor = catalog[b].value("color", std::string{});
+            }
+            out.push_back(std::move(row));
+        }
         return out;
     }
 

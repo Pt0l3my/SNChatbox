@@ -235,29 +235,44 @@ lights (studio, daylight, hearth, torchlight, moonlight, here) and the descripti
 `SKSE/Plugins/SNChatbox/people.json`, and the box uses it everywhere (the name, @mentions, the name menu), in every
 save and every version. Edit a `color` there to give someone another.
 
-**Badges.** Like a Discord server tag beside a name, members of a guild, a court or an order carry its badge: a sigil
-and a short tag in its colour (COMP the Companions, CoW the College of Winterhold, TG the Thieves Guild, DB the Dark
-Brotherhood, BARD the Bards College, LGN the Legion, SONS the Stormcloaks, THLM the Thalmor, DAWN the Dawnguard, VOLK
-the Volkihar, GREY the Greybeards, BLDS the Blades, FRSW the Forsworn, VIGL the Vigilants, SLVH the Silver Hand, EEC,
-the Silver-Blood, Black-Briar, Battle-Born and Gray-Mane families, the Skaal, Telvanni, Redoran, the Psijics, the Orc
-strongholds, each hold's court, and the Princes and the Nine). They come from the NPC's factions, their role (a jarl's
-court) and a list of the notable members. In the lore, each order tunes its sigil into its members' resonators, so a
-badge cannot be claimed, only given. The Thieves Guild and the Dark Brotherhood show theirs only to fellow members: you
-see them once you are one. Yours come from the factions you are in (up to three; the first shows). Hover a badge for its
-name; Who Is names it. Switch: **Badges**.
+**Badges.** Like a Discord server tag beside a name, members of a guild, a court or an order carry its badge: an emblem
+(the order's sigil on a shaded plate in its colour: a roundel for guilds, a shield for holds and armies, a lozenge for the
+great families, a hexagon for orders, a sunburst for the gods) and a short tag, in a glowing frame of its colour (COMP
+the Companions, CoW the College of Winterhold, TG the Thieves Guild, DB the Dark Brotherhood, BARD the Bards College,
+LGN the Legion, SONS the Stormcloaks, THLM the Thalmor, DAWN the Dawnguard, VOLK the Volkihar, GREY the Greybeards, BLDS
+the Blades, FRSW the Forsworn, VIGL the Vigilants, SLVH the Silver Hand, EEC, the Silver-Blood, Black-Briar, Battle-Born
+and Gray-Mane families, the Skaal, Telvanni, Redoran, the Psijics, the Orc strongholds, each hold's court, and the
+Princes and the Nine). They come from the NPC's factions, their role (a jarl's court) and a list of the notable members.
+In the lore, each order tunes its sigil into its members' resonators, so a badge cannot be claimed, only given. The
+Thieves Guild and the Dark Brotherhood show theirs only to fellow members: you see them once you are one. Yours come from
+the factions you are in (up to three; the first shows). Hover a badge for its name; Who Is names it. Switch: **Badges**.
 
-**Flare.** Discord's Nitro name effects, earned instead of bought: renown in the hum makes a name burn brighter, in three
-tiers. **Kindled** glows, **Resonant** pulses and wakes ten Dwemer glyphs (an Aetherium shard, a resonator, a cog, a
-tonal wave, a centurion, a lexicon, Aetherium fire, a Blackreach mushroom, a glyph, a flaring gem) that only a Resonant
-or Aetherium writer can send, and **Aetherium** pulses in Aetherium blue with a spark. Renown comes from what happens in
-the hum: a post (+1), being named in one (+2), news about you (+3), a Prince or a Divine speaking of you (+5), and for
-you also quests (+2 a stage, +5 done) and dragon souls (+8). Standing counts too: jarls and kings start at 40, leaders
-and generals 30, legends 20, courts 15, guild and notable people 10, you twice your level. Tiers at 30, 90 and 250.
-When a flare rises the Network says so in yellow ("Lydia's resonator now burns with a Kindled flare.", at most one in
-90 seconds, switch **Say when a flare rises**). Renown is kept with each save. The prompt tells the model whose flare
-burns and who may send the glyphs (the plugin takes glyphs out of anyone else's message), and the lore entry explains
-it all in Dwemer terms. Your glyphs are in the emoji picker's **Flare** tab, locked until your flare is Resonant. The
-menu's **Flare and badges** section shows your flare, renown and badges, and the most renowned. Switch: **Flare**.
+**Flare.** Discord's Nitro name effects, earned instead of bought, in ten tiers, each with a title and its own effect on
+the name. The lore: the Dwemer lattice under Skyrim tunes itself to the voices it carries, so each time a name is spoken
+in the hum or a deed is told of it, it resonates a little more and the name burns brighter in every resonator.
+
+| Tier | Title | Score | Effect | Who starts there |
+| --- | --- | --- | --- | --- |
+| 1 | Kindled | 20 | a faint warm glow | |
+| 2 | Burnished | 50 | a brass-edged glow | notable townsfolk talked about |
+| 3 | Resonant | 100 | a pulsing glow; the Dwemer glyphs wake | guild members of note |
+| 4 | Harmonic | 180 | a two-tone pulse | courts, guild masters, the great families' heads |
+| 5 | Crowned | 300 | a pulsing gold glow | jarls, generals, the King in Rags |
+| 6 | Aetherium | 480 | an Aetherium-blue halo and a spark | Ulfric, Elisif, Tullius, Elenwen, Serana |
+| 7 | Heartsung | 750 | a heartbeat of ember light and an ember | the Emperor, Paarthurnax, Miraak, Ysgramor, Harkon, the Night Mother |
+| 8 | Mythic | 1100 | a gradient of rose, violet and gold and a star (the mortal limit) | demigods: Alduin, Tsun, Barbas |
+| 9 | Ascendant | 1600 | a radiant white-gold aura and a sun | the Divines and the Princes |
+| 10 | Et'Ada | 2200 | a prismatic gradient, an aura and a spark each side | Akatosh, Hermaeus Mora, Molag Bal, Mehrunes Dagon, Sheogorath |
+
+A score is renown plus standing (the score of the tier one starts at). Renown comes from what happens in the hum: a post
+(+1), being named in one (+2), news about you (+3), a Prince or a Divine speaking of you (+5), and for you also a quest
+stage (+2), a quest done (+10) and a dragon soul (+15); your standing is four times your level. Mortals stop at Mythic;
+the gods keep theirs. When a flare rises the Network says so in yellow ("Lydia's resonator now burns Burnished (flare
+2).", at most one in 90 seconds, switch **Say when a flare rises**). Renown is kept with each save. The prompt tells
+the model whose flare burns and who may send the ten Dwemer glyphs (the plugin takes them out of anyone else's message),
+and the lore entry explains it all. Your glyphs are in the emoji picker's **Flare** tab, locked until your flare is
+Resonant. In the menu, the **Flare** section shows your tier, a bar to the next, the ladder and the most renowned, and the
+list under **Who is in it** has each NPC's flare and badge (sortable, searchable). Switch: **Flare**.
 
 **Emojis where they belong.** Models hang one or two emojis on the end of most messages however they are told. The
 plugin takes the model's emoji as a hint of which one and places it: about one message in three keeps one; an emoji of

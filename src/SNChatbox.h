@@ -188,6 +188,8 @@ namespace WorldChat
     struct RosterRow
     {
         std::string name, role, group;
+        int flare = 0;                       // flare tier (0 none, 1 to 10)
+        std::string badge, badgeColor;       // badge label and colour ("" none)
     };
     std::vector<RosterRow> Roster();                 // as of the last rebuild; any thread
     json FlareStatus();                              // the player's flare and badges, the most renowned (for the menu)
@@ -234,11 +236,17 @@ namespace Flare
     std::string BadgeOf(const std::string& name, const std::string& role, const std::string& group, RE::FormID base);   // game thread
     std::vector<std::string> PlayerBadges();              // game thread
     json BadgeCatalog();                                  // id -> {label, color}
-    void AddRenown(const std::string& name, int points, int standing);   // "" = the player
+    // Ten tiers: Kindled, Burnished, Resonant, Harmonic, Crowned, Aetherium, Heartsung, Mythic (the mortal limit),
+    // Ascendant and Et'Ada (the gods').
+    constexpr int kMortalCap = 8;
+    void AddRenown(const std::string& name, int points, int standing, int cap = kMortalCap);   // "" = the player
     int Renown(const std::string& name);
-    int Tier(int points);                                 // 0 none, 1 Kindled, 2 Resonant, 3 Aetherium
+    int Tier(int points);                                 // 0 none, 1 to 10
     const char* TierName(int tier);
-    int NextNeed(int points);                             // renown + standing needed for the next tier (0 at the top)
+    int StandingFor(int tier);                            // the score that tier starts at
+    int LoreTier(const std::string& name);                // a god's, Prince's, demigod's or legend's tier by lore, else -1
+    int NextNeed(int points, int cap = kMortalCap);       // the score of the next tier (0 at the cap)
+    json Ladder();                                        // [{tier, title, need}]
     std::optional<std::pair<std::string, int>> TakeTierUp();
     std::vector<std::pair<std::string, int>> Top(std::size_t max);
     json Save();

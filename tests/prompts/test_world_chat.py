@@ -169,9 +169,9 @@ check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug
             "the writer's message is [pic:id] followed by a short meme caption"])
 check("no pictures offered", ctx(), absent=["Meme pictures of themselves"])
 FLARE_EMO = [{"code": "aetherium", "meaning": "an Aetherium shard: pride, triumph"}, {"code": "cog", "meaning": "a Dwemer cog: work, cleverness"}]
-check("flare with glyphs", ctx(flare=[{"name": "Balgruuf the Greater", "tier": "Aetherium"}, {"name": "Dragonborn", "tier": "Kindled"}],
+check("flare with glyphs", ctx(flare=[{"name": "Balgruuf the Greater", "tier": "Crowned"}, {"name": "Dragonborn", "tier": "Kindled"}],
       flared=["Balgruuf the Greater"], flare_emojis=FLARE_EMO),
-      want=["\nFlare (renown that makes a name burn in the hum, Kindled, Resonant or Aetherium): Balgruuf the Greater (Aetherium), Dragonborn (Kindled). It is earned",
+      want=["\nFlare (renown that makes a name burn in the hum, ten degrees from Kindled to Et'Ada): Balgruuf the Greater (Crowned), Dragonborn (Kindled). It is earned",
             "\nOnly Balgruuf the Greater can send the Dwemer glyphs, written exactly as the code between colons: :aetherium: (an Aetherium shard: pride, triumph), :cog: (a Dwemer cog: work, cleverness). They are rare"])
 check("flare without glyphs", ctx(flare=[{"name": "Dragonborn", "tier": "Kindled"}], flared=[], flare_emojis=[]),
       want=["Flare (renown that makes a name burn in the hum", "Dragonborn (Kindled)"], absent=["can send the Dwemer glyphs"])

@@ -55,6 +55,20 @@ namespace
     // label ("One about every") would otherwise be one widget and move together.
     std::string Id(const char* a_label, const char* a_key) { return std::string(a_label) + "###" + a_key; }
 
+    ImVec4 HexColor(const std::string& a_hex)
+    {
+        unsigned v = 0xC9A84C;
+        if (a_hex.size() == 7 && a_hex[0] == '#') v = static_cast<unsigned>(std::strtoul(a_hex.c_str() + 1, nullptr, 16));
+        return ImVec4(((v >> 16) & 0xFF) / 255.0f, ((v >> 8) & 0xFF) / 255.0f, (v & 0xFF) / 255.0f, 1.0f);
+    }
+    // The flare tiers' colours in the menu, as the box shows their glow.
+    ImVec4 FlareColor(int a_tier)
+    {
+        static constexpr const char* kColors[] = { "#9a927e", "#e8b36a", "#d9a94e", "#7fd0ff", "#a9b8ff", "#ffd75e", "#5fe0ff", "#ff7a5a",
+            "#ff9ae0", "#fff1b8", "#c9a0ff" };
+        return HexColor(kColors[std::clamp(a_tier, 0, 10)]);
+    }
+
     // Each NPC's meme pictures: pick someone, see the pictures with their descriptions, delete one or have them all
     // taken again.
     void PictureChecker()
@@ -118,25 +132,65 @@ namespace
         TreePop();
     }
 
-    // The player's flare and badges, and who burns brightest in the hum.
+    // The player's flare and badges, the ladder of tiers and who burns brightest in the hum.
     void FlarePanel()
     {
         const auto s = WorldChat::FlareStatus();
-        static constexpr const char* kTier[] = { "none yet", "Kindled", "Resonant", "Aetherium" };
-        const int tier = std::clamp(s.value("tier", 0), 0, 3);
-        Text("Your flare: %s", kTier[tier]);
+        const int tier = std::clamp(s.value("tier", 0), 0, 10);
+        const int score = s.value("renown", 0) + s.value("standing", 0), next = s.value("next", 0);
+        Text("Your flare:");
         SameLine();
-        TextDisabled("(renown %d + standing %d%s)", s.value("renown", 0), s.value("standing", 0),
-            s.value("next", 0) > 0 ? (", next tier at " + std::to_string(s.value("next", 0))).c_str() : ", the highest");
+        if (tier) TextColored(FlareColor(tier), "%d %s", tier, Flare::TierName(tier));
+        else TextDisabled("none yet");
+        SameLine();
+        TextDisabled("(score %d: renown %d + standing %d from your level)", score, s.value("renown", 0), s.value("standing", 0));
+        if (next > 0) {
+            const int from = tier ? Flare::StandingFor(tier) : 0;
+            const float part = next > from ? static_cast<float>(score - from) / static_cast<float>(next - from) : 1.0f;
+            const auto label = std::format("{} / {} to {} {}", score, next, tier + 1, Flare::TierName(tier + 1));
+            ProgressBar(std::clamp(part, 0.0f, 1.0f), ImVec2(-1.0f, 0.0f), label.c_str());
+        } else {
+            TextDisabled("Mythic is as bright as a mortal burns.");
+        }
         std::string badges;
         for (const auto& b : s.value("badges", json::array())) badges += (badges.empty() ? "" : ", ") + b.get<std::string>();
         Text("Your badges: %s", badges.empty() ? "none (join a guild, a court or an order)" : badges.c_str());
+
+        if (TreeNode("The ten tiers###wcFlareLadder")) {
+            TextWrapped("Renown is resonance: each time a name is spoken in the hum, or a deed is told of it, the lattice tunes "
+                        "itself a little more to that voice. A post is +1, being named +2, news about you +3, a Prince or a "
+                        "Divine speaking of you +5; for you also a quest stage +2, a quest done +10 and a dragon soul +15. "
+                        "Standing is where one starts: jarls Crowned, the Emperor and living legends Heartsung, demigods "
+                        "Mythic, the gods and Princes Ascendant, the greatest of them Et'Ada. Mortals stop at Mythic.");
+            static constexpr const char* kWho[] = { "", "a voice the hum has started to carry", "townsfolk people talk about",
+                "guild members of note; the Dwemer glyphs wake", "courts, guild masters, the great families' heads",
+                "jarls and generals", "claimants to the throne, the war's leaders", "the Emperor, living legends, the eldest dragons",
+                "demigods: Alduin, Tsun (the mortal limit)", "the Divines and the Princes", "Akatosh and the mightiest Princes" };
+            if (BeginTable("##wcLadder", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+                TableSetupColumn("Tier", ImGuiTableColumnFlags_WidthStretch, 0.9f);
+                TableSetupColumn("Score", ImGuiTableColumnFlags_WidthStretch, 0.4f);
+                TableSetupColumn("Who starts there", ImGuiTableColumnFlags_WidthStretch, 2.2f);
+                TableHeadersRow();
+                for (const auto& l : s.value("ladder", json::array())) {
+                    const int t = l.value("tier", 0);
+                    TableNextRow();
+                    TableNextColumn();
+                    TextColored(FlareColor(t), "%d %s", t, l.value("title", std::string{}).c_str());
+                    TableNextColumn();
+                    Text("%d", l.value("need", 0));
+                    TableNextColumn();
+                    TextDisabled("%s", kWho[std::clamp(t, 0, 10)]);
+                }
+                EndTable();
+            }
+            TreePop();
+        }
         const auto top = s.value("top", json::array());
         if (top.empty() || !TreeNode("Most renowned###wcFlareTop")) return;
         if (BeginTable("##wcFlareTable", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
             TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.6f);
-            TableSetupColumn("Flare", ImGuiTableColumnFlags_WidthStretch, 0.8f);
-            TableSetupColumn("Renown", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+            TableSetupColumn("Flare", ImGuiTableColumnFlags_WidthStretch, 0.9f);
+            TableSetupColumn("Renown", ImGuiTableColumnFlags_WidthStretch, 0.5f);
             TableSetupColumn("Badge", ImGuiTableColumnFlags_WidthStretch, 1.2f);
             TableHeadersRow();
             for (const auto& r : top) {
@@ -146,7 +200,7 @@ namespace
                 TableNextColumn();
                 TextUnformatted(r.value("tier", std::string{}).c_str());
                 TableNextColumn();
-                Text("%d", r.value("renown", 0) + r.value("standing", 0));
+                Text("%d", r.value("renown", 0));
                 TableNextColumn();
                 TextUnformatted(r.value("badge", std::string{}).c_str());
             }
@@ -304,9 +358,11 @@ namespace
             int order;
             std::string name, group, role;
             int status;   // 0 in the channel, 1 taken out or ignored, 2 dead in this game
+            int flare = 0;
+            std::string badge, badgeColor;
         };
         std::vector<Row> rows;
-        for (const auto& m : WorldChat::Roster()) rows.push_back({ static_cast<int>(rows.size()), m.name, m.group, m.role, 0 });
+        for (const auto& m : WorldChat::Roster()) rows.push_back({ static_cast<int>(rows.size()), m.name, m.group, m.role, 0, m.flare, m.badge, m.badgeColor });
         const auto removed = a_v.value("wcRemoved", json::array());
         if (removed.is_array()) {
             for (const auto& r : removed) {
@@ -364,7 +420,9 @@ namespace
         for (auto& r : rows) {
             if (status != 3 && r.status != status) continue;
             if (!group.empty() && r.group != group) continue;
-            if (!Contains(r.name, search) && !Contains(r.role, search) && !Contains(GroupName(r.group), search)) continue;
+            if (!Contains(r.name, search) && !Contains(r.role, search) && !Contains(GroupName(r.group), search) && !Contains(r.badge, search) &&
+                !(r.flare && Contains(Flare::TierName(r.flare), search)))
+                continue;
             shown.push_back(&r);
         }
 
@@ -373,13 +431,15 @@ namespace
         // No scroll area of its own: the whole list is part of the page, which scrolls as before.
         constexpr ImGuiTableFlags flags = ImGuiTableFlags_Sortable | ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable |
                                           ImGuiTableFlags_SizingStretchProp;
-        if (!BeginTable("##wcRosterTable", 5, flags)) return;
+        if (!BeginTable("##wcRosterTable", 7, flags)) return;
         TableSetupColumn("#", ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_WidthFixed, CalcTextSize("0000").x + 8.0f, 0);
         TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.4f, 1);
         float groupWidth = CalcTextSize("taken out").x;
         for (const auto& [key, name] : kGroups) groupWidth = std::max(groupWidth, CalcTextSize(name).x);
         TableSetupColumn("Group", ImGuiTableColumnFlags_WidthFixed, groupWidth + 16.0f, 2);
-        TableSetupColumn("Role", ImGuiTableColumnFlags_WidthStretch, 2.2f, 3);
+        TableSetupColumn("Flare", ImGuiTableColumnFlags_WidthFixed, CalcTextSize("10 Heartsung").x + 12.0f, 5);
+        TableSetupColumn("Badge", ImGuiTableColumnFlags_WidthStretch, 1.0f, 6);
+        TableSetupColumn("Role", ImGuiTableColumnFlags_WidthStretch, 2.0f, 3);
         TableSetupColumn("##action", ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthFixed, FitWidth({ "Restore", "Remove" }, false) + 4.0f, 4);
         TableHeadersRow();
 
@@ -391,6 +451,8 @@ namespace
                 case 1: return { Util::Lower(r->name), r->order };
                 case 2: return { std::format("{}{}", r->status, GroupName(r->group)), r->order };
                 case 3: return { Util::Lower(r->role), r->order };
+                case 5: return { std::format("{:02}", 10 - r->flare), r->order };   // highest first
+                case 6: return { r->badge.empty() ? "~" : Util::Lower(r->badge), r->order };
                 default: return { {}, r->order };
                 }
             };
@@ -410,6 +472,15 @@ namespace
             } else {
                 TextDisabled("%s", r->status == 1 ? "taken out" : "dead");
             }
+            TableNextColumn();
+            if (r->flare > 0) {
+                TextColored(FlareColor(r->flare), "%d %s", r->flare, Flare::TierName(r->flare));
+                if (IsItemHovered()) SetTooltip("Flare %d of 10: %s", r->flare, Flare::TierName(r->flare));
+            } else if (r->status == 0) {
+                TextDisabled("-");
+            }
+            TableNextColumn();
+            if (!r->badge.empty()) TextColored(HexColor(r->badgeColor), "%s", r->badge.c_str());
             TableNextColumn();
             TextDisabled("%s", r->role.c_str());
             if (IsItemHovered() && !r->role.empty()) SetTooltip("%s", r->role.c_str());
@@ -534,20 +605,23 @@ namespace
         EndDisabled();
         PictureChecker();
 
-        SeparatorText("Flare and badges");
-        Toggle(v, "wcBadges", "Badges",
-            "A guild's, court's or order's sigil beside its members' names, as a Discord server tag: COMP for the "
-            "Companions, CoW for the College, WHRN for Whiterun's court, SONS for the Stormcloaks... Secret guilds (the "
-            "Thieves Guild, the Dark Brotherhood) show theirs only to a fellow member. Yours come from the factions you join.");
+        SeparatorText("Flare");
         Toggle(v, "wcFlare", "Flare",
-            "Renown in the hum makes a name burn brighter, like Discord's Nitro name effects, but earned, never bought: "
-            "Kindled glows, Resonant pulses and wakes ten Dwemer glyphs only its owner can send, Aetherium blazes in "
-            "Aetherium blue with a spark. Renown comes from posting, being named, news about you, a Prince or a Divine "
-            "speaking of you, quests and dragon souls; jarls, leaders and legends start higher. Kept with each save.");
+            "Ten tiers of renown in the hum, each with a title and its own glow on the name, like Discord's Nitro name "
+            "effects but earned, never bought. The Dwemer lattice under Skyrim tunes itself to the voices it carries: the "
+            "more a name is spoken in the hum and the greater the deeds told of it, the brighter it burns in every "
+            "resonator. Jarls start Crowned, the gods and Princes burn at the top. Kept with each save.");
         BeginDisabled(!v.value("wcFlare", true));
-        Toggle(v, "wcFlareNotices", "Say when a flare rises", "A yellow Network line: \"Lydia's resonator now burns with a Kindled flare.\" At most one every 90 seconds.");
+        Toggle(v, "wcFlareNotices", "Say when a flare rises", "A yellow Network line: \"Lydia's resonator now burns Burnished (flare 2).\" At most one every 90 seconds.");
         FlarePanel();
         EndDisabled();
+
+        SeparatorText("Badges");
+        Toggle(v, "wcBadges", "Badges",
+            "A guild's, court's or order's sigil and tag beside its members' names, as a Discord server tag: COMP for the "
+            "Companions, CoW for the College, WHRN for Whiterun's court, SONS for the Stormcloaks... Secret guilds (the "
+            "Thieves Guild, the Dark Brotherhood) show theirs only to a fellow member. Yours come from the factions you "
+            "join. Each NPC's badge and flare are also in the list under Who is in it.");
 
         SeparatorText("The network in the world");
         Toggle(v, "wcRemember", "They remember the chat",

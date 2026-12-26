@@ -184,7 +184,11 @@ namespace
     std::map<std::string, int> g_tierSeen; // the tier last announced or known
     std::deque<std::pair<std::string, int>> g_tierUps;
 
-    constexpr int kTiers[] = { 30, 90, 250 };   // Kindled, Resonant, Aetherium
+    // The ten degrees of resonance, by score (renown + standing). Mortals stop at 8 (Mythic); 9 and 10 are the gods'.
+    constexpr int kTiers[] = { 20, 50, 100, 180, 300, 480, 750, 1100, 1600, 2200 };
+    constexpr const char* kTierNames[] = { "", "Kindled", "Burnished", "Resonant", "Harmonic", "Crowned", "Aetherium", "Heartsung", "Mythic",
+        "Ascendant", "Et'Ada" };
+    constexpr int kMaxTier = static_cast<int>(std::size(kTiers));
     int TierFor(int a_points)
     {
         int t = 0;
@@ -287,15 +291,15 @@ namespace Flare
         return out;
     }
 
-    void AddRenown(const std::string& a_name, int a_points, int a_standing)
+    void AddRenown(const std::string& a_name, int a_points, int a_standing, int a_cap)
     {
         if (a_points == 0) return;
         std::scoped_lock lock(g_mx);
         const auto key = Util::Lower(a_name);
         auto& r = g_renown[key];
         r += a_points;
-        const int tier = TierFor(r + a_standing);
-        auto [it, fresh] = g_tierSeen.try_emplace(key, TierFor(r - a_points + a_standing));
+        const int tier = std::min(TierFor(r + a_standing), a_cap);
+        auto [it, fresh] = g_tierSeen.try_emplace(key, std::min(TierFor(r - a_points + a_standing), a_cap));
         if (tier > it->second) {
             it->second = tier;
             g_tierUps.emplace_back(a_name, tier);
@@ -312,18 +316,55 @@ namespace Flare
 
     int Tier(int a_points) { return TierFor(a_points); }
 
-    const char* TierName(int a_tier)
+    const char* TierName(int a_tier) { return kTierNames[std::clamp(a_tier, 0, kMaxTier)]; }
+    int StandingFor(int a_tier) { return a_tier <= 0 ? 0 : kTiers[std::clamp(a_tier, 1, kMaxTier) - 1]; }
+
+    // Where the lore puts those whose standing is not just their station (-1: by station). The greatest of the
+    // Divines and Princes burn at the top, the rest one below, demigods two below; living legends after them.
+    int LoreTier(const std::string& a_name)
     {
-        static constexpr const char* kNames[] = { "", "Kindled", "Resonant", "Aetherium" };
-        return kNames[std::clamp(a_tier, 0, 3)];
+        static const std::unordered_map<std::string, int> kLore = [] {
+            std::unordered_map<std::string, int> m;
+            const auto set = [&](int tier, std::initializer_list<const char*> names) {
+                for (const char* n : names) m[Util::Lower(n)] = tier;
+            };
+            // 10, Et'Ada: Akatosh, first and chief of the Divines; the eldest and mightiest Princes.
+            set(10, { "Akatosh", "Hermaeus Mora", "Molag Bal", "Mehrunes Dagon", "Sheogorath" });
+            // 9, Ascendant: the other Divines (Talos, the mortal who rose, among them) and Princes.
+            set(9, { "Arkay", "Dibella", "Julianos", "Kynareth", "Mara", "Stendarr", "Talos", "Zenithar", "Azura", "Boethiah",
+                     "Clavicus Vile", "Hircine", "Malacath", "Mephala", "Meridia", "Namira", "Nocturnal", "Peryite", "Sanguine",
+                     "Vaermina", "Jyggalag" });
+            // 8, Mythic: demigods and world-ending powers.
+            set(8, { "Alduin", "Tsun", "Shor", "Barbas", "Sithis" });
+            // 7, Heartsung: living legends, the Emperor, the eldest dragons and vampire lords, the Night Mother.
+            set(7, { "Paarthurnax", "Miraak", "Ysgramor", "Titus Mede II", "Harkon", "Night Mother", "Durnehviir", "Odahviing" });
+            // 6, Aetherium: the claimants to the High Throne, the war's generals, the powers behind it.
+            set(6, { "Ulfric Stormcloak", "Elisif the Fair", "General Tullius", "Elenwen", "Valerica", "Serana", "Arngeir",
+                     "Neloth", "Galmar Stone-Fist", "Legate Rikke", "Delphine", "Esbern", "Isran" });
+            // 5, Crowned: the King in Rags, and the legends below the great ones.
+            set(5, { "Madanach" });
+            // 4, Harmonic: the great families' heads and the guilds' masters without a title in the roster.
+            set(4, { "Maven Black-Briar", "Thongvor Silver-Blood", "Vignar Gray-Mane", "Olfrid Battle-Born", "Vittoria Vici",
+                     "Mercer Frey", "Brynjolf", "Astrid", "Viarmo", "Kodlak Whitemane", "Savos Aren", "Ancano", "M'aiq the Liar" });
+            return m;
+        }();
+        const auto it = kLore.find(Util::Lower(a_name));
+        return it == kLore.end() ? -1 : it->second;
     }
 
-    int NextNeed(int a_points)
+    int NextNeed(int a_points, int a_cap)
     {
-        for (const int need : kTiers) {
-            if (a_points < need) return need;
+        for (int t = 0; t < std::min(a_cap, kMaxTier); ++t) {
+            if (a_points < kTiers[t]) return kTiers[t];
         }
         return 0;
+    }
+
+    json Ladder()
+    {
+        json out = json::array();
+        for (int t = 1; t <= kMaxTier; ++t) out.push_back({ { "tier", t }, { "title", kTierNames[t] }, { "need", kTiers[t - 1] } });
+        return out;
     }
 
     std::optional<std::pair<std::string, int>> TakeTierUp()
