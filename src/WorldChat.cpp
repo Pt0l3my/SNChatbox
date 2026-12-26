@@ -3627,6 +3627,7 @@ namespace
                         std::scoped_lock lock(g_refNamesMx);
                         if (const auto it = g_refNames.find(fid); it != g_refNames.end()) name = it->second;
                     }
+                    if (name.empty() && PublicGetActorNameByUUID) name = PublicGetActorNameByUUID(args[0].get<std::uint64_t>());   // beyond the eight nearest (SkyrimNet gives UTF-8)
                     if (name.empty()) return {};
                     std::scoped_lock lock(g_lock);
                     return RecallText(name, full);
