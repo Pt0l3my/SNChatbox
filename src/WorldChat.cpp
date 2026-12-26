@@ -332,8 +332,11 @@ namespace
         "itself. Guilds, courts and orders tune their sigil into their members' resonators, so a badge shows beside a "
         "member's name: the Companions, the College, a jarl's court, the Legion or the Stormcloaks, the Bards, even the "
         "Thieves Guild for those who know how to read it; a badge cannot be claimed, only given. The lattice also tunes "
-        "itself to the voices it carries: each time a name is spoken in the hum or a deed is told of it, it resonates a "
-        "little more, and the name burns brighter in every resonator. Tinkerers call this flare and count ten degrees: "
+        "itself to how the hum answers a voice: whoever hears a post can resonate with it or strike it with dissonance; "
+        "each day the lattice lends every resonator a measure of hype, more to the brighter, to amplify the posts its "
+        "owner favours, from a single spark to a full Thu'um; and when the Network tells of a deed, the doer's voice rings "
+        "louder. That is renown, and renown makes a name burn brighter in every resonator. Tinkerers call this flare and "
+        "count ten degrees: "
         "Kindled, Burnished, Resonant, Harmonic, Crowned, Aetherium, Heartsung, Mythic, Ascendant and Et'Ada. Jarls burn "
         "Crowned from the day they take the throne, the Emperor and living legends Heartsung, demigods such as Alduin "
         "Mythic, and no mortal voice has ever burned brighter; the Divines and the Princes burn Ascendant, and the "
@@ -375,6 +378,14 @@ namespace
                               // hardcore for the Network's own lines; empty = chat
         std::string pic;      // a meme picture posted with the message (its file under the page's pictures/); the text is
                               // then its caption, or kNoCaption
+        // Reactions (World posts only): the post's number, whom a deed's news is about (reactions credit them, not
+        // the Network), likes and dislikes with who gave them, and the boosts (by kind, Flare::BoostCount of them).
+        std::uint32_t id = 0;
+        std::vector<std::string> subjects;
+        int likes = 0, dislikes = 0;
+        std::array<int, 6> boosts{};
+        std::vector<std::pair<std::string, int>> reacts;     // name ("" the player) -> 1 like, -1 dislike
+        std::vector<std::pair<std::string, int>> boostedBy;  // name ("" the player) -> boost kind
     };
     constexpr auto kNoCaption = "\xF0\x9F\x93\xB7";   // a picture posted without words (the page shows no caption)
 
@@ -829,20 +840,22 @@ namespace
     }
 
     // ---- posting ------------------------------------------------------------------------------------------------
+    std::uint32_t g_nextPostId = 1;   // World posts' numbers, kept with the save
     void Remember(const Line& a_line)
     {
         g_log.push_back(a_line);
-        while (g_log.size() > 60) g_log.pop_front();
+        while (g_log.size() > 80) g_log.pop_front();
         g_burst.push_back(a_line);
         g_burstLast = Clock::now();
     }
 
     // The page's target for a World line: the chat type, then ":you" (the player's), ":divine" (a Prince or a Divine) or
-    // ":ad" (an ad or request from the ads timer).
+    // ":ad" (an ad or request from the ads timer); "|id=" the post's number (for reactions), "|pic=" its picture.
     std::string WorldTarget(const Line& a_line)
     {
         return (a_line.type.empty() ? std::string("chat") : a_line.type) +
                (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : a_line.group == "ad" ? ":ad" : "") +
+               (a_line.id ? "|id=" + std::to_string(a_line.id) : std::string{}) +
                (a_line.pic.empty() ? std::string{} : "|pic=" + a_line.pic);
     }
 
@@ -867,9 +880,14 @@ namespace
             if (!a_line.player && a_line.type != "npc") g_lastWhisperFrom = a_line.with;
             return;
         }
-        Chat::Add(Chat::kWorld, a_line.who, a_line.text, WorldTarget(a_line));
+        Line line = a_line;
+        {
+            std::scoped_lock lock(g_lock);
+            if (!line.id && line.type != "system" && line.type != "hardcore") line.id = g_nextPostId++;   // a post people can react to
+        }
+        Chat::Add(Chat::kWorld, line.who, line.text, WorldTarget(line));
         std::scoped_lock lock(g_lock);
-        Remember(a_line);
+        Remember(line);
     }
 
     // "Name: message" lines from the model; only names in the roster, never the player's. a_only (a whisper's
@@ -1101,6 +1119,38 @@ namespace
             prev = lead;
         }
         return trimmed;
+    }
+
+    // Lines that drag the player in for no reason. In a turn that is not an answer to the player (new topics, the talk
+    // going on, a happening), a message may name or @ the player only when they wrote in World lately (one of the last
+    // 12 posts is theirs) or took part in a happening people heard of (one of the last 4 names them); a follower, who
+    // travels with them, always may. Otherwise the line goes: nobody far away knows where the player is or what they
+    // are doing ("@Dragonborn be careful in Bleak Falls Barrow"). g_lock held.
+    bool Names(const std::string& a_lowerText, const std::string& a_name);
+    std::size_t DropSpotlight(std::vector<Line>& a_lines, const std::string& a_kind)
+    {
+        if (a_kind != "ambient" && a_kind != "followup" && a_kind != "event") return 0;
+        for (std::size_t i = g_log.size() > 12 ? g_log.size() - 12 : 0; i < g_log.size(); ++i) {
+            if (g_log[i].player) return 0;
+        }
+        for (const auto& l : g_posting) {
+            if (l.line.player) return 0;
+        }
+        const auto player = Util::PlayerName();
+        std::size_t seen = 0;
+        for (auto it = g_events.rbegin(); it != g_events.rend() && seen < 4; ++it, ++seen) {
+            if (Names(Util::Lower(*it), player)) return 0;
+        }
+        std::unordered_set<std::string> party;
+        for (const auto& f : g_followers) party.insert(Util::Lower(f.name));
+        const auto dropped = std::erase_if(a_lines, [&](const Line& l) {
+            if (l.who.empty() || party.contains(Util::Lower(l.who))) return false;
+            const auto low = Util::Lower(l.text);
+            const bool about = Names(low, player) || Names(low, "dragonborn");
+            if (about) logger::info("World chat: {}'s message left out: it brings you up for no reason", l.who);
+            return about;
+        });
+        return dropped;
     }
 
     // Emojis at the end of a message: where the run of emojis (and Skyrim :codes:, spaces, joiners) at the end starts,
@@ -1515,11 +1565,12 @@ namespace
         if (a_m.group == "divine" || base > Flare::kMortalCap) return base;
         return std::max(base, std::min(Flare::Tier(Flare::Renown(a_m.name) + Flare::StandingFor(base)), Flare::kMortalCap));
     }
-    // The player's standing: what their level has made of them (level 25 is Resonant, 45 Harmonic); the rest is deeds.
+    // The player's standing: what their level has made of them (level 10 Kindled, 25 Burnished, 50 Resonant); the rest
+    // comes as it does for anyone, from reactions, hype and deeds, so the player climbs no faster than the NPCs.
     int PlayerStanding()
     {
         auto* player = RE::PlayerCharacter::GetSingleton();
-        return player ? static_cast<int>(player->GetLevel()) * 4 : 0;
+        return player ? static_cast<int>(player->GetLevel()) * 2 : 0;
     }
     int PlayerTier() { return std::min(Flare::Tier(Flare::Renown("") + PlayerStanding()), Flare::kMortalCap); }
     const Member* MemberOf(const std::string& a_name)   // g_lock held
@@ -1537,32 +1588,362 @@ namespace
         return m ? TierOfMember(*m) : std::min(Flare::Tier(Flare::Renown(a_name)), Flare::kMortalCap);   // a trader: renown alone
     }
 
-    // A posted World line's renown: +1 for its writer, +2 for each person it names, +3 for the one news is about,
-    // +5 for a mortal a Prince or a Divine speaks of. The player is "" in the renown.
-    void CreditLine(const Line& a_line)
+    void AddEvent(std::string a_text);
+    // ---- Reactions, hype and renown -------------------------------------------------------------------------------
+    // Renown no longer comes from posting: it comes from what others make of a post. A like (resonance) is +1 for its
+    // writer, a dislike (dissonance) -1, a boost its hype / 10. News of a deed credits whom it is about.
+    int GameDay()
     {
-        if (!Flag("wcFlare") || !a_line.with.empty()) return;
-        std::scoped_lock lock(g_lock);
-        const auto low = Util::Lower(a_line.text);
-        const auto player = Util::PlayerName();
-        const bool news = a_line.type == "news", divine = a_line.group == "divine";
-        if (a_line.type == "system" || a_line.type == "hardcore") return;
-        if (a_line.player) Flare::AddRenown("", 1, PlayerStanding());
-        else if (!a_line.who.empty() && !divine && !news) {   // a trader out of the channel's list too: their ads build renown
-            if (const auto* m = MemberOf(a_line.who)) Flare::AddRenown(m->name, 1, StandingOf(*m));
-            else Flare::AddRenown(a_line.who, 1, 0);
+        auto* cal = RE::Calendar::GetSingleton();
+        return cal ? static_cast<int>(cal->GetDaysPassed()) : 0;
+    }
+    Line* LineById(std::uint32_t a_id)   // g_lock held
+    {
+        if (!a_id) return nullptr;
+        for (auto& l : g_log) {
+            if (l.id == a_id) return &l;
         }
-        const int named = news ? 3 : divine ? 5 : 2;
-        if (!a_line.player && Names(low, player)) Flare::AddRenown("", named, PlayerStanding());
-        int credited = 0;
+        return nullptr;
+    }
+    // Renown to one person: the player (""), a member at their standing, a god never (theirs is fixed), anyone else
+    // (a trader) by name. g_lock held.
+    void GiveRenown(const std::string& a_name, int a_points)
+    {
+        if (!Flag("wcFlare") || a_points == 0) return;
+        if (a_name.empty() || Util::Lower(a_name) == Util::Lower(Util::PlayerName())) {
+            Flare::AddRenown("", a_points, PlayerStanding());
+            return;
+        }
+        if (const auto* m = MemberOf(a_name)) {
+            if (m->group != "divine" && BaseTierOf(*m) <= Flare::kMortalCap) Flare::AddRenown(m->name, a_points, StandingOf(*m));
+            return;
+        }
+        Flare::AddRenown(a_name, a_points, 0);
+    }
+    // Whom a post's reactions go to: the player (""), whom news is about, or the writer.
+    std::vector<std::string> Recipients(const Line& a_line)
+    {
+        if (a_line.player) return { "" };
+        if (!a_line.subjects.empty()) {
+            std::vector<std::string> out;
+            for (const auto& s : a_line.subjects) out.push_back(Util::Lower(s) == Util::Lower(Util::PlayerName()) ? std::string{} : s);
+            return out;
+        }
+        if (!a_line.who.empty()) return { a_line.who };
+        return {};
+    }
+    void NoteReceived(const Line& a_line, int a_likes, int a_dislikes, int a_hype)
+    {
+        const int day = GameDay();
+        for (const auto& r : Recipients(a_line)) Flare::NoteReceived(r, a_likes, a_dislikes, a_hype, day);
+    }
+    void Credit(const Line& a_line, int a_points)   // g_lock held
+    {
+        if (a_line.player) GiveRenown("", a_points);
+        else if (!a_line.subjects.empty()) {
+            for (const auto& s : a_line.subjects) GiveRenown(s, a_points);
+        } else if (!a_line.who.empty()) GiveRenown(a_line.who, a_points);
+    }
+    // Whether the post is a_name's own (or about them): nobody reacts to that. "" = the player.
+    bool OwnPost(const Line& a_line, const std::string& a_name)
+    {
+        const auto key = Util::Lower(a_name.empty() ? Util::PlayerName() : a_name);
+        if (a_name.empty() && a_line.player) return true;
+        if (!a_line.player && !a_line.who.empty() && Util::Lower(a_line.who) == key) return true;
+        for (const auto& s : a_line.subjects) {
+            if (Util::Lower(s) == key) return true;
+        }
+        return false;
+    }
+    int ReactionOf(const Line& a_line, const std::string& a_name)
+    {
+        const auto key = Util::Lower(a_name);
+        for (const auto& [n, v] : a_line.reacts) {
+            if (Util::Lower(n) == key) return v;
+        }
+        return 0;
+    }
+    // a_name's like (1), dislike (-1) or nothing (0) on a post; the writer's renown follows. g_lock held.
+    bool SetReaction(Line& a_line, const std::string& a_name, int a_value)
+    {
+        const int old = ReactionOf(a_line, a_name);
+        if (old == a_value) return false;
+        const auto key = Util::Lower(a_name);
+        std::erase_if(a_line.reacts, [&](const auto& r) { return Util::Lower(r.first) == key; });
+        if (old > 0) --a_line.likes;
+        else if (old < 0) --a_line.dislikes;
+        if (a_value != 0) {
+            a_line.reacts.emplace_back(a_name, a_value);
+            (a_value > 0 ? a_line.likes : a_line.dislikes)++;
+        }
+        NoteReceived(a_line, (a_value > 0) - (old > 0), (a_value < 0) - (old < 0), 0);
+        Credit(a_line, a_value - old);
+        return true;
+    }
+    // a_name spends a boost of a_kind from today's hype on the post. g_lock held.
+    bool BoostPost(Line& a_line, const std::string& a_name, int a_tier, int a_kind)
+    {
+        a_kind = std::clamp(a_kind, 0, Flare::BoostCount() - 1);
+        const int cost = Flare::BoostCost(a_kind);
+        if (!Flare::SpendHype(a_name, a_tier, GameDay(), cost)) return false;
+        ++a_line.boosts[a_kind];
+        a_line.boostedBy.emplace_back(a_name, a_kind);
+        NoteReceived(a_line, 0, 0, cost);
+        Credit(a_line, cost / 10);
+        return true;
+    }
+    json HypeState()   // the player's; g_lock held
+    {
+        const int tier = PlayerTier();
+        return { { "left", Flare::HypeLeft("", tier, GameDay()) }, { "daily", Flare::HypeDaily(tier) } };
+    }
+    json BoostCatalog()
+    {
+        json out = json::array();
+        for (int k = 0; k < Flare::BoostCount(); ++k) out.push_back({ { "id", Flare::BoostId(k) }, { "name", Flare::BoostName(k) }, { "cost", Flare::BoostCost(k) } });
+        return out;
+    }
+    // The player's panel and card: flare and its effect, renown and standing, the next tier, badges, hype left, what
+    // their posts received (today and in all) and their avatar. g_lock held.
+    json YouState()
+    {
+        json you = { { "flare", 0 }, { "badges", json::array() } };
+        const int tier = PlayerTier(), renown = Flare::Renown(""), standing = PlayerStanding();
+        if (Flag("wcFlare")) {
+            you["flare"] = tier;
+            const int count = static_cast<int>(std::max<std::size_t>(1, Flare::FxNames(tier).size()));
+            you["fx"] = std::clamp(static_cast<int>(Num("wcFlareFx")) - 1, 0, count - 1);
+        }
+        for (const auto& b : g_playerBadges) you["badges"].push_back(b);
+        you["hype"] = HypeState();
+        you["renown"] = renown;
+        you["score"] = renown + standing;
+        you["next"] = Flare::NextNeed(renown + standing);
+        you["from"] = tier ? Flare::StandingFor(tier) : 0;
+        you["received"] = Flare::ReceivedOf("", GameDay());
+        you["avatar"] = Pictures::AvatarOf(Util::PlayerName());
+        you["name"] = Util::PlayerName();
+        return you;
+    }
+
+    // What the page shows under a post: who liked and disliked it ("" = you), the boosts and who gave them. g_lock held.
+    json ReactState(const Line& a_line)
+    {
+        json likes = json::array(), dislikes = json::array(), boosts = json::array(), by = json::array(), myBoosts = json::array();
+        int mine = 0;
+        for (const auto& [n, v] : a_line.reacts) {
+            (v > 0 ? likes : dislikes).push_back(n);
+            if (n.empty()) mine = v;
+        }
+        for (int k = 0; k < Flare::BoostCount(); ++k) {
+            json who = json::array();
+            int my = 0;
+            for (const auto& [n, kind] : a_line.boostedBy) {
+                if (kind != k) continue;
+                who.push_back(n);
+                if (n.empty()) ++my;
+            }
+            boosts.push_back(a_line.boosts[k]);
+            by.push_back(who);
+            myBoosts.push_back(my);
+        }
+        return { { "id", a_line.id }, { "likes", likes }, { "dislikes", dislikes }, { "boosts", boosts }, { "boostedBy", by }, { "mine", mine },
+            { "myBoosts", myBoosts }, { "own", OwnPost(a_line, "") } };
+    }
+    void PushReacts(const std::vector<json>& a_states)
+    {
+        auto* host = Hosts::Get();
+        if (!host || a_states.empty()) return;
+        for (const auto& st : a_states) host->Call("cbReact", Util::Dump(st));
+    }
+
+    // ---- Deeds ---------------------------------------------------------------------------------------------------
+    // What the player, followers and the channel's people do near the player earns renown, and the Network tells it,
+    // with how much: notable foes slain (gathered for a minute, one piece of news per person), quests finished and
+    // places cleared (the party shares them), dragon souls (the Dragonborn's alone). Reactions to that news credit
+    // whom it is about.
+    struct KillDeed
+    {
+        std::string who;
+        std::vector<std::string> foes;
+        int renown = 0;
+        std::string place;
+        Clock::time_point first;
+    };
+    std::vector<KillDeed> g_kills;
+    std::set<RE::FormID> g_clearedSeen;
+    std::set<std::string> g_questsDone;
+
+    std::string PlaceName()   // game thread
+    {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* loc = player ? player->GetCurrentLocation() : nullptr;
+        return loc && loc->GetName() && *loc->GetName() ? Util::GameText(loc->GetName()) : std::string{};
+    }
+    std::vector<std::string> PartyNames()   // g_lock held: the followers travelling with the player now
+    {
+        std::vector<std::string> out;
         for (const auto& m : g_roster) {
-            if (credited >= 4) break;
-            if (m.group == "divine" || Util::Lower(m.name) == Util::Lower(a_line.who)) continue;
-            if (Names(low, m.name)) {
-                Flare::AddRenown(m.name, named, StandingOf(m));
-                ++credited;
+            if (m.group == "follower") out.push_back(m.name);
+        }
+        return out;
+    }
+    std::string JoinNames(const std::vector<std::string>& a_names)
+    {
+        std::string out;
+        for (std::size_t i = 0; i < a_names.size(); ++i) out += (i == 0 ? "" : i + 1 == a_names.size() ? " and " : ", ") + a_names[i];
+        return out;
+    }
+    std::string WithArticle(const std::string& a_name)
+    {
+        if (a_name.empty()) return a_name;
+        const auto low = Util::Lower(a_name);
+        return (std::string_view("aeiou").find(low[0]) != std::string_view::npos ? "an " : "a ") + low;
+    }
+    // A notable foe and the renown slaying it earns; 0 for anyone else. Dragons are the Dragonborn's (dragon souls);
+    // people of the channel are not foes (Hardcore tells of their deaths). Game thread.
+    std::pair<std::string, int> FoeOf(RE::Actor* a_victim)
+    {
+        static constexpr std::pair<const char*, int> kFoes[] = { { "dragon priest", 12 }, { "vampire lord", 8 }, { "centurion", 8 },
+            { "werewolf", 6 }, { "giant", 6 }, { "deathlord", 6 }, { "frost troll", 5 }, { "lurker", 5 }, { "scourge", 5 },
+            { "spriggan earth mother", 5 }, { "troll", 4 }, { "hagraven", 4 }, { "gargoyle", 4 }, { "spriggan matron", 4 },
+            { "briarheart", 4 }, { "master vampire", 4 }, { "nightstalker", 4 }, { "wight lord", 4 }, { "draugr overlord", 4 },
+            { "seeker", 3 }, { "bandit chief", 3 }, { "bandit leader", 3 }, { "forsworn shaman", 2 }, { "mammoth", 2 } };
+        if (!a_victim || a_victim->IsPlayerRef()) return {};
+        const auto name = Util::GameText(a_victim->GetName() ? a_victim->GetName() : "");
+        if (name.empty()) return {};
+        auto* race = a_victim->GetRace();
+        const auto key = Util::Lower(name + " | " + (race && race->GetFullName() ? Util::GameText(race->GetFullName()) : std::string{}));
+        if (key.find("dragon") != std::string::npos && key.find("dragon priest") == std::string::npos) return {};
+        {
+            std::scoped_lock lock(g_lock);
+            if (MemberOf(name)) return {};
+        }
+        auto* base = a_victim->GetActorBase();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        for (const auto& [word, renown] : kFoes) {
+            if (key.find(word) != std::string::npos) return { base && base->IsUnique() ? name : WithArticle(name), renown };
+        }
+        if (base && base->IsUnique() && player && a_victim->IsHostileToActor(player)) return { name, 5 };   // a named enemy
+        return {};
+    }
+    // Game thread (TESDeathEvent): a notable foe slain by the player or someone of the channel near them.
+    void OnKill(RE::Actor* a_victim, RE::Actor* a_killer)
+    {
+        if (!a_victim || !a_killer || a_victim == a_killer || !Flag("wcDeeds")) return;
+        const auto [foe, renown] = FoeOf(a_victim);
+        if (renown <= 0) return;
+        const bool byPlayer = a_killer->IsPlayerRef();
+        auto who = byPlayer ? Util::PlayerName() : Util::GameText(a_killer->GetName() ? a_killer->GetName() : "");
+        if (who.empty()) return;
+        const auto place = PlaceName();
+        std::scoped_lock lock(g_lock);
+        if (!byPlayer) {
+            const auto* m = MemberOf(who);
+            if (!m || m->group == "divine") return;
+            who = m->name;
+        }
+        for (auto& k : g_kills) {
+            if (Util::Lower(k.who) != Util::Lower(who)) continue;
+            k.foes.push_back(foe);
+            k.renown += renown;
+            return;
+        }
+        g_kills.push_back({ who, { foe }, renown, place, Clock::now() });
+        logger::info("World chat: deed: {} slew {} (+{} renown)", who, foe, renown);
+    }
+    // The Network's news of a deed; each subject gets their renown. Any thread.
+    void TellDeed(const std::vector<std::string>& a_subjects, const std::vector<int>& a_renown, const std::string& a_text)
+    {
+        Line l{ "", a_text, false, "", "", "news" };
+        l.subjects = a_subjects;
+        {
+            std::scoped_lock lock(g_lock);
+            for (std::size_t i = 0; i < a_subjects.size() && i < a_renown.size(); ++i) GiveRenown(a_subjects[i], a_renown[i]);
+        }
+        Post(l);
+        AddEvent(a_text);
+    }
+    // From the clock: slayings gathered for 45 seconds go out as one piece of news per person.
+    void FlushKills()
+    {
+        std::vector<KillDeed> due;
+        {
+            std::scoped_lock lock(g_lock);
+            const auto now = Clock::now();
+            for (auto it = g_kills.begin(); it != g_kills.end();) {
+                if (now - it->first < 45s) { ++it; continue; }
+                due.push_back(std::move(*it));
+                it = g_kills.erase(it);
             }
         }
+        for (const auto& k : due) {
+            std::vector<std::string> foes(k.foes.begin(), k.foes.begin() + std::min<std::size_t>(3, k.foes.size()));
+            auto list = JoinNames(foes);
+            if (k.foes.size() > 3) list = JoinNames({ foes[0], foes[1] }) + " and " + std::to_string(k.foes.size() - 2) + " more foes";
+            TellDeed({ k.who }, { k.renown }, k.who + " slew " + list + (k.place.empty() ? "" : " in " + k.place) + " (+" + std::to_string(k.renown) +
+                                                   " renown).");
+        }
+    }
+    // A quest finished or a place cleared: the player and the party with them share it. Any thread.
+    void TellPartyDeed(const std::string& a_did, int a_player, int a_party)
+    {
+        if (!Flag("wcDeeds")) return;
+        std::vector<std::string> party;
+        {
+            std::scoped_lock lock(g_lock);
+            party = PartyNames();
+        }
+        const auto player = Util::PlayerName();
+        std::vector<std::string> subjects{ player };
+        std::vector<int> renown{ a_player };
+        for (const auto& p : party) {
+            subjects.push_back(p);
+            renown.push_back(a_party);
+        }
+        TellDeed(subjects, renown, player + " " + a_did + (party.empty() ? "" : " with " + JoinNames(party)) + " (+" + std::to_string(a_player) +
+                                       " renown" + (party.empty() ? "" : ", +" + std::to_string(a_party) + " each for the party") + ").");
+    }
+
+    class DeedSink : public RE::BSTEventSink<RE::TESDeathEvent>, public RE::BSTEventSink<RE::LocationCleared::Event>
+    {
+    public:
+        static DeedSink* Get()
+        {
+            static DeedSink sink;
+            return &sink;
+        }
+        RE::BSEventNotifyControl ProcessEvent(const RE::TESDeathEvent* a_event, RE::BSTEventSource<RE::TESDeathEvent>*) override
+        {
+            if (a_event && a_event->dead && g_worldReady.load() && On() && a_event->actorDying && a_event->actorKiller) {
+                OnKill(a_event->actorDying->As<RE::Actor>(), a_event->actorKiller->As<RE::Actor>());
+            }
+            return RE::BSEventNotifyControl::kContinue;
+        }
+        RE::BSEventNotifyControl ProcessEvent(const RE::LocationCleared::Event*, RE::BSTEventSource<RE::LocationCleared::Event>*) override
+        {
+            if (!g_worldReady.load() || !On() || !Flag("wcDeeds")) return RE::BSEventNotifyControl::kContinue;
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* loc = player ? player->GetCurrentLocation() : nullptr;
+            if (!loc || !loc->GetName() || !*loc->GetName()) return RE::BSEventNotifyControl::kContinue;
+            {
+                std::scoped_lock lock(g_lock);
+                if (!g_clearedSeen.insert(loc->GetFormID()).second) return RE::BSEventNotifyControl::kContinue;
+            }
+            const auto name = Util::GameText(loc->GetName());
+            logger::info("World chat: deed: {} cleared", name);
+            std::thread([name]() { TellPartyDeed("cleared " + name, 3, 2); }).detach();
+            return RE::BSEventNotifyControl::kContinue;
+        }
+    };
+    void RegisterDeedSinks()   // game thread, once
+    {
+        static bool done = false;
+        if (done) return;
+        done = true;
+        if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton()) holder->AddEventSink<RE::TESDeathEvent>(DeedSink::Get());
+        if (auto* src = RE::LocationCleared::GetEventSource()) src->AddEventSink(DeedSink::Get());
+        logger::info("World chat: deeds are watched (notable foes slain, places cleared)");
     }
 
     // g_lock held: takes flare emojis out of the messages of writers whose flare is below Resonant.
@@ -2175,6 +2556,12 @@ namespace
             const int maxLines = (whisper || between) && !answer ? 2 : (ad || news || divine || npcWhisper) ? 1 : ctx.value("max_lines", 3);
             const auto to = ctx["trigger"].value("to", std::string{});
             const auto asked = ctx["trigger"].value("text", std::string{});
+            std::vector<std::string> about;   // news: whom it is about (reactions to it credit them)
+            if (news) {
+                for (const auto& n : ctx.value("speakers", json::array())) {
+                    if (n.is_string()) about.push_back(n.get<std::string>());
+                }
+            }
             logger::info("World chat: {} turn ({} in the channel, {} line(s) of chat, {} event(s), LLM row '{}')", kind,
                 ctx.value("roster_total", ctx["roster"].size()), ctx["chat"].size(), ctx["events"].size(), variant);
             if (const auto speakers = ctx.value("speakers", json::array()); !speakers.empty()) {
@@ -2183,7 +2570,7 @@ namespace
                 logger::debug("World chat: this turn's writers: {}", names);
             }
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
-                [maxLines, kind, whisper, ad, news, divine, npcWhisper, between, answer, adInfo, to, asked](const char* a_response, int a_success) {
+                [maxLines, kind, whisper, ad, news, divine, npcWhisper, between, answer, adInfo, to, asked, about](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
@@ -2195,6 +2582,13 @@ namespace
                         return;
                     }
                     auto lines = news ? ParseNews(text) : Parse(text, maxLines, whisper || ad || divine || (npcWhisper && (!between || answer)) ? to : std::string{});
+                    for (auto& l : lines) {
+                        if (!news) break;
+                        const auto low = Util::Lower(l.text);
+                        for (const auto& n : about) {
+                            if (Names(low, n)) l.subjects.push_back(n);
+                        }
+                    }
                     if (whisper || (npcWhisper && !between)) {
                         for (auto& l : lines) l.with = to;
                     }
@@ -2238,6 +2632,7 @@ namespace
                         for (const auto& p : g_posting) queued.push_back(p.line);
                         repeats = DropRepeats(lines, g_log, queued);
                         TrimMentions(lines, g_log, queued);
+                        DropSpotlight(lines, kind);
                         PlaceEmojis(lines, g_log, queued);
                         ResolvePictures(lines, g_log);
                         StripFlareEmojis(lines);
@@ -2538,32 +2933,128 @@ namespace
         }
         // SNC:SN-WORLD-EVENTS: SkyrimNet event types (and data fields) World chat reacts to.
         if (type == "quest_start_stop" || type == "quest_stage") {
-            if (!Flag("wcEventQuests")) return;
             const auto quest = Str(data, "quest");
             if (quest.empty() || Util::Lower(quest).starts_with("misc")) return;
-            const auto now = Clock::now();
-            if (auto it = g_questSeen.find(quest); it != g_questSeen.end() && now - it->second < 10min && type == "quest_stage") return;
-            g_questSeen[quest] = now;
-            if (Flag("wcFlare")) Flare::AddRenown("", type == "quest_stage" ? 2 : 10, PlayerStanding());
-            if (type == "quest_stage") {
-                AddEvent("The quest \"" + quest + "\" moved on for " + player + ".");
-            } else {
-                const bool started = Has(data, "started") && data["started"].is_boolean() && data["started"].get<bool>();
-                AddEvent(started ? player + " took up the quest \"" + quest + "\"." : "The quest \"" + quest + "\" came to an end for " + player + ".");
+            const bool started = Has(data, "started") && data["started"].is_boolean() && data["started"].get<bool>();
+            if (type == "quest_start_stop" && !started) {   // a deed: the player and the party finished it
+                bool fresh = false;
+                {
+                    std::scoped_lock lock(g_lock);
+                    fresh = g_questsDone.insert(Util::Lower(quest)).second;
+                }
+                if (fresh) TellPartyDeed("finished \"" + quest + "\"", 5, 3);
             }
+            // A quest taken up or moving on is the player's own business: nobody in the channel could know it. Only one
+            // done is heard of (with wcDeeds, as the deed's news above).
+            if (!Flag("wcEventQuests") || type == "quest_stage" || started || Flag("wcDeeds")) return;
+            const auto now = Clock::now();
+            if (auto it = g_questSeen.find(quest); it != g_questSeen.end() && now - it->second < 10min) return;
+            g_questSeen[quest] = now;
+            AddEvent(player + " finished the quest \"" + quest + "\".");
             return;
         }
         if (type == "dragon_soul") {
-            if (Flag("wcFlare")) Flare::AddRenown("", 15, PlayerStanding());
-            if (!Flag("wcEventDragonSouls")) return;
             auto dragon = Str(data, "dragon_name");
-            AddEvent(player + " absorbed the soul of " + (dragon.empty() ? std::string("a dragon") : dragon) + ".");
+            if (dragon.empty()) dragon = "a dragon";
+            if (Flag("wcDeeds")) {   // the Dragonborn's deed alone; TellDeed tells it to the prompt as well
+                TellDeed({ player }, { 4 }, player + " absorbed the soul of " + dragon + " (+4 renown).");
+                return;
+            }
+            if (!Flag("wcEventDragonSouls")) return;
+            AddEvent(player + " absorbed the soul of " + dragon + ".");
         }
     }
 
     // An NPC asked in a talk ("tell your mother in the world chat...") posts in World or whispers someone, through
     // SkyrimNet's action system: the dialogue model picks the action and writes the message. Posted from the clock.
     std::string ResolveName(const std::string& a_typed);
+
+    // ---- What the followers see of the world chat ------------------------------------------------------------------
+    // The followers with the player see what the player writes on the resonator and what is written to them: the
+    // player's posts and whispers, the answers to a post of theirs, posts that name them, whispers to them, news about
+    // them. Gathered for a moment (an exchange is one event, not one per line), then registered as a SkyrimNet event
+    // of World chat's own type, in the recent events of those followers and the player only (audienceStrict), which
+    // the followers may react to on their own (allowReaction; SkyrimNet's Events page has a row for the type, where
+    // the player can turn reactions down). Without event types (API before v18), a persistent_generic event with the
+    // same audience. wcFollowersSee.
+    constexpr auto kSeenEvent = "snchatbox_world_seen";
+    std::atomic_bool g_seenType = false;
+    std::vector<std::string> g_seen;   // g_lock
+    Clock::time_point g_seenFirst{}, g_seenLast{};
+
+    void RegisterSeenEvent()
+    {
+        if (!PublicRegisterEventSchema || !PublicGetVersion || PublicGetVersion() < 18) return;
+        g_seenType = PublicRegisterEventSchema(kSeenEvent, "World chat seen (SNChatbox)",
+            "What the player wrote on the world chat, or read there written to them, with their followers beside them",
+            R"json([{"name":"data","type":0,"required":true,"description":"What was written in the world chat"}])json",
+            R"json({"recent_events":"{{data}} ({{time_desc}})","raw":"{{data}}","compact":"{{data}}","verbose":"{{data}}"})json",
+            R"json({"audienceStrict":true,"allowReaction":true})json");
+        logger::info("World chat: the '{}' event type {}", kSeenEvent, g_seenType.load() ? "is registered (followers see the player's world chat)" : "was not registered");
+    }
+
+    // A posted line the followers should see, in their words, or "" (one not for them). g_lock not held.
+    std::string SeenText(const Line& a_line, const std::string& a_kind)
+    {
+        if (a_line.type == "system" || a_line.type == "hardcore" || a_line.type == "npc") return {};
+        const auto player = Util::PlayerName();
+        const auto said = "\"" + Readable(a_line) + "\"";
+        if (a_line.player) {
+            if (!a_line.with.empty()) return player + " whispered to " + a_line.with + " through the world chat: " + said;
+            return player + " wrote in the world chat [" + TypeTag(a_line.type) + "]: " + said;
+        }
+        if (!a_line.with.empty()) return a_line.who + " whispered to " + player + " through the world chat: " + said;
+        const bool named = Names(Util::Lower(a_line.text), player);
+        if (a_line.who.empty()) return named ? "The world chat's Network announced: " + said : std::string{};
+        if (a_kind == "asked") {   // a follower who posted when asked did it in front of everyone already
+            std::scoped_lock lock(g_lock);
+            for (const auto& f : g_followers) {
+                if (Util::Lower(f.name) == Util::Lower(a_line.who)) return {};
+            }
+        }
+        if (a_kind == "player" || named) return "In the world chat, " + a_line.who + " wrote to " + player + ": " + said;
+        return {};
+    }
+
+    void NoteSeen(const Line& a_line, const std::string& a_kind)
+    {
+        if (!Flag("wcFollowersSee") || !PublicRegisterEvent) return;
+        auto text = SeenText(a_line, a_kind);
+        if (text.empty()) return;
+        std::scoped_lock lock(g_lock);
+        if (g_followers.empty()) return;
+        const auto now = Clock::now();
+        if (g_seen.empty()) g_seenFirst = now;
+        g_seenLast = now;
+        g_seen.push_back(std::move(text));
+    }
+
+    // Tick: the gathered lines out as one event, once the exchange has gone quiet (25 s), ran long (60 s) or grew (6).
+    void FlushSeen()
+    {
+        std::string data;
+        std::vector<std::uint32_t> audience;
+        {
+            std::scoped_lock lock(g_lock);
+            if (g_seen.empty()) return;
+            const auto now = Clock::now();
+            if (now - g_seenLast < 25s && now - g_seenFirst < 60s && g_seen.size() < 6) return;
+            for (const auto& s : g_seen) data += (data.empty() ? "" : "\n") + s;
+            g_seen.clear();
+            for (const auto& f : g_followers) {
+                if (f.ref) audience.push_back(f.ref);
+            }
+        }
+        if (audience.empty() || !PublicRegisterEvent) return;
+        std::thread([data = std::move(data), audience = std::move(audience)]() {
+            const bool own = g_seenType.load();
+            const auto content = Util::Dump(json{ { own ? "data" : "line", data } });
+            const int id = PublicRegisterEvent(own ? kSeenEvent : "persistent_generic", content.c_str(), 0x14, 0, audience.data(),
+                static_cast<std::uint32_t>(audience.size()));
+            logger::info("World chat: {} follower(s) saw the world chat ({} line(s)){}", audience.size(),
+                std::count(data.begin(), data.end(), '\n') + 1, id ? "" : "; SkyrimNet stored nothing");
+        }).detach();
+    }
 
     void RegisterAction()
     {
@@ -2609,13 +3100,16 @@ namespace
                 }
                 return true;
             },
-            "dialogue", "CPP", 50, schema, "", "", "world_chat");
+            // No tags: SkyrimNet reads a tag as one of its own tag groups, and an unknown one ("world_chat" before 1.11.0)
+            // made the action ineligible for everyone ("Tag 'world_chat' not found in ActionLibrary").
+            "dialogue", "CPP", 50, schema, "", "", "");
         logger::info("World chat: the '{}' action {}", "MessageWorldChat", ok ? "is registered (NPCs can message the world chat when asked)" : "was not registered");
     }
 
     void RegisterCallbacks()
     {
         RegisterAction();
+        RegisterSeenEvent();
         if (!PublicRegisterEventCallback) return;
         for (const char* type : { "dialogue", "dialogue_player_text", "dialogue_player_stt", "death", "quest_start_stop",
                  "quest_stage", "dragon_soul" }) {
@@ -2629,6 +3123,213 @@ namespace
                 } catch (...) {}
             });
         }
+    }
+
+    // ---- Reactions by the people of the channel ---------------------------------------------------------------------
+    // Every few minutes (sooner after the player posts) the model reads the last posts and a few people of the
+    // channel, and says who likes or dislikes what, as each would: a Stormcloak dislikes Imperial boasting, people like
+    // what is funny, useful or kind. Those who like a post may boost it from their day's hype (one boost a day each,
+    // more often for the top posts), so hype stays scarce.
+    constexpr auto kReactPrompt = "snchatbox_world_reactions";
+    std::atomic<bool> g_reacting{ false };
+    Clock::time_point g_nextReactions = Clock::time_point::max();
+    std::uint32_t g_reactedUpTo = 0;   // the newest post the last pass saw
+
+    void ScheduleReactions(float a_seconds)   // g_lock held
+    {
+        const auto at = Clock::now() + std::chrono::duration_cast<Clock::duration>(Seconds(a_seconds));
+        g_nextReactions = std::min(g_nextReactions, at);
+    }
+
+    // "Name: like 3", "Name: dislike #2, 5" lines; a_readers' spellings.
+    std::vector<std::tuple<std::string, int, int>> ParseReactions(const std::string& a_text, const std::vector<std::string>& a_readers)
+    {
+        std::vector<std::tuple<std::string, int, int>> out;   // reader, post number (1-based), +1/-1
+        std::istringstream in(a_text);
+        std::string raw;
+        while (std::getline(in, raw)) {
+            auto line = Util::Trim(raw);
+            while (!line.empty() && (line.front() == '-' || line.front() == '*' || line.front() == '>')) line = Util::Trim(line.substr(1));
+            const auto colon = line.find(':');
+            if (colon == std::string::npos || colon == 0) continue;
+            auto who = Util::Trim(line.substr(0, colon));
+            std::erase(who, '*');
+            const auto rest = Util::Lower(line.substr(colon + 1));
+            const auto dis = rest.find("dislike"), like = rest.find("like");
+            if (like == std::string::npos) continue;
+            const int value = dis != std::string::npos ? -1 : 1;
+            std::string name;
+            const auto key = Util::Lower(who);
+            for (const auto& r : a_readers) {
+                if (Util::Lower(r) == key) name = r;
+            }
+            if (name.empty()) {
+                for (const auto& r : a_readers) {
+                    if (Util::Lower(r).starts_with(key + " ")) name = name.empty() ? r : "?";
+                }
+            }
+            if (name.empty() || name == "?") continue;
+            for (std::size_t i = (dis != std::string::npos ? dis + 7 : like + 4); i < rest.size(); ++i) {
+                if (!std::isdigit(static_cast<unsigned char>(rest[i]))) continue;
+                int n = 0;
+                while (i < rest.size() && std::isdigit(static_cast<unsigned char>(rest[i]))) n = n * 10 + (rest[i++] - '0');
+                out.emplace_back(name, n, value);
+            }
+        }
+        return out;
+    }
+
+    void StartReactions()
+    {
+        json ctx;
+        std::vector<std::uint32_t> ids;
+        std::vector<std::string> readers;
+        {
+            std::scoped_lock lock(g_lock);
+            std::vector<const Line*> posts;
+            for (auto it = g_log.rbegin(); it != g_log.rend() && posts.size() < 10; ++it) {
+                if (it->id && it->with.empty() && it->type != "system" && it->type != "hardcore") posts.push_back(&*it);
+            }
+            if (posts.size() < 2 || posts.front()->id <= g_reactedUpTo) return;   // nothing new to react to
+            std::reverse(posts.begin(), posts.end());
+            g_reactedUpTo = posts.back()->id;
+            const auto catalog = Flare::BadgeCatalog();
+            const auto badgeLabel = [&](const std::string& a_name) -> std::string {
+                const auto* m = MemberOf(a_name);
+                if (!m) return {};
+                const auto b = BadgeFor(*m);
+                return b.empty() || !catalog.contains(b) ? std::string{} : catalog[b].value("label", b);
+            };
+            // Who reads: the posts' writers, people they name, the party, then others at random; now and then a god.
+            std::set<std::string> seen;
+            const auto add = [&](const std::string& a_name) {
+                const auto* m = MemberOf(a_name);
+                if (!m || m->group == "divine" || g_dead.contains(Util::Lower(m->name)) || !seen.insert(Util::Lower(m->name)).second) return;
+                readers.push_back(m->name);
+            };
+            for (auto it = posts.rbegin(); it != posts.rend() && readers.size() < 7; ++it) {
+                if (!(*it)->player && !(*it)->who.empty()) add((*it)->who);
+            }
+            for (const auto* p : posts) {
+                const auto low = Util::Lower(p->text);
+                for (const auto& m : g_roster) {
+                    if (readers.size() >= 9) break;
+                    if (Names(low, m.name)) add(m.name);
+                }
+            }
+            for (const auto& name : PartyNames()) add(name);
+            std::vector<const Member*> rest;
+            for (const auto& m : g_roster) rest.push_back(&m);
+            static std::mt19937 rng{ std::random_device{}() };
+            std::shuffle(rest.begin(), rest.end(), rng);
+            for (const auto* m : rest) {
+                if (readers.size() >= 13) break;
+                add(m->name);
+            }
+            if (Rand(0.0f, 1.0f) < 0.15f) {
+                for (const auto* m : rest) {
+                    if (m->group == "divine") {
+                        readers.push_back(m->name);
+                        break;
+                    }
+                }
+            }
+            json jposts = json::array(), jreaders = json::array();
+            int n = 0;
+            for (const auto* p : posts) {
+                ids.push_back(p->id);
+                std::string text = Readable(*p);
+                if (text.size() > 220) text = text.substr(0, 220) + "...";
+                const auto who = p->player ? Util::PlayerName() : p->who.empty() ? std::string("The Network") : p->who;
+                jposts.push_back({ { "n", ++n }, { "who", who }, { "about", p->subjects }, { "badge", p->player ? std::string{} : badgeLabel(p->who) },
+                    { "flare", Flare::TierName(FlareTierOf(p->player ? std::string{} : who)) }, { "type", TypeTag(p->type.empty() ? "chat" : p->type) },
+                    { "text", text }, { "likes", p->likes }, { "dislikes", p->dislikes } });
+            }
+            for (const auto& r : readers) {
+                const auto* m = MemberOf(r);
+                jreaders.push_back({ { "name", r }, { "role", m ? m->role.substr(0, 90) : std::string{} }, { "badge", badgeLabel(r) },
+                    { "flare", Flare::TierName(FlareTierOf(r)) } });
+            }
+            ctx = { { "player_name", Util::PlayerName() }, { "posts", jposts }, { "readers", jreaders } };
+        }
+        if (readers.empty()) return;
+        g_reacting = true;
+        std::thread([ctx = std::move(ctx), ids = std::move(ids), readers = std::move(readers)]() {
+            const auto variantValue = Config::Get("wcVariant");
+            auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
+            if (variant.empty()) variant = kVariant;
+            logger::info("World chat: reactions turn ({} posts, {} readers)", ids.size(), readers.size());
+            const bool queued = PublicSendCustomPromptToLLM(kReactPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
+                [ids, readers](const char* a_response, int a_success) {
+                    const std::string text = a_response ? a_response : "";
+                    if (!a_success) {
+                        logger::warn("World chat: the reactions turn failed: {}", text.substr(0, 300));
+                        g_reacting = false;
+                        return;
+                    }
+                    const auto parsed = ParseReactions(text, readers);
+                    std::vector<json> states;
+                    int applied = 0, boosts = 0;
+                    {
+                        std::scoped_lock lock(g_lock);
+                        std::map<std::string, int> perReader;
+                        std::set<std::uint32_t> changed;
+                        std::vector<std::pair<std::string, std::uint32_t>> liked;
+                        for (const auto& [who, n, value] : parsed) {
+                            if (applied >= 24 || n < 1 || n > static_cast<int>(ids.size()) || perReader[who] >= 3) continue;
+                            auto* l = LineById(ids[static_cast<std::size_t>(n - 1)]);
+                            if (!l || OwnPost(*l, who) || ReactionOf(*l, who) != 0) continue;
+                            if (!SetReaction(*l, who, value)) continue;
+                            ++perReader[who];
+                            ++applied;
+                            changed.insert(l->id);
+                            if (value > 0) liked.emplace_back(who, l->id);
+                        }
+                        // Hype: a liker may boost the post, at most once a day each, more likely for the top posts.
+                        if (Flag("wcFlare") && Flag("wcNpcHype")) {
+                            std::vector<int> top;
+                            for (const auto& l : g_log) top.push_back(l.likes);
+                            std::sort(top.rbegin(), top.rend());
+                            const int topLikes = top.size() >= 3 ? top[2] : top.empty() ? 0 : top.back();
+                            const int day = GameDay();
+                            for (const auto& [who, id] : liked) {
+                                auto* l = LineById(id);
+                                const auto* m = MemberOf(who);
+                                if (!l || !m || Flare::HypeSpent(who, day) > 0) continue;
+                                const float chance = l->likes >= std::max(2, topLikes) ? 0.35f : 0.15f;
+                                if (Rand(0.0f, 1.0f) > chance) continue;
+                                const int tier = TierOfMember(*m), left = Flare::HypeLeft(who, tier, day);
+                                std::vector<int> kinds, weights;
+                                for (int k = 0; k < Flare::BoostCount(); ++k) {
+                                    if (Flare::BoostCost(k) > left) break;
+                                    kinds.push_back(k);
+                                    weights.push_back(Flare::BoostCount() - k);   // the plainer, the likelier
+                                }
+                                if (kinds.empty()) continue;
+                                static std::mt19937 rng{ std::random_device{}() };
+                                std::discrete_distribution<int> pick(weights.begin(), weights.end());
+                                const int kind = kinds[static_cast<std::size_t>(pick(rng))];
+                                if (BoostPost(*l, who, tier, kind)) {
+                                    ++boosts;
+                                    changed.insert(id);
+                                    logger::info("World chat: {} hyped post {} with a {} ({} hype)", who, id, Flare::BoostName(kind), Flare::BoostCost(kind));
+                                }
+                            }
+                        }
+                        for (const auto id : changed) {
+                            if (const auto* l = LineById(id)) states.push_back(ReactState(*l));
+                        }
+                    }
+                    logger::info("World chat: reactions turn answered, {} reaction(s), {} boost(s)", applied, boosts);
+                    if (applied == 0) logger::debug("World chat: no usable reactions in: {}", text.substr(0, 400));
+                    PushReacts(states);
+                    g_reacting = false;
+                });
+            if (!queued) {
+                logger::warn("World chat: SkyrimNet did not take the reactions turn (is the template '{}' installed?)", kReactPrompt);
+                g_reacting = false;
+            }
+        }).detach();
     }
 
     // ---- the clock ---------------------------------------------------------------------------------------------
@@ -3103,8 +3804,9 @@ namespace
     // A Prince or a Divine of the channel and the mortal they speak of: the player for a deed of theirs (a quest, a
     // dragon soul), else someone the last news or happenings named, else anyone in the channel, by what they are
     // known for. Game thread.
-    // Who whispers to whom. To you (wcNpcWhispers): mostly someone with a reason (travels with you, whispered with you
-    // before, was written to or about by you in World lately, talked about you, has met you), else anyone. Between two
+    // Who whispers to whom. To you (wcNpcWhispers): only someone with a reason (travels with you, whispered with you
+    // before, was written to or about by you in World lately, talked about you, has met you); nobody else knows you
+    // enough to whisper unasked, so with no such person the whisper goes between two NPCs or not at all. Between two
     // NPCs (wcNpcWhispersBetween): one of the last to write in World, to someone they named or who named them, else
     // another recent writer. Half and half when both are on.
     std::optional<json> PickNpcWhisper()
@@ -3143,18 +3845,11 @@ namespace
                 }
             }
             for (const auto& m : g_met) add(m.name, "has met " + playerName);
-            const Member* who = nullptr;
-            std::string why;
-            if (!cands.empty() && Rand(0.0f, 1.0f) < 0.75f) {
+            if (!cands.empty()) {
                 const auto& c = cands[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(cands.size()) - 0.001f))];
-                who = c.first;
-                why = c.second;
-            } else {
-                auto it = byName.begin();
-                std::advance(it, static_cast<std::ptrdiff_t>(Rand(0.0f, static_cast<float>(byName.size()) - 0.001f)));
-                who = it->second;
+                return json{ { "from", c.first->name }, { "target", playerName }, { "between", false }, { "why", c.second } };
             }
-            return json{ { "from", who->name }, { "target", playerName }, { "between", false }, { "why", why } };
+            if (!betweenOn) return std::nullopt;
         }
         // Between two NPCs.
         std::vector<const Member*> writers;
@@ -3225,7 +3920,9 @@ namespace
             }
         }
         std::string target, deed;
-        if (!playerDeeds.empty() && (others.empty() || Rand(0.0f, 1.0f) < 0.5f)) {
+        // The player's deeds by their share of what happened, at most a third of the time when others did things too.
+        const float yours = others.empty() ? 1.0f : std::min(0.33f, static_cast<float>(playerDeeds.size()) / static_cast<float>(playerDeeds.size() + others.size()));
+        if (!playerDeeds.empty() && Rand(0.0f, 1.0f) < yours) {
             target = player;
             deed = playerDeeds.back();
         } else if (!others.empty()) {
@@ -3326,7 +4023,36 @@ namespace
             }
         }
         if (On()) Pictures::Tick(s_pictureWanted);
-        static Clock::time_point s_badgesAt{}, s_flareNoticeAt{};
+        if (On() && g_worldReady.load()) {
+            FlushKills();
+            FlushSeen();
+            bool react = false;
+            {
+                std::scoped_lock lock(g_lock);
+                const float minutes = Num("wcReactMinutes");
+                if (!Flag("wcReactions") || minutes <= 0.0f) g_nextReactions = Clock::time_point::max();
+                else if (g_nextReactions == Clock::time_point::max()) ScheduleReactions(Rand(60.0f, 120.0f));
+                else if (now >= g_nextReactions && !g_reacting.load()) {
+                    react = true;
+                    g_nextReactions = now + std::chrono::duration_cast<Clock::duration>(Seconds(minutes * 60.0f * Rand(0.8f, 1.2f)));
+                }
+            }
+            if (react && Available()) StartReactions();
+        }
+        static Clock::time_point s_badgesAt{}, s_flareNoticeAt{}, s_youAt{};
+        if (now >= s_youAt && g_worldReady.load()) {   // the player's panel: sent again when anything on it changed
+            s_youAt = now + 3s;
+            static std::string s_lastYou;
+            std::string you;
+            {
+                std::scoped_lock lock(g_lock);
+                you = Util::Dump(YouState());
+            }
+            if (you != s_lastYou) {
+                s_lastYou = you;
+                if (auto* host = Hosts::Get()) host->Call("cbYou", you);
+            }
+        }
         if (now >= s_badgesAt) {   // the player's own factions, as they join them
             s_badgesAt = now + 30s;
             Flare::SaveColorsIfDue(false);
@@ -3368,7 +4094,7 @@ namespace
         }
         for (const auto& p : due) {
             Post(p.line);
-            CreditLine(p.line);
+            NoteSeen(p.line, p.kind);
             AfterPosted(p, now);
             if (p.kind == "asked" && !p.line.with.empty()) RememberNpcWhisper({ p.line });
         }
@@ -3519,7 +4245,13 @@ namespace
                         r["flare"] = tier;
                         r["fx"] = Flare::FxOf(m.name) % static_cast<int>(std::max<std::size_t>(1, Flare::FxNames(tier).size()));
                     }
+                    if (m.group != "divine") {   // for the card on their name
+                        r["renown"] = Flare::Renown(m.name);
+                        const auto got = Flare::ReceivedOf(m.name, GameDay());
+                        if (got.value("likes", 0) || got.value("dislikes", 0) || got.value("hype", 0)) r["received"] = got;
+                    }
                 }
+                if (const auto av = Pictures::AvatarOf(m.name); !av.empty()) r["avatar"] = av;
                 roster.push_back(std::move(r));
                 seen.insert(Util::Lower(m.name));
             }
@@ -3532,20 +4264,21 @@ namespace
         auto ignored = Config::Get("wcRemoved");
         if (!ignored.is_array()) ignored = json::array();
         if (auto* host = Hosts::Get()) {
-            json you = { { "flare", 0 }, { "badges", json::array() } };
+            json you;
+            std::vector<json> reacts;
             {
                 std::scoped_lock lock(g_lock);
-                if (Flag("wcFlare")) {
-                    const int tier = PlayerTier();
-                    you["flare"] = tier;
-                    const int count = static_cast<int>(std::max<std::size_t>(1, Flare::FxNames(tier).size()));
-                    you["fx"] = std::clamp(static_cast<int>(Num("wcFlareFx")) - 1, 0, count - 1);
+                you = YouState();
+                for (const auto& l : g_log) {
+                    if (l.id && (l.likes || l.dislikes || !l.boostedBy.empty())) reacts.push_back(ReactState(l));
                 }
-                for (const auto& b : g_playerBadges) you["badges"].push_back(b);
             }
             host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead },
                                                     { "npcWhispers", Flag("wcNpcWhispersBetween") }, { "badges", Flare::BadgeCatalog() },
-                                                    { "showBadges", Flag("wcBadges") }, { "you", you } }));
+                                                    { "showBadges", Flag("wcBadges") }, { "you", you }, { "boosts", BoostCatalog() },
+                                                    { "reactions", Flag("wcFlare") && Flag("wcReactions") },
+                                                    { "panel", { { "show", Flag("wcPanel") }, { "side", Config::Get("wcPanelSide").is_string() ? Config::Get("wcPanelSide").get<std::string>() : std::string("right") } } } }));
+            PushReacts(reacts);
             Flare::SaveColorsIfDue(false);
         }
     }
@@ -3661,6 +4394,7 @@ namespace WorldChat
             Chat::Add(Chat::kWorld, l.who, l.text, WorldTarget(l), true);
         }
         for (const auto& l : whispers) Chat::Add(Chat::kWhisper, WhisperSpeaker(l), l.text, WhisperTarget(l), true);
+        Util::RunOnGameThread([]() { RegisterDeedSinks(); });
         EnsureKnowledge();
         CheckDead();
         PushPage();
@@ -3678,6 +4412,7 @@ namespace WorldChat
         if (type.empty()) type = "chat";
         const Line line{ Util::PlayerName(), text, true, "", "", type };
         Post(line);
+        NoteSeen(line, "player");
         logger::debug("World chat: you wrote {} chars", text.size());
         if (!Available()) {
             Chat::System("World chat needs SkyrimNet: nobody can answer.");
@@ -3687,11 +4422,49 @@ namespace WorldChat
         std::scoped_lock lock(g_lock);
         g_playerText += (g_playerText.empty() ? "" : "\n") + std::string("[") + TypeTag(type) + "] " + text;
         g_playerTurnAt = Clock::now() + 2s;
+        if (Flag("wcReactions")) ScheduleReactions(Rand(40.0f, 80.0f));   // people react to what you post
     }
 
     bool Enabled() { return On(); }
 
     void PushPage() { PushPageNow(); }
+
+    void PlayerReacts(const std::string& a_arg)
+    {
+        json a;
+        try { a = json::parse(a_arg); } catch (...) { return; }
+        const auto id = a.value("id", 0u);
+        const auto r = a.value("r", std::string{});
+        const int kind = a.value("b", 0);
+        std::string note;
+        json state;
+        {
+            std::scoped_lock lock(g_lock);
+            auto* l = LineById(id);
+            if (!l) note = "That post is too old to react to.";
+            else if (OwnPost(*l, "")) note = "You can't react to your own post or news about you.";
+            else if (!Flag("wcFlare") || !Flag("wcReactions")) note = "Reactions are off (SNChatbox > World chat > Flare).";
+            else if (r == "like" || r == "dislike") {
+                int v = r == "like" ? 1 : -1;
+                if (ReactionOf(*l, "") == v) v = 0;   // a second click takes it back
+                SetReaction(*l, "", v);
+            } else if (r == "boost") {
+                const int k = std::clamp(kind, 0, Flare::BoostCount() - 1);
+                if (!BoostPost(*l, "", PlayerTier(), k)) {
+                    note = std::format("Not enough hype left today for a {} ({} hype; {} left of {}).", Flare::BoostName(k), Flare::BoostCost(k),
+                        Flare::HypeLeft("", PlayerTier(), GameDay()), Flare::HypeDaily(PlayerTier()));
+                } else {
+                    logger::info("World chat: you hyped post {} with a {}", id, Flare::BoostName(k));
+                }
+            }
+            if (l) {
+                state = ReactState(*l);
+                state["hype"] = HypeState();
+            }
+        }
+        if (!note.empty()) Chat::System(note);
+        if (!state.is_null()) PushReacts({ state });
+    }
 
     json FlareStatus()
     {
@@ -3704,6 +4477,7 @@ namespace WorldChat
         out["title"] = Flare::TierName(tier);
         out["next"] = Flare::NextNeed(renown + standing);
         out["ladder"] = Flare::Ladder();
+        out["hype"] = HypeState();
         out["fx"] = Flare::FxNames(tier);
         const auto catalog = Flare::BadgeCatalog();
         json badges = json::array();
@@ -3755,7 +4529,9 @@ namespace WorldChat
             Chat::System("You are ignoring " + to + ". Unignore them to whisper.");
             return;
         }
-        Post({ Util::PlayerName(), text, true, GroupOf(to), to });
+        const Line whisper{ Util::PlayerName(), text, true, GroupOf(to), to };
+        Post(whisper);
+        NoteSeen(whisper, "player");
         logger::debug("World chat: you whispered {} ({} chars)", to, text.size());
         if (!Available()) {
             Chat::System("World chat needs SkyrimNet: nobody can answer.");
@@ -3833,7 +4609,9 @@ namespace WorldChat
     void OnSetting(const std::string& a_key)
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
-        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween" || a_key == "wcBadges" || a_key == "wcFlare" || a_key == "wcFlareFx") PushPage();
+        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween" || a_key == "wcBadges" || a_key == "wcFlare" ||
+            a_key == "wcFlareFx" || a_key == "wcPanel" || a_key == "wcPanelSide" || a_key == "wcReactions")
+            PushPage();
         // A new timer, but never later than the one already running (only switching one off puts it off): turning the
         // news down to 2 minutes should not wait out what was left of the old 8.
         const auto sooner = [](Clock::time_point& a_next, void (*a_schedule)()) {
@@ -3986,6 +4764,18 @@ namespace WorldChat
             for (const auto& l : g_log) {
                 json e = { { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group }, { "type", l.type } };
                 if (!l.pic.empty()) e["pic"] = l.pic;
+                if (l.id) e["id"] = l.id;
+                if (!l.subjects.empty()) e["subjects"] = l.subjects;
+                if (!l.reacts.empty()) {
+                    json r = json::array();
+                    for (const auto& [n, v] : l.reacts) r.push_back({ n, v });
+                    e["reacts"] = r;
+                }
+                if (!l.boostedBy.empty()) {
+                    json b = json::array();
+                    for (const auto& [n, k] : l.boostedBy) b.push_back({ n, k });
+                    e["boosted"] = b;
+                }
                 log.push_back(std::move(e));
             }
             for (const auto& e : g_events) events.push_back(e);
@@ -3998,7 +4788,8 @@ namespace WorldChat
             json questAds = json::array();
             for (const auto& [id, qa] : g_questAds) questAds.push_back({ { "quest", id }, { "count", qa.count } });
             j = { { "log", log }, { "events", events }, { "met", met }, { "dead", json(g_dead) }, { "whispers", whispers },
-                { "lastWhisperFrom", g_lastWhisperFrom }, { "questAds", questAds }, { "renown", Flare::Save() } };
+                { "lastWhisperFrom", g_lastWhisperFrom }, { "questAds", questAds }, { "renown", Flare::Save() },
+                { "hype", Flare::SaveHype() }, { "received", Flare::SaveReceived() }, { "nextPost", g_nextPostId } };
         }
         const auto text = Util::Dump(j);
         if (!a_intfc->OpenRecord(kRecord, kRecordVersion)) return;
@@ -4021,9 +4812,28 @@ namespace WorldChat
                 std::scoped_lock lock(g_lock);
                 g_log.clear();
                 for (const auto& l : j.value("log", json::array())) {
-                    g_log.push_back({ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}),
-                        "", l.value("type", std::string{}), l.value("pic", std::string{}) });
+                    Line line{ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}),
+                        "", l.value("type", std::string{}), l.value("pic", std::string{}) };
+                    line.id = l.value("id", 0u);
+                    for (const auto& s : l.value("subjects", json::array())) {
+                        if (s.is_string()) line.subjects.push_back(s.get<std::string>());
+                    }
+                    for (const auto& r : l.value("reacts", json::array())) {   // counts follow from who gave them
+                        if (!r.is_array() || r.size() != 2 || !r[0].is_string() || !r[1].is_number_integer()) continue;
+                        const int v = r[1].get<int>() > 0 ? 1 : -1;
+                        line.reacts.emplace_back(r[0].get<std::string>(), v);
+                        (v > 0 ? line.likes : line.dislikes)++;
+                    }
+                    for (const auto& b : l.value("boosted", json::array())) {
+                        if (!b.is_array() || b.size() != 2 || !b[0].is_string() || !b[1].is_number_integer()) continue;
+                        const int k = std::clamp(b[1].get<int>(), 0, Flare::BoostCount() - 1);
+                        line.boostedBy.emplace_back(b[0].get<std::string>(), k);
+                        ++line.boosts[k];
+                    }
+                    g_log.push_back(std::move(line));
                 }
+                g_nextPostId = std::max<std::uint32_t>(j.value("nextPost", 1u), 1u);
+                for (const auto& l : g_log) g_nextPostId = std::max(g_nextPostId, l.id + 1);
                 g_events.clear();
                 for (const auto& e : j.value("events", json::array())) {
                     if (e.is_string()) g_events.push_back(e.get<std::string>());
@@ -4046,6 +4856,8 @@ namespace WorldChat
                 }
                 g_lastWhisperFrom = j.value("lastWhisperFrom", std::string{});
                 Flare::Load(j.value("renown", json::object()));
+                Flare::LoadHype(j.value("hype", json::object()));
+                Flare::LoadReceived(j.value("received", json::object()));
                 g_questAds.clear();
                 for (const auto& q : j.value("questAds", json::array())) {
                     RE::FormID id = q.value("quest", 0u), resolved = 0;
@@ -4072,6 +4884,10 @@ namespace WorldChat
         g_whisperQueue.clear();
         g_lastWhisperFrom.clear();
         g_questAds.clear();
+        g_nextPostId = 1;
+        g_kills.clear();
+        g_clearedSeen.clear();
+        g_questsDone.clear();
         Flare::Clear();
     }
 }

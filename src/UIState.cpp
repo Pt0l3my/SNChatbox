@@ -235,6 +235,8 @@ namespace UIState
                 logger::warn("page sent a whisper that is not JSON");
             }
             if (Config::CloseAfterSend()) Close();
+        } else if (command == "wcreact") {
+            WorldChat::PlayerReacts(arg);
         } else if (command == "wcignore") {
             WorldChat::Ignore(arg);
         } else if (command == "wcunignore") {

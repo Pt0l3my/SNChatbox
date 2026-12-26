@@ -3,7 +3,7 @@
    :code:. #}
 {% if render_mode == "user" and length(default(flare, [])) > 0 %}
 
-Flare (renown that makes a name burn in the hum, ten degrees from Kindled to Et'Ada): {% for f in flare %}{{ f.name }}{{ " (" }}{{ f.tier }}{{ ")" }}{% if not loop.is_last %}{{ ", " }}{% endif %}{% endfor %}. It is earned by renown and standing, never bought. Nobody keeps talking about it; now and then someone is proud of theirs, envies another's or teases about it.
+Flare (renown that makes a name burn in the hum, ten degrees from Kindled to Et'Ada): {% for f in flare %}{{ f.name }}{{ " (" }}{{ f.tier }}{{ ")" }}{% if not loop.is_last %}{{ ", " }}{% endif %}{% endfor %}. It is earned by renown and standing, never bought: renown comes from others liking (resonance) or disliking (dissonance) a post, from hype boosts (a Spark up to a Thu'um) and from deeds the Network tells of. Nobody keeps talking about it; now and then someone is proud of theirs, envies another's, begs for hype or teases about it.
 {% if length(default(flared, [])) > 0 and length(default(flare_emojis, [])) > 0 %}
 Only {{ join(flared, ", ") }} can send the Dwemer glyphs, written exactly as the code between colons: {% for e in flare_emojis %}:{{ e.code }}: ({{ e.meaning }}){% if not loop.is_last %}{{ ", " }}{% endif %}{% endfor %}. They are rare and count as their emoji: at most one in a message, and only when it stresses something.
 {% endif %}

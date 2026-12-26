@@ -65,9 +65,9 @@ check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf th
       "\n## Chat types\n", "- [Trade]: buying, selling", "- [LFM]: looking for more", "is always [Trade], never [Chat], even in the middle of a [Chat] conversation.\n", "\n[Type] Name: message\n", "Answers keep the chat type",
       "Never post a message that is already in the channel", "Subjects do not drag on", "Famous lines and catchphrases",
       "Spread the talk across the whole list", "a reply takes the type of the message it answers", "No slang word comes twice in one answer", "\n## Using slang\n", "poggers", "sadge", "copium",
-      "Dragonborn is at Whiterun.", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
+      "Nobody else in the channel knows where Dragonborn is or what Dragonborn is doing.\n", "one voice among many here, not the centre of the channel", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
       "<speech_style profile of 12345678901234567>", "Dwemer resonators", "carried by the Dwemer machinery beneath Skyrim", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
-      absent=["brainrot", "No modern slang", "No emojis.", "## Text faces", "more; those who matter", "Also in the channel", "Talked most lately", "RENDER ERROR"])
+      absent=["Dragonborn is at Whiterun", "at Whiterun", "brainrot", "No modern slang", "No emojis.", "## Text faces", "more; those who matter", "Also in the channel", "Talked most lately", "RENDER ERROR"])
 check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannered Mare", "to": "Ulfric Stormcloak"},
       whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
       want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
@@ -146,16 +146,17 @@ check("no hashtags", ctx(styles={"hashtags": False}), absent=["## Hashtags"])
 check("emojis: emphasis only", ctx(), want=["\n## Emojis\nAn emoji is for emphasis, never decoration: it stands right after the word or the feeling it stresses, wherever that is in the message",
       "no two messages in a row end with one, and no pair of emojis tacked on at the end. The proud, the stiff and the old rarely use them. Ordinary ones (", ":sweetroll: ("])
 check("party and nearby", ctx(party=["Lydia", "Mjoll the Lioness"], nearby=["Hulda", "Ysolda"]),
-      want=["Travelling with Dragonborn right now, together in the same place: Lydia, Mjoll the Lioness. They are side by side on the road",
-            "no asking where the other is.\nAlso close to Dragonborn: Hulda, Ysolda.\n"])
-check("no party, nobody near", ctx(), absent=["Travelling with", "Also close to"])
+      want=["Travelling with Dragonborn right now, together in the same place (Whiterun): Lydia, Mjoll the Lioness. They are side by side on the road",
+            "no asking where the other is.\nAlso close to Dragonborn: Hulda, Ysolda.\nNobody else in the channel knows where Dragonborn is"])
+check("nearby only", ctx(nearby=["Hulda"]), want=["Also close to Dragonborn at Whiterun: Hulda.\nNobody else in the channel knows where Dragonborn is"])
+check("no party, nobody near", ctx(), absent=["Travelling with", "Also close to", "Whiterun."])
 check("npc whisper to you", ctx(trigger={"kind": "npcwhisper", "text": "", "to": "Ysolda", "ad": {"from": "Ysolda", "target": "Dragonborn", "between": False, "why": "has met Dragonborn"}},
       speakers=["Klimmek"], whispers=[{"who": "Ysolda", "text": "psst"}]),
       want=["This is a whisper, not World: Ysolda whispers privately to Dragonborn, unasked, and nobody else sees it.\nTheir whispers so far (newest last):\n[Ysolda]: psst\n",
-            "It comes from what Ysolda knows of Dragonborn and wants (Ysolda has met Dragonborn): a tip,", "Write exactly one short message, as\nYsolda: message\n"],
+            "It comes from what Ysolda actually knows of Dragonborn and wants (Ysolda has met Dragonborn), never from where Dragonborn is or what Dragonborn is doing right now, which only those travelling with Dragonborn or close by know: a tip,", "Write exactly one short message, as\nYsolda: message\n"],
       absent=["This time the messages come from", "Ysolda whispers privately to Dragonborn, and"])
 check("npc whisper, no reason", ctx(trigger={"kind": "npcwhisper", "text": "", "to": "Ysolda", "ad": {"from": "Ysolda", "target": "Dragonborn", "between": False, "why": ""}}),
-      want=["It comes from what Ysolda knows of Dragonborn and wants: a tip,"])
+      want=["It comes from what Ysolda actually knows of Dragonborn and wants, never from where Dragonborn is"])
 check("npc whisper between", ctx(trigger={"kind": "npcwhisper", "text": "", "to": "Ysolda", "ad": {"from": "Ysolda", "target": "Klimmek", "between": True, "why": ""}}),
       want=["Ysolda whispers privately to Klimmek, and nobody else sees it.\n", "Klimmek whispers back in their own way. Write exactly two short messages, as\nYsolda: message\nKlimmek: answer\n"],
       absent=["unasked"])
@@ -176,7 +177,7 @@ check("flare with glyphs", ctx(flare=[{"name": "Balgruuf the Greater", "tier": "
 check("flare without glyphs", ctx(flare=[{"name": "Dragonborn", "tier": "Kindled"}], flared=[], flare_emojis=[]),
       want=["Flare (renown that makes a name burn in the hum", "Dragonborn (Kindled)"], absent=["can send the Dwemer glyphs"])
 check("no flare", ctx(), absent=["Flare (renown", "can send the Dwemer glyphs"])
-check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
+check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn to answer Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])
 check("brainrot only", ctx(styles={"wow": False, "brainrot": True}), want=["## Chat language: brainrot", "skibidi", "soygoi", "## Using slang", "rent free"],
@@ -234,5 +235,32 @@ for f in sorted(os.listdir(SUBDIR)):
         failed += 1
         print("FAIL", f, "does not check render_mode ==", mode)
 
+# The reactions prompt (snchatbox_world_reactions.prompt): posts and readers in, "Name: like N" lines out.
+TPL_R = os.path.join(PROMPTS, "snchatbox_world_reactions.prompt")
+RCTX = {"player_name": "Dragonborn",
+        "posts": [{"n": 1, "who": "Ulfric Stormcloak", "about": [], "badge": "Stormcloaks", "flare": "Aetherium", "type": "Chat",
+                   "text": "Skyrim belongs to the Nords", "likes": 2, "dislikes": 1},
+                  {"n": 2, "who": "The Network", "about": ["Lydia"], "badge": "", "flare": "", "type": "News",
+                   "text": "Lydia slew a frost troll in Bleak Falls Barrow (+5 renown).", "likes": 0, "dislikes": 0},
+                  {"n": 3, "who": "Belethor", "about": [], "badge": "", "flare": "", "type": "Trade", "text": "WTS everything", "likes": 0, "dislikes": 0}],
+        "readers": [{"name": "Galmar Stone-Fist", "role": "Stormcloak housecarl", "badge": "Stormcloaks", "flare": "Heartsung"},
+                    {"name": "Nazeem", "role": "", "badge": "", "flare": ""}]}
+def check_r(name, c, want=(), absent=()):
+    global passed, failed
+    p = os.path.join(tmp, "r.json"); json.dump(c, open(p, "w"))
+    for trim, nl in ((False, False), (True, False), (False, True), (True, True)):
+        r = subprocess.run([H, TPL_R, p] + (["trim"] if trim else []) + (["nl"] if nl else []), capture_output=True, text=True, timeout=10)
+        bad = [x for x in want if x not in r.stdout] + [x for x in absent if x in r.stdout]
+        if r.returncode == 0 and not bad: passed += 1
+        else:
+            failed += 1
+            print(f"FAIL {name} (trim={trim}, nl={nl}) rc={r.returncode} missing/present: {bad}\n---\n{r.stdout[:2500]}\n---")
+check_r("reactions", RCTX,
+        want=["\n#1 Ulfric Stormcloak [Stormcloaks]: Skyrim belongs to the Nords (2 likes, 1 dislikes so far)\n",
+              "\n#2 [News] The Network (about Lydia): Lydia slew a frost troll in Bleak Falls Barrow (+5 renown).\n",
+              "\n#3 [Trade] Belethor: WTS everything\n",
+              "\n- Galmar Stone-Fist, Stormcloak housecarl [Stormcloaks]\n", "\n- Nazeem\n", "Readers (Dragonborn is not among them):",
+              "Name: like N\nName: dislike N\n", "[ system ]", "[ user ]"],
+        absent=["{{", "{%"])
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

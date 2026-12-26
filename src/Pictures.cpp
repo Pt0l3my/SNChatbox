@@ -441,6 +441,164 @@ namespace
         }
     }
 
+    // ---- Avatars ---------------------------------------------------------------------------------------------------
+    // One portrait of each person, the player and the channel's people near them: Phantasm draws their head and
+    // shoulders on their own on a transparent ground (Portrait); it is saved as avatars/<slug>.png beside the page,
+    // for the box's avatars (the player's panel, the cards on names).
+    std::filesystem::path AvatarFolder() { return GameFolder() / L"Data" / L"Magelight" / L"SNChatbox" / L"avatars"; }
+    std::set<std::string> g_avatars;   // slugs with a file
+    std::map<std::string, Clock::time_point> g_avatarRetry;
+    std::uint32_t g_avatarRequest = 0;
+    bool g_avatarPending = false;
+    std::string g_avatarName;
+    Clock::time_point g_avatarAsked{}, g_nextAvatar{};
+
+    bool AvatarsOn()
+    {
+        const auto v = Config::Get("wcAvatars");
+        return (!v.is_boolean() || v.get<bool>()) && Config::Get("worldChat") != json(false);
+    }
+    void LoadAvatars()
+    {
+        std::error_code ec;
+        for (const auto& e : std::filesystem::directory_iterator(AvatarFolder(), ec)) {
+            if (e.path().extension() == L".png") g_avatars.insert(e.path().stem().string());
+        }
+    }
+    float ToLinear(std::uint8_t a_c)
+    {
+        const float c = a_c / 255.0f;
+        return c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+    }
+    std::uint8_t ToSrgb(float a_lin)
+    {
+        a_lin = std::clamp(a_lin, 0.0f, 1.0f);
+        const float c = a_lin <= 0.0031308f ? a_lin * 12.92f : 1.055f * std::pow(a_lin, 1.0f / 2.4f) - 0.055f;
+        return static_cast<std::uint8_t>(std::lround(c * 255.0f));
+    }
+    void OnAvatarStill(const PHANTASM_API::Still* a_still, void*)
+    {
+        if (!a_still) return;
+        std::string name;
+        std::vector<std::uint8_t> rgba;
+        int w = 0, h = 0;
+        {
+            std::scoped_lock lock(g_mx);
+            if (!g_avatarPending || a_still->requestId != g_avatarRequest) return;
+            g_avatarPending = false;
+            name = g_avatarName;
+            if (!a_still->ok || !a_still->rgba || !a_still->width || !a_still->height) {
+                g_avatarRetry[Util::Lower(name)] = Clock::now() + 30min;
+                logger::info("Pictures: no avatar of {} ({})", name, a_still->reason ? a_still->reason : "");
+                return;
+            }
+            // Drawn in the classic pose (skins not yet bound to the skeleton): asked again in a while, as Phantasm advises.
+            if (a_still->size >= offsetof(PHANTASM_API::Still, classicPose) + sizeof(bool) && a_still->classicPose) {
+                g_avatarRetry[Util::Lower(name)] = Clock::now() + 2min;
+                logger::info("Pictures: {}'s avatar came in the classic pose; taken again later", name);
+                return;
+            }
+            w = static_cast<int>(a_still->width);
+            h = static_cast<int>(a_still->height);
+            rgba.assign(a_still->rgba, a_still->rgba + static_cast<std::size_t>(w) * h * 4);
+        }
+        std::thread([rgba = std::move(rgba), w, h, name]() {
+            // Half the size, averaged in linear light (premultiplied, as it comes), then straight alpha in sRGB.
+            const int ow = w / 2, oh = h / 2;
+            std::vector<std::uint8_t> out(static_cast<std::size_t>(ow) * oh * 4);
+            for (int y = 0; y < oh; ++y) {
+                for (int x = 0; x < ow; ++x) {
+                    float c[3] = { 0, 0, 0 }, a = 0;
+                    for (int dy = 0; dy < 2; ++dy) {
+                        for (int dx = 0; dx < 2; ++dx) {
+                            const auto* p = &rgba[(static_cast<std::size_t>(y * 2 + dy) * w + (x * 2 + dx)) * 4];
+                            for (int k = 0; k < 3; ++k) c[k] += ToLinear(p[k]);
+                            a += p[3] / 255.0f;
+                        }
+                    }
+                    auto* o = &out[(static_cast<std::size_t>(y) * ow + x) * 4];
+                    a /= 4.0f;
+                    for (int k = 0; k < 3; ++k) o[k] = a > 0.001f ? ToSrgb(c[k] / 4.0f / a) : 0;
+                    o[3] = static_cast<std::uint8_t>(std::lround(std::clamp(a, 0.0f, 1.0f) * 255.0f));
+                }
+            }
+            std::vector<std::uint8_t> png;
+            const auto put = [](void* ctx, void* data, int size) {
+                auto* v = static_cast<std::vector<std::uint8_t>*>(ctx);
+                v->insert(v->end(), static_cast<std::uint8_t*>(data), static_cast<std::uint8_t*>(data) + size);
+            };
+            const auto slug = Slug(name);
+            bool written = false;
+            if (stbi_write_png_to_func(put, &png, ow, oh, 4, out.data(), ow * 4)) {
+                try {
+                    std::filesystem::create_directories(AvatarFolder());
+                    std::ofstream file(AvatarFolder() / std::filesystem::path(slug + ".png"), std::ios::binary | std::ios::trunc);
+                    file.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+                    written = file.good();
+                } catch (...) {}
+            }
+            if (written) {
+                {
+                    std::scoped_lock lock(g_mx);
+                    g_avatars.insert(slug);
+                }
+                logger::info("Pictures: avatar of {} saved ({} KB)", name, png.size() / 1024);
+                WorldChat::PushPage();
+            } else {
+                logger::warn("Pictures: the avatar of {} could not be saved", name);
+            }
+        }).detach();
+    }
+    // g_mx held, game thread: one portrait at a time, the player's first, then the nearest of the channel's people.
+    void AvatarTick(const std::unordered_set<std::string>& a_wanted)
+    {
+        const auto now = Clock::now();
+        if (!AvatarsOn() || now < g_nextAvatar) return;
+        if (g_avatarPending && now - g_avatarAsked < 30s) return;
+        g_avatarPending = false;
+        g_nextAvatar = now + 12s;
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* lists = RE::ProcessLists::GetSingleton();
+        if (!player || !lists || player->IsInCombat()) return;
+        if (auto* ui = RE::UI::GetSingleton(); ui && ui->GameIsPaused()) return;
+        const auto ok = [&](const std::string& a_name) {
+            const auto it = g_avatarRetry.find(Util::Lower(a_name));
+            return !g_avatars.contains(Slug(a_name)) && (it == g_avatarRetry.end() || now >= it->second);
+        };
+        RE::Actor* pick = nullptr;
+        std::string name = Util::PlayerName();
+        if (player->Is3DLoaded() && ok(name)) pick = player;
+        if (!pick) {
+            const auto here = player->GetPosition();
+            float best = 4000.0f;
+            for (auto& handle : lists->highActorHandles) {
+                auto actor = handle.get();
+                if (!actor || actor->IsDead() || actor->IsInCombat() || !actor->Is3DLoaded()) continue;
+                const char* raw = actor->GetName();
+                if (!raw || !*raw) continue;
+                const auto n = Util::GameText(raw);
+                if (!a_wanted.contains(Util::Lower(n)) || !ok(n)) continue;
+                const float d = here.GetDistance(actor->GetPosition());
+                if (d < best) {
+                    best = d;
+                    pick = actor.get();
+                    name = n;
+                }
+            }
+        }
+        if (!pick) return;
+        const auto r = g_api->RequestStillHinted(g_client, pick->GetFormID(), 384, 384, PHANTASM_API::Framing::Portrait,
+            "aim=face;zoom=1.25;lighting=studio", &OnAvatarStill, nullptr, &g_avatarRequest);
+        if (r == PHANTASM_API::Result::Ok) {
+            g_avatarPending = true;
+            g_avatarName = name;
+            g_avatarAsked = now;
+            logger::info("Pictures: taking {}'s avatar", name);
+        } else {
+            g_avatarRetry[Util::Lower(name)] = now + 10min;
+        }
+    }
+
     // Game thread: the nearest NPC of the channel, in sight, with room for pictures (your followers first).
     std::optional<std::pair<RE::Actor*, std::string>> Candidate(const std::unordered_set<std::string>& a_wanted)
     {
@@ -483,6 +641,7 @@ namespace Pictures
         LoadCatalog();
         MoveOldPictures();
         LoadIndex();
+        LoadAvatars();
         auto* module = ::GetModuleHandleW(L"Phantasm.dll");
         auto* get = module ? reinterpret_cast<PHANTASM_API::RequestPluginAPIFn>(::GetProcAddress(module, "RequestPluginAPI")) : nullptr;
         const auto* api = get ? static_cast<const PHANTASM_API::Interface1*>(get(PHANTASM_API::kInterface1)) : nullptr;
@@ -525,6 +684,7 @@ namespace Pictures
         }
         switch (g_s.step) {
         case Step::Idle:
+            AvatarTick(a_wanted);
             if (!On() || g_catalog.empty() || now < g_nextLook || g_writing.load() > 2) return;
             g_nextLook = now + 20s;
             if (auto* ui = RE::UI::GetSingleton(); ui && ui->GameIsPaused()) return;
@@ -654,6 +814,29 @@ namespace Pictures
             g_retryAt[key] = Clock::now() + std::chrono::hours(1);   // not straight back
             SaveIndex();
         }
+    }
+
+    std::string AvatarOf(const std::string& a_name)
+    {
+        std::scoped_lock lock(g_mx);
+        const auto slug = Slug(a_name);
+        return g_avatars.contains(slug) ? "avatars/" + slug + ".png" : std::string{};
+    }
+
+    void ForgetAvatars()
+    {
+        std::scoped_lock lock(g_mx);
+        std::error_code ec;
+        for (const auto& slug : g_avatars) std::filesystem::remove(AvatarFolder() / std::filesystem::path(slug + ".png"), ec);
+        g_avatars.clear();
+        g_avatarRetry.clear();
+        logger::info("Pictures: every avatar is forgotten; they are taken again");
+    }
+
+    std::size_t AvatarCount()
+    {
+        std::scoped_lock lock(g_mx);
+        return g_avatars.size();
     }
 
     void Forget()

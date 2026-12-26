@@ -167,16 +167,22 @@ namespace
                 "get one of theirs at random, kept for good. From Crowned on they move: shines, glints, sparks, embers, "
                 "lightning, halos, comets.");
         }
+        if (const auto hype = s.value("hype", json::object()); hype.is_object()) {
+            Text("Hype today: %d of %d", hype.value("left", 0), hype.value("daily", 0));
+            SameLine();
+            TextDisabled("(a new day, a new measure)");
+        }
         std::string badges;
         for (const auto& b : s.value("badges", json::array())) badges += (badges.empty() ? "" : ", ") + b.get<std::string>();
         Text("Your badges: %s", badges.empty() ? "none (join a guild, a court or an order)" : badges.c_str());
 
         if (TreeNode("The ten tiers###wcFlareLadder")) {
-            TextWrapped("Renown is resonance: each time a name is spoken in the hum, or a deed is told of it, the lattice tunes "
-                        "itself a little more to that voice. A post is +1, being named +2, news about you +3, a Prince or a "
-                        "Divine speaking of you +5; for you also a quest stage +2, a quest done +10 and a dragon soul +15. "
-                        "Standing is where one starts: jarls Crowned, the Emperor and living legends Heartsung, demigods "
-                        "Mythic, the gods and Princes Ascendant, the greatest of them Et'Ada. Mortals stop at Mythic.");
+            TextWrapped("Renown is resonance: the lattice tunes itself to the voices the hum favours. A like on a post is +1 "
+                        "for its writer, a dislike -1, a hype boost its hype / 10 (a Spark +1 up to a Thu'um +50), and deeds "
+                        "told as news earn what they are worth: a troll +4, a giant +6, a dragon priest +12, a quest finished +5 "
+                        "(+3 each for the party), a place cleared +3 (+2), a dragon soul +4. Standing is where one starts: your "
+                        "level x 2, jarls Crowned, the Emperor and living legends Heartsung, demigods Mythic, the gods and "
+                        "Princes Ascendant, the greatest of them Et'Ada. Mortals stop at Mythic.");
             static constexpr const char* kWho[] = { "", "a voice the hum has started to carry", "townsfolk people talk about",
                 "guild members of note; the Dwemer glyphs wake", "courts, guild masters, the great families' heads",
                 "jarls and generals", "claimants to the throne, the war's leaders", "the Emperor, living legends, the eldest dragons",
@@ -531,7 +537,9 @@ namespace
         BeginDisabled(!v.value("wcReactToEvents", true));
         Slider(v, "wcEventCooldown", "At most once every", 0.5f, 15.0f, "%.1f min", false,
             "Events that happen sooner wait and are talked about together.", true);
-        Toggle(v, "wcEventQuests", "Your quests", "Quests you take up, move on or end (misc tasks left out).");
+        Toggle(v, "wcEventQuests", "Your quests",
+            "Quests you finish (misc tasks left out), when Deeds earn renown is off; with it on they are told as deeds. Quests "
+            "you take up or move on are your own business: nobody in the channel hears of them.");
         Toggle(v, "wcEventDragonSouls", "Dragon souls", "Dragon souls you absorb.");
         Toggle(v, "wcEventDeaths", "Deaths (spoilers)",
             "Off: when someone in the channel dies, World chat only says they left the channel, and nobody talks of it. "
@@ -632,6 +640,37 @@ namespace
             "resonator. Jarls start Crowned, the gods and Princes burn at the top. Kept with each save.");
         BeginDisabled(!v.value("wcFlare", true));
         Toggle(v, "wcFlareNotices", "Say when a flare rises", "A yellow Network line: \"Lydia's resonator now burns Burnished (flare 2).\" At most one every 90 seconds.");
+        Toggle(v, "wcReactions", "Likes, dislikes and hype",
+            "Renown comes from what others make of a post, as on Discord: a like (resonance) is +1 for its writer, a dislike "
+            "(dissonance) -1, a hype boost its hype / 10. Hover a World post (box open) and click the face to react; click a "
+            "reaction under a post to add yours. Every few minutes the model reads the last posts and a few people of the "
+            "channel and says who likes or dislikes what, as each would. Posting alone earns nothing.");
+        BeginDisabled(!v.value("wcReactions", true));
+        Slider(v, "wcReactMinutes", "People react every", 1.0f, 15.0f, "%.0f min", false,
+            "How often the people of the channel react (one model turn each time; sooner after you post).");
+        Toggle(v, "wcNpcHype", "They hype posts they like",
+            "Each day (in game) everyone gets hype to boost posts, more for a brighter flare: 50 without a flare, 100 at "
+            "Kindled, up to 1200 at Et'Ada. Someone who likes a post may boost it, at most once a day, more often for the "
+            "top posts. Boosts, plainest to flashiest: Spark 10, Ember 20, Soul Gem 50, Tonal Bolt 100, Aetherium Star 200, "
+            "Thu'um 500 hype; 10 hype make 1 renown.");
+        EndDisabled();
+        Toggle(v, "wcPanel", "Your panel in the chat window",
+            "A narrow panel at one end of the chat window, beside the text (never over it): your avatar and name in your "
+            "flare, your tier and a bar to the next, renown, the likes and hype your posts got today and in all, and your "
+            "hype left today. Hover a name in World for the same card of anyone.");
+        BeginDisabled(!v.value("wcPanel", true));
+        Choice(v, "wcPanelSide", "Panel side", { { "right", "Right" }, { "left", "Left" } }, "Which end of the chat window the panel sits at.");
+        EndDisabled();
+        Toggle(v, "wcAvatars", "Avatars (Phantasm)",
+            "A portrait of you and of each of the channel's people near you, taken once with Phantasm (head and shoulders on "
+            "a transparent ground) and kept in Data/Magelight/SNChatbox/avatars. Without one, a monogram in their colour.");
+        if (Button("Take the avatars again")) Pictures::ForgetAvatars();
+        SameLine();
+        TextDisabled("%zu taken", Pictures::AvatarCount());
+        Toggle(v, "wcDeeds", "Deeds earn renown",
+            "What you, your followers and the channel's people do near you is told as Network news with the renown it earned: "
+            "notable foes slain (trolls, giants, dragon priests, bandit chiefs, named enemies: not dragons), quests finished and "
+            "places cleared (shared with your party), and your dragon souls. Reactions to that news credit whom it is about.");
         FlarePanel();
         EndDisabled();
 
@@ -646,6 +685,11 @@ namespace
         Toggle(v, "wcRemember", "They remember the chat",
             "Each conversation becomes a SkyrimNet memory for those who wrote in it and for your followers, and each "
             "whisper for the one you whispered, so they can bring it up face to face.");
+        Toggle(v, "wcFollowersSee", "Followers see your world chat",
+            "Your followers see what you write in the world chat and what is written to you (answers to your posts, posts "
+            "that name you, whispers either way, news about you): it goes into their recent events in SkyrimNet, theirs and "
+            "yours only, so they know about it when you talk, and they may comment on it on their own (SkyrimNet's Events "
+            "page has a row for it, \"World chat seen\", to turn that down).");
         Toggle(v, "wcAware", "Everyone knows the network exists",
             "SkyrimNet world knowledge: NPCs know Skyrim's notable people share this chat (common folk are not in it).");
         BeginDisabled(!v.value("wcAware", true));

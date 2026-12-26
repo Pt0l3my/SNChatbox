@@ -184,6 +184,15 @@ namespace
 
     // ---- renown --------------------------------------------------------------------------------------------------
     std::map<std::string, int> g_renown;   // lower-case name -> renown (this save); the player under ""
+    std::map<std::string, int> g_hypeSpent;   // lower-case name ("" the player) -> hype spent today
+    int g_hypeDay = -1;
+    // What each person's posts have received: likes, dislikes and hype, today (in game) and in all.
+    struct Received
+    {
+        int likes = 0, dislikes = 0, hype = 0;
+        int dayLikes = 0, dayDislikes = 0, dayHype = 0, day = -1;
+    };
+    std::map<std::string, Received> g_received;   // lower-case name ("" the player)
     std::map<std::string, int> g_tierSeen; // the tier last announced or known
     std::deque<std::pair<std::string, int>> g_tierUps;
 
@@ -450,6 +459,127 @@ namespace Flare
         g_renown.clear();
         g_tierSeen.clear();
         g_tierUps.clear();
+        g_hypeSpent.clear();
+        g_hypeDay = -1;
+        g_received.clear();
+    }
+
+    // ---- Hype ----------------------------------------------------------------------------------------------------
+    // Each day the lattice lends every resonator hype to spend on boosting posts it favours; brighter flares get more.
+    // Ten hype make one renown for the post's writer. Unspent hype does not carry over.
+    constexpr int kHypeDaily[] = { 50, 100, 150, 200, 300, 400, 500, 650, 800, 1000, 1200 };
+    struct BoostKind
+    {
+        const char* id;
+        const char* name;
+        int cost;
+    };
+    // The boosts, plainest to flashiest: the flashier, the more they cost and the more renown they give.
+    constexpr BoostKind kBoosts[] = { { "spark", "Spark", 10 }, { "ember", "Ember", 20 }, { "soulgem", "Soul Gem", 50 },
+        { "bolt", "Tonal Bolt", 100 }, { "aetherstar", "Aetherium Star", 200 }, { "thuum", "Thu'um", 500 } };
+
+    void NewHypeDay(int a_day)   // g_mx held
+    {
+        if (a_day == g_hypeDay) return;
+        g_hypeDay = a_day;
+        g_hypeSpent.clear();
+    }
+
+    int HypeDaily(int a_tier) { return kHypeDaily[std::clamp(a_tier, 0, static_cast<int>(std::size(kHypeDaily)) - 1)]; }
+    int HypeLeft(const std::string& a_name, int a_tier, int a_day)
+    {
+        std::scoped_lock lock(g_mx);
+        NewHypeDay(a_day);
+        const auto it = g_hypeSpent.find(Util::Lower(a_name));
+        return std::max(0, HypeDaily(a_tier) - (it == g_hypeSpent.end() ? 0 : it->second));
+    }
+    int HypeSpent(const std::string& a_name, int a_day)
+    {
+        std::scoped_lock lock(g_mx);
+        NewHypeDay(a_day);
+        const auto it = g_hypeSpent.find(Util::Lower(a_name));
+        return it == g_hypeSpent.end() ? 0 : it->second;
+    }
+    bool SpendHype(const std::string& a_name, int a_tier, int a_day, int a_cost)
+    {
+        std::scoped_lock lock(g_mx);
+        NewHypeDay(a_day);
+        auto& spent = g_hypeSpent[Util::Lower(a_name)];
+        if (HypeDaily(a_tier) - spent < a_cost) return false;
+        spent += a_cost;
+        return true;
+    }
+    int BoostCount() { return static_cast<int>(std::size(kBoosts)); }
+    const char* BoostId(int a_i) { return kBoosts[std::clamp(a_i, 0, BoostCount() - 1)].id; }
+    const char* BoostName(int a_i) { return kBoosts[std::clamp(a_i, 0, BoostCount() - 1)].name; }
+    int BoostCost(int a_i) { return kBoosts[std::clamp(a_i, 0, BoostCount() - 1)].cost; }
+    json SaveHype()
+    {
+        std::scoped_lock lock(g_mx);
+        json spent = json::object();
+        for (const auto& [k, v] : g_hypeSpent) spent[k] = v;
+        return { { "day", g_hypeDay }, { "spent", spent } };
+    }
+    void LoadHype(const json& a_hype)
+    {
+        std::scoped_lock lock(g_mx);
+        g_hypeSpent.clear();
+        g_hypeDay = a_hype.is_object() ? a_hype.value("day", -1) : -1;
+        if (!a_hype.is_object() || !a_hype.contains("spent") || !a_hype["spent"].is_object()) return;
+        for (const auto& [k, v] : a_hype["spent"].items()) {
+            if (v.is_number_integer()) g_hypeSpent[k] = v.get<int>();
+        }
+    }
+
+    void NoteReceived(const std::string& a_name, int a_likes, int a_dislikes, int a_hype, int a_day)
+    {
+        std::scoped_lock lock(g_mx);
+        auto& r = g_received[Util::Lower(a_name)];
+        if (r.day != a_day) {
+            r.day = a_day;
+            r.dayLikes = r.dayDislikes = r.dayHype = 0;
+        }
+        r.likes += a_likes;
+        r.dislikes += a_dislikes;
+        r.hype += a_hype;
+        r.dayLikes += a_likes;
+        r.dayDislikes += a_dislikes;
+        r.dayHype += a_hype;
+    }
+    json ReceivedOf(const std::string& a_name, int a_day)
+    {
+        std::scoped_lock lock(g_mx);
+        const auto it = g_received.find(Util::Lower(a_name));
+        if (it == g_received.end()) return { { "likes", 0 }, { "dislikes", 0 }, { "hype", 0 }, { "likesToday", 0 }, { "dislikesToday", 0 }, { "hypeToday", 0 } };
+        const auto& r = it->second;
+        const bool today = r.day == a_day;
+        return { { "likes", r.likes }, { "dislikes", r.dislikes }, { "hype", r.hype }, { "likesToday", today ? r.dayLikes : 0 },
+            { "dislikesToday", today ? r.dayDislikes : 0 }, { "hypeToday", today ? r.dayHype : 0 } };
+    }
+    json SaveReceived()
+    {
+        std::scoped_lock lock(g_mx);
+        json out = json::object();
+        for (const auto& [k, r] : g_received) out[k] = { r.likes, r.dislikes, r.hype, r.dayLikes, r.dayDislikes, r.dayHype, r.day };
+        return out;
+    }
+    void LoadReceived(const json& a_received)
+    {
+        std::scoped_lock lock(g_mx);
+        g_received.clear();
+        if (!a_received.is_object()) return;
+        for (const auto& [k, v] : a_received.items()) {
+            if (!v.is_array() || v.size() != 7) continue;
+            Received r;
+            r.likes = v[0].get<int>();
+            r.dislikes = v[1].get<int>();
+            r.hype = v[2].get<int>();
+            r.dayLikes = v[3].get<int>();
+            r.dayDislikes = v[4].get<int>();
+            r.dayHype = v[5].get<int>();
+            r.day = v[6].get<int>();
+            g_received[k] = r;
+        }
     }
 
     // Known tiers without an announcement (at load, for standing alone).

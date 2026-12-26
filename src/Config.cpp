@@ -32,7 +32,7 @@ namespace
             { "wcReplyToPlayer", true },
             { "wcReactToEvents", true },
             { "wcEventDeaths", false },       // deaths: a Hardcore style announcement and talk (a spoiler); off: "X left the channel."
-            { "wcEventQuests", true },        // the player's quests taken up, moved on, ended
+            { "wcEventQuests", true },        // the player's finished quests (taken up or moved on: nobody hears of them)
             { "wcEventDragonSouls", true },   // dragon souls the player absorbs
             { "wcNews", true },               // the Network's own gossip about people in the channel
             { "wcNewsMinutes", 8.0 },         // about every so many minutes (0 = never)
@@ -73,6 +73,14 @@ namespace
             { "wcFlare", true },              // renown tiers: names flare in the hum (Kindled, Resonant, Aetherium)
             { "wcFlareNotices", true },       // the Network says when someone's flare rises
             { "wcFlareFx", 1.0 },             // your flare's effect: the 1st, 2nd or 3rd your tier offers
+            { "wcReactions", true },          // likes, dislikes and hype boosts on World posts (renown comes from them)
+            { "wcReactMinutes", 3.0 },        // how often people of the channel react (a model turn; sooner after your post)
+            { "wcNpcHype", true },            // people of the channel boost posts they like from their day's hype
+            { "wcFollowersSee", true },       // followers see your world chat: your posts and whispers, and what is written to you
+            { "wcPanel", true },              // your panel at one end of the chat window: avatar, flare, renown, likes and hype
+            { "wcPanelSide", "right" },       // which end: right or left
+            { "wcAvatars", true },            // avatars: a Phantasm portrait of you and of each of the channel's people near you
+            { "wcDeeds", true },              // deeds (foes slain, quests finished, places cleared, dragon souls) earn renown, told as news
             { "wcBadges", true },             // faction badges beside names
             { "wcPictures", true },           // meme pictures (taken with Phantasm), posted now and then
             { "wcPictureCount", 12 },         // pictures each NPC gets

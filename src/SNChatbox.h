@@ -190,6 +190,7 @@ namespace WorldChat
     };
     std::vector<RosterRow> Roster();                 // as of the last rebuild; any thread
     json FlareStatus();                              // the player's flare and badges, the most renowned (for the menu)
+    void PlayerReacts(const std::string& json);      // the page: {id, r: like | dislike | boost, b: boost kind}
     std::vector<std::string> Dead();
     std::string MenuNote();
     void Add(const std::string& name);
@@ -222,6 +223,9 @@ namespace Pictures
     std::string FolderPath();                        // the pictures folder
     void ForgetPerson(const std::string& name);      // one NPC's pictures are taken again
     void Remove(const std::string& name, const std::string& id);   // one picture out
+    std::string AvatarOf(const std::string& name);   // "avatars/<slug>.png" (beside the page) or "" (none yet)
+    void ForgetAvatars();                            // every avatar is taken again
+    std::size_t AvatarCount();
 }
 
 namespace Flare
@@ -245,6 +249,22 @@ namespace Flare
     int NextNeed(int points, int cap = kMortalCap);       // the score of the next tier (0 at the cap)
     json Ladder();                                        // [{tier, title, need}]
     int FxOf(const std::string& name);                    // an NPC's flare effect choice (0 to 2), picked once and kept
+    // Hype: lent daily (by in-game day) to spend boosting posts; 10 hype = 1 renown for the post's writer.
+    int HypeDaily(int tier);
+    int HypeLeft(const std::string& name, int tier, int day);    // "" = the player
+    int HypeSpent(const std::string& name, int day);
+    bool SpendHype(const std::string& name, int tier, int day, int cost);
+    int BoostCount();                                     // Spark, Ember, Soul Gem, Tonal Bolt, Aetherium Star, Thu'um
+    const char* BoostId(int i);
+    const char* BoostName(int i);
+    int BoostCost(int i);
+    json SaveHype();
+    void LoadHype(const json& hype);
+    // What a person's posts received (likes, dislikes, hype), today and in all: {likes, dislikes, hype, likesToday...}.
+    void NoteReceived(const std::string& name, int likes, int dislikes, int hype, int day);   // "" = the player
+    json ReceivedOf(const std::string& name, int day);
+    json SaveReceived();
+    void LoadReceived(const json& received);
     std::vector<std::string> FxNames(int tier);           // the effects that tier offers
     std::optional<std::pair<std::string, int>> TakeTierUp();
     std::vector<std::pair<std::string, int>> Top(std::size_t max);

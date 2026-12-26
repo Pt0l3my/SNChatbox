@@ -197,8 +197,9 @@ drawings, put in as `:code:`), Faces, Hands and Things. Click one to put it at t
 before the panel closes. Esc or a click elsewhere closes it.
 
 **NPC whispers.** With **NPCs whisper to you** on (the default), now and then someone whispers to you unasked: a tip,
-a warning, an offer, gossip, a favour. Mostly someone with a reason: a follower, someone you whispered with before,
-someone you wrote to or about in World, someone who talked about you, someone you met. Answer with Shift+click on the
+a warning, an offer, gossip, a favour. Only someone with a reason: a follower, someone you whispered with before,
+someone you wrote to or about in World, someone who talked about you, someone you met (with nobody like that, no whisper
+comes), and never about where you are, which only your followers and those close by know. Answer with Shift+click on the
 name or `/r`. With **See NPCs whisper to each other** on (off by default), two NPCs now and then whisper to each other,
 one of the last to write in World and someone they spoke of: `[Galmar Stone-Fist] whispers to [Ulfric Stormcloak]: ...`
 and the answer, shown a little faded. **A whisper about every** (6 minutes) sets how often; with both on, half go to
@@ -207,8 +208,9 @@ you. Whispers become memories of those who whispered (with **Memories** on).
 **Asking someone to message the chat.** With **They message the chat when asked** on (the default), SkyrimNet's
 action list gets **message world chat** (`MessageWorldChat`, offered on dialogue like SkyrimNet's own "deliver message"):
 ask someone in a talk to message someone ("tell your mother how you are") or to post in World, and they do it, in their
-own words, through SkyrimNet's action system (needs SkyrimNet's actions on). Before 1.10.0 it was registered as
-`SNChatbox_WorldChat` with no event types, and never reached the dialogue model's action list.
+own words, through SkyrimNet's action system (needs SkyrimNet's actions on). It is registered with no tags: SkyrimNet
+reads a tag as one of its own tag groups, and the unknown `world_chat` tag 1.10.0 gave it made the action ineligible for
+every actor (SkyrimNet's Actions page showed 0 eligible; its log said "Tag 'world_chat' not found in ActionLibrary").
 A whisper to an NPC gets an answer from that NPC a little later. Whispers you asked for always show, even with **See
 NPCs whisper to each other** off.
 
@@ -288,15 +290,68 @@ blue); below it the same post goes out as an ordinary [Trade] or [LFM] line. In 
 least Burnished to ring the hum's broadcast tone. Network news is not affected. Each ad adds to its writer's renown,
 so a merchant who keeps advertising earns the blue in time.
 
-A score is renown plus standing (the score of the tier one starts at). Renown comes from what happens in the hum: a post
-(+1), being named in one (+2), news about you (+3), a Prince or a Divine speaking of you (+5), and for you also a quest
-stage (+2), a quest done (+10) and a dragon soul (+15); your standing is four times your level. Mortals stop at Mythic;
-the gods keep theirs. When a flare rises the Network says so in yellow ("Lydia's resonator now burns Burnished (flare
+A score is renown plus standing (the score of the tier one starts at; yours is twice your level). Renown never comes
+from posting alone: it comes from reactions, hype and deeds (below), the same for you as for everyone, so you climb no
+faster than the NPCs. Mortals stop at Mythic; the gods keep theirs.
+
+**Reactions.** Like Discord, World posts carry reactions under them, stacked with counts: likes (**resonance**, +1 renown
+to the writer), dislikes (**dissonance**, -1) and hype boosts. Hover a post with the box open and click the face at its
+right to react, or click a reaction under a post to add yours (a second click on your like or dislike takes it back);
+hover a reaction to see who gave it. Yours are outlined in gold. The people of the channel react too: every few minutes
+(**People react every**, sooner after you post) a short model turn (`snchatbox_world_reactions` on SkyrimNet's Prompts
+page) reads the last ten posts and a dozen people of the channel (the writers, those they name, your party, others at
+random, now and then a god) and says who likes or dislikes what, as each would: a Stormcloak dislikes Imperial boasting,
+people like what is funny, useful or kind and dislike rudeness and spam. Nobody reacts to their own post. Switch:
+**Likes, dislikes and hype**.
+
+**Hype.** Each day (in game) everyone is lent hype to boost posts with, more for a brighter flare: 50 without a flare,
+then 100, 150, 200, 300, 400, 500, 650, 800, 1000 and 1200 at Et'Ada. Unspent hype does not carry over. Ten hype make
+one renown for the post's writer. The boosts, plainest to flashiest, each with its own symbol and an effect that grows
+with it: **Spark** 10 hype (+1), **Ember** 20 (+2, flickers), **Soul Gem** 50 (+5, glints), **Tonal Bolt** 100 (+10,
+crackles), **Aetherium Star** 200 (+20, shines), **Thu'um** 500 (+50, a shout ring). Boosts stack under the post like
+reactions. Someone who likes a post may boost it from their own hype, at most once a day each, more often for the top
+posts (switch **They hype posts they like**). Your hype left today is in the picker and the menu.
+
+**Deeds.** What you, your followers and the channel's people do near you is told as Network news, with the renown it
+earned, and reactions to that news credit whom it is about: notable foes slain, gathered for a minute into one piece of
+news per person ("Lydia slew a frost troll and a giant in Bleak Falls Barrow (+10 renown)": a troll 4, a frost troll 5, a
+giant 6, a dragon priest 12, a centurion 8, a bandit chief 3, a named enemy 5...; dragons are not foes here, they are
+the Dragonborn's), quests finished (+5 for you, +3 each for the party with you), places cleared (+3, +2 each), and your
+dragon souls (+4). Switch: **Deeds earn renown**. When a flare rises the Network says so in yellow ("Lydia's resonator now burns Burnished (flare
 2).", at most one in 90 seconds, switch **Say when a flare rises**). Renown is kept with each save. The prompt tells
 the model whose flare burns and who may send the ten Dwemer glyphs (the plugin takes them out of anyone else's message),
 and the lore entry explains it all. Your glyphs are in the emoji picker's **Flare** tab, locked until your flare is
 Resonant. In the menu, the **Flare** section shows your tier, a bar to the next, the ladder and the most renowned, and the
 list under **Who is in it** has each NPC's flare and badge (sortable, searchable). Switch: **Flare**.
+
+**Not the centre of the channel.** People bring you up only to answer a post of yours or over something you took part
+in that they heard of (news of your deeds, a finished quest). Only your followers and those close by know where you are;
+the rest are told they don't. A message that still names or @'s you in a turn that has nothing to do with you is left
+out (logged as "brings you up for no reason"), unless a follower wrote it. Quests you take up or move on are not told to
+the channel.
+
+**Your panel.** On the General and World tabs a narrow panel sits at one end of the chat window, beside the text and
+never over it, open or closed: your avatar in a ring of your tier's colour, your name with your flare's mark and effect,
+your tier and a bar to the next, then what your posts got (likes, dislikes and hype, today and in all), your renown, your
+hype left today and your badges. It updates as reactions come in. Switches: **Your panel in the chat window** (on by
+default) and **Panel side** (right or left).
+
+**Cards on names.** With the box open, rest the pointer on a name in World for a moment and a card shows that person:
+their avatar, their name in their flare, title and role, badge, tier, renown, and the likes, dislikes and hype their
+posts got today and in all.
+
+**Avatars.** With [Phantasm](https://www.nexusmods.com/skyrimspecialedition/mods/197470), SNChatbox takes a portrait of
+you and of each of the channel's people who comes near you, once (head and shoulders on a transparent ground, taken
+between meme pictures and only out of combat), and keeps it in `Magelight/SNChatbox/avatars`. Without one, the avatar is
+a monogram in the person's colour. **Take the avatars again** retakes them (after a new haircut, say). Switch:
+**Avatars (Phantasm)**.
+
+**Followers see your world chat.** Your followers see what you write in the world chat and what is written to you:
+your posts and whispers, the answers to a post of yours, posts that name you, whispers to you and news about you. A
+moment's exchange is gathered into one SkyrimNet event of World chat's own type (**World chat seen** on SkyrimNet's
+Events page) in their recent events and yours only, so they know about it when you talk to them, and they may comment on
+it on their own as with any event (turn that down on that Events row). Switch: **Followers see your world chat**. Needs
+SkyrimNet's plugin API 18 for its own event type; older ones get a plain event with the same audience.
 
 **Emojis where they belong.** Models hang one or two emojis on the end of most messages however they are told. The
 plugin takes the model's emoji as a hint of which one and places it: about one message in three keeps one; an emoji of
@@ -413,7 +468,7 @@ switched off.
 | `wcReplyCooldown` | 45 | Seconds one answer turn's messages are spread over at random, before more answers may come; apart from the topic timer (0 = as soon as written) |
 | `wcReplyToPlayer` | true | Answer you when you write in World |
 | `wcReactToEvents` | true | Talk about what happens (the three below) |
-| `wcEventQuests`, `wcEventDragonSouls` | true | Your quests; dragon souls you absorb |
+| `wcEventQuests`, `wcEventDragonSouls` | true | Quests you finish (without deeds); dragon souls you absorb |
 | `wcEventDeaths` | false | Deaths: Hardcore announcement and talk (spoilers); off: "X left the channel." only |
 | `wcNews`, `wcNewsMinutes` | true, 8 | Network news about people in the channel, about every so many minutes |
 | `wcDivineComments`, `wcDivineMinutes` | true, 15 | A Prince or a Divine speaks of a mortal, about every so many minutes |
@@ -430,6 +485,12 @@ switched off.
 | `wcBadges`, `wcFlare`, `wcFlareNotices` | true | Badges beside names; flare tiers; a Network line when a flare rises |
 | `wcAdFlare` | 2 | The flare an ad needs to go out as a blue broadcast (0 = every ad) |
 | `wcFlareFx` | 1 | Your flare's effect: the 1st, 2nd or 3rd your tier offers |
+| `wcReactions`, `wcReactMinutes` | true, 3 | Likes, dislikes and hype on World posts; how often the channel's people react (minutes) |
+| `wcNpcHype` | true | People of the channel boost posts they like from their day's hype |
+| `wcDeeds` | true | Deeds (foes slain, quests finished, places cleared, dragon souls) earn renown, told as news |
+| `wcPanel`, `wcPanelSide` | true, "right" | Your panel at one end of the chat window; which end (right or left) |
+| `wcAvatars` | true | Avatars: a Phantasm portrait of you and of the channel's people near you |
+| `wcFollowersSee` | true | Followers see your world chat (your posts and whispers, and what is written to you) as a SkyrimNet event |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |

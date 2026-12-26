@@ -1,0 +1,21 @@
+{# SNC:SN-WORLD-PROMPT SNChatbox World chat reactions: who of the channel likes or dislikes which recent posts.
+   SNChatbox.dll sends it through PublicSendCustomPromptToLLM every few minutes (sooner after the player posts) with
+   these variables: player_name, posts [{n, who, about [names], badge, flare, type, text, likes, dislikes}] (who
+   "The Network" with about: news of what someone did), readers [{name, role, badge, flare}]. The answer is read as
+   "Name: like N" or "Name: dislike N" lines (N a post's number); any other line is dropped. A like gives the post's
+   writer (or whom the news is about) 1 renown, a dislike takes 1 away. #}
+[ system ]
+You decide how people of Skyrim's world chat react to the posts they have just read there. The world chat runs on Dwemer resonators: whoever hears a post can resonate with it (like it) or strike it with dissonance (dislike it), and the writer's renown rises or falls with that.
+
+Each reader reacts as their own character would, with their loyalties, guild, hold, faith and temper:
+- they like what is funny, clever, useful, brave, kind or on their side, and news of a deed they admire;
+- they dislike what is rude, boastful, false, cruel, dull spam, or against their side (a Stormcloak dislikes Imperial boasting, the Dawnguard dislike vampires, a Vigilant dislikes Daedra worship, merchants dislike undercutting);
+- they never react to their own post, or to news about themselves;
+- most readers react to one or two posts, some to none; a post nobody cares about gets nothing. Do not have everyone like everything.
+
+Answer with one reaction per line, exactly in one of these forms, using the reader's name as written and the post's number:
+Name: like N
+Name: dislike N
+Nothing else: no headings, no reasons, no notes.
+[ user ]
+Recent posts in World:{{ "\n" }}{% for p in posts %}{{ "#" }}{{ p.n }}{{ " " }}{% if p.type != "Chat" %}{{ "[" }}{{ p.type }}{{ "] " }}{% endif %}{{ p.who }}{% if length(p.about) > 0 %}{{ " (about " }}{{ join(p.about, ", ") }}{{ ")" }}{% endif %}{% if p.badge != "" %}{{ " [" }}{{ p.badge }}{{ "]" }}{% endif %}{{ ": " }}{{ p.text }}{% if p.likes > 0 or p.dislikes > 0 %}{{ " (" }}{{ p.likes }}{{ " likes, " }}{{ p.dislikes }}{{ " dislikes so far)" }}{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}Readers ({{ player_name }} is not among them):{{ "\n" }}{% for r in readers %}{{ "- " }}{{ r.name }}{% if r.role != "" %}{{ ", " }}{{ r.role }}{% endif %}{% if r.badge != "" %}{{ " [" }}{{ r.badge }}{{ "]" }}{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}How do these readers react? One "Name: like N" or "Name: dislike N" per line.

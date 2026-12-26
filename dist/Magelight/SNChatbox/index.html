@@ -430,6 +430,57 @@ body.hide-badges .msg .badge { display: none; }
   7% { box-shadow: 0 0 14px rgba(255, 233, 160, 0.8); } 11% { box-shadow: none; } }
 @keyframes fxFlashWhite { 0%, 100% { box-shadow: none; } 3% { box-shadow: 0 0 12px rgba(239, 228, 255, 0.95); } 5% { box-shadow: none; }
   8% { box-shadow: 0 0 16px rgba(200, 170, 255, 0.85); } 12% { box-shadow: none; } }
+/* Reactions under a World post, stacked as Discord's: likes (resonance), dislikes (dissonance) and hype boosts, the
+   flashier the boost the livelier its pill. Your own are outlined in gold. */
+.msg[data-wid] { position: relative; }
+.msg .rxrow { display: flex; flex-wrap: wrap; gap: 0.3em; margin: 0.22em 0 0.18em 1.6em; }
+.msg .rx { display: inline-flex; align-items: center; gap: 0.32em; height: 1.6em; box-sizing: border-box; padding: 0 0.5em 0 0.38em;
+  border-radius: 0.55em; font: 600 0.78em/1 var(--font-ui); color: #d8cfb8; background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1); cursor: pointer; text-shadow: none; }
+.msg .rx svg { display: block; width: 1.2em; height: 1.2em; }
+.msg .rx:hover { border-color: rgba(230, 195, 92, 0.55); }
+.msg .rx.mine { background: rgba(201, 168, 76, 0.16); border-color: rgba(230, 195, 92, 0.8); color: #ffe9a0; }
+.msg .rx.b1 { box-shadow: 0 0 4px rgba(255, 138, 74, 0.35); }
+.msg .rx.b2 { border-color: rgba(176, 96, 240, 0.6); box-shadow: 0 0 5px rgba(176, 96, 240, 0.45); }
+.msg .rx.b3 { border-color: rgba(127, 232, 255, 0.7); box-shadow: 0 0 6px rgba(127, 232, 255, 0.5); }
+.msg .rx.b4 { position: relative; overflow: hidden; border-color: rgba(127, 232, 255, 0.85);
+  box-shadow: 0 0 8px rgba(127, 232, 255, 0.6), 0 0 14px rgba(201, 160, 255, 0.35); }
+.msg .rx.b5 { border-color: #ffd75e; color: #fff1c0; box-shadow: 0 0 8px rgba(255, 215, 94, 0.7); }
+.msg:nth-last-child(-n+40) .rx.b1 svg { animation: rxEmber 1.2s ease-in-out infinite; }
+.msg:nth-last-child(-n+40) .rx.b2 { animation: rxGlint 2.4s ease-in-out infinite; }
+.msg:nth-last-child(-n+40) .rx.b3 { animation: rxBolt 2.2s linear infinite; }
+.msg:nth-last-child(-n+40) .rx.b4 { animation: rxAether 2.8s ease-in-out infinite; }
+.msg .rx.b4::after { content: ''; position: absolute; top: -40%; bottom: -40%; width: 30%; left: -40%; transform: skewX(-18deg);
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0)); }
+.msg:nth-last-child(-n+40) .rx.b4::after { animation: fxShine 2.6s ease-in-out infinite; }
+.msg:nth-last-child(-n+40) .rx.b5 { animation: rxShout 1.8s ease-out infinite; }
+@keyframes rxEmber { 0%, 100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes rxGlint { 0%, 100% { box-shadow: 0 0 3px rgba(176, 96, 240, 0.35); } 50% { box-shadow: 0 0 9px rgba(200, 140, 255, 0.85); } }
+@keyframes rxBolt { 0%, 100% { box-shadow: 0 0 4px rgba(127, 232, 255, 0.4); } 4% { box-shadow: 0 0 12px #ffffff; } 7% { box-shadow: 0 0 3px rgba(127, 232, 255, 0.3); }
+  10% { box-shadow: 0 0 10px #bff4ff; } 14% { box-shadow: 0 0 4px rgba(127, 232, 255, 0.4); } }
+@keyframes rxAether { 0%, 100% { box-shadow: 0 0 6px rgba(127, 232, 255, 0.5), 0 0 10px rgba(201, 160, 255, 0.25); }
+  50% { box-shadow: 0 0 12px rgba(127, 232, 255, 0.9), 0 0 20px rgba(201, 160, 255, 0.55); } }
+@keyframes rxShout { 0% { box-shadow: 0 0 8px rgba(255, 215, 94, 0.8), 0 0 0 0 rgba(255, 215, 94, 0.7); }
+  100% { box-shadow: 0 0 8px rgba(255, 215, 94, 0.6), 0 0 0 0.6em rgba(255, 215, 94, 0); } }
+/* The add button that shows on a post under the pointer (box open), and the picker it opens. */
+.msg .rxadd { position: absolute; right: 0.2em; top: -0.05em; display: none; align-items: center; justify-content: center; width: 1.7em; height: 1.4em;
+  border-radius: 0.4em; background: rgba(16, 13, 9, 0.92); border: 1px solid rgba(201, 168, 76, 0.45); cursor: pointer; }
+.msg .rxadd svg { width: 1.05em; height: 1.05em; display: block; }
+body.open.reacting .msg[data-wid]:hover > .rxadd { display: inline-flex; }
+#rxPick { display: none; position: absolute; z-index: 8; width: calc(270px * var(--s)); padding: calc(6px * var(--s));
+  background: rgba(16, 13, 9, 0.97); border: 1px solid rgba(201, 168, 76, 0.4); border-radius: 4px; font: calc(12px * var(--s))/1.3 var(--font-ui);
+  color: #d8cfb8; user-select: none; }
+#rxPick.on { display: block; }
+#rxPick .hype { color: #a99f88; margin: 0 0 0.4em; }
+#rxPick .hype b { color: #ffe9a0; }
+#rxPick .row { display: flex; gap: 0.35em; margin-bottom: 0.4em; }
+#rxPick .opt { display: flex; align-items: center; gap: 0.45em; padding: 0.3em 0.45em; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+#rxPick .row .opt { flex: 1; justify-content: center; background: rgba(255, 255, 255, 0.05); }
+#rxPick .opt:hover { border-color: rgba(230, 195, 92, 0.55); background: rgba(201, 168, 76, 0.1); }
+#rxPick .opt.on { border-color: rgba(230, 195, 92, 0.85); }
+#rxPick .opt.off { opacity: 0.35; cursor: default; }
+#rxPick .opt svg { width: 1.3em; height: 1.3em; flex: none; display: block; }
+#rxPick .opt .cost { margin-left: auto; color: #a99f88; white-space: nowrap; }
 /* The tier marks move with their tier: the higher, the livelier. */
 .msg:nth-last-child(-n+40) .fmark.m3 { animation: mkBreathe 2.8s ease-in-out infinite; }
 .msg:nth-last-child(-n+40) .fmark.m5 { animation: mkBreathe 2.6s ease-in-out infinite; }
@@ -591,6 +642,47 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
 }
 #emoGrid span:hover { background: rgba(201, 168, 76, 0.2); }
 #emoGrid .semo { width: calc(20px * var(--s)); height: calc(20px * var(--s)); margin: 0; vertical-align: 0; }
+/* Your panel: a narrow column at one end of the chat window, beside the text (never over it), on the General and World
+   tabs. Avatar, name in your flare, tier and the bar to the next, renown, what your posts got, hype left, badges. */
+#youPanel { display: none; flex: 0 0 calc(132px * var(--s)); order: 9; flex-direction: column; align-items: center; min-height: 0; overflow: hidden;
+  box-sizing: border-box; padding: calc(8px * var(--s)) calc(6px * var(--s)); border-left: 1px solid rgba(201, 168, 76, 0.18);
+  font: calc(11px * var(--s))/1.3 var(--font-ui); color: #cfc6ae; text-align: center; opacity: var(--o); }
+body.panel-left #youPanel { order: -1; border-left: 0; border-right: 1px solid rgba(201, 168, 76, 0.18); }
+body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex; }
+#youPanel .av, #nameCard .av { position: relative; width: calc(64px * var(--s)); height: calc(64px * var(--s)); flex: none; border-radius: 50%;
+  border: 2px solid var(--tc, rgba(201, 168, 76, 0.5)); box-shadow: 0 0 8px var(--tg, rgba(0, 0, 0, 0)); overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #3a3226, #15120d); }
+#youPanel .av img, #nameCard .av img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.av .mono { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font: 700 calc(24px * var(--s))/1 var(--font-ui);
+  letter-spacing: 0.04em; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+#youPanel .pline, #nameCard .pline { margin-top: calc(6px * var(--s)); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: calc(13px * var(--s)); line-height: 1.35; opacity: 1; }
+#nameCard .pline { margin-top: 0; white-space: normal; overflow: visible; }
+#youPanel .ptier, #nameCard .ptier, #nameCard .prole { display: block; }
+#youPanel .ptier, #nameCard .ptier { margin-top: 0.15em; color: var(--tc, #a99f88); font-weight: 600; }
+#youPanel .bar { width: 100%; height: calc(5px * var(--s)); margin: 0.45em 0 0.15em; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+#youPanel .bar i { display: block; height: 100%; background: var(--tc, #c9a84c); box-shadow: 0 0 6px var(--tc, #c9a84c); }
+#youPanel .bart { color: #8f8672; font-size: 0.9em; }
+#youPanel .stats, #nameCard .stats { display: grid; grid-template-columns: 1fr auto auto; gap: 0.22em 0.55em; width: 100%; margin-top: 0.6em; text-align: right; }
+.stats .h { color: #6f675a; font-size: 0.85em; }
+.stats .l { display: flex; align-items: center; gap: 0.3em; color: #8f8672; text-align: left; white-space: nowrap; }
+.stats .l svg { width: 1.1em; height: 1.1em; flex: none; display: block; }
+.stats .v { color: #e6dcc4; }
+.stats .a { color: #a99f88; }
+.stats .w { grid-column: 2 / 4; color: #e6dcc4; }
+#youPanel .badges, #nameCard .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em; margin-top: 0.6em; }
+#youPanel .badges span, #nameCard .badges span { width: calc(20px * var(--s)); height: calc(20px * var(--s)); }
+#youPanel .badges svg, #nameCard .badges svg { display: block; width: 100%; height: 100%; }
+/* The card on a name under the pointer (box open). */
+#nameCard { display: none; position: absolute; z-index: 30; isolation: isolate; width: calc(240px * var(--s)); padding: calc(10px * var(--s));
+  background: #0e0c09; border: 1px solid rgba(201, 168, 76, 0.45); border-radius: 6px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+  font: calc(11px * var(--s))/1.3 var(--font-ui); color: #cfc6ae; pointer-events: none; }
+#nameCard.on { display: block; }
+#nameCard .top { display: flex; gap: calc(10px * var(--s)); align-items: center; }
+#nameCard .who { min-width: 0; flex: 1; }
+#nameCard .prole { color: #8f8672; font-size: 0.92em; margin-top: 0.15em; }
+#nameCard .pbadge { display: flex; align-items: center; gap: 0.35em; margin-top: 0.35em; font-weight: 600; }
+#nameCard .pbadge svg { width: 1.4em; height: 1.4em; display: block; }
 </style>
 </head>
 <body class="hidden">
@@ -636,6 +728,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
       <div class="pane" id="paneGeneral"><div id="log" class="lines textpane"></div></div>
       <div id="splitter" title="Drag to resize"><button id="swapBtn" title="Swap sides">&#8644;</button></div>
       <div class="pane" id="paneFmr"><div id="fmrScroll" class="textpane"><div id="fmrSum"></div><div id="fmrMsg"></div><div id="fmrList"></div></div></div>
+      <div id="youPanel"></div>
     </div>
     <div id="inputRow">
       <span id="mode">Say</span>
@@ -645,6 +738,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     </div>
     <div id="suggest"></div>
     <div id="emoPick"><div id="emoTabs"></div><div id="emoGrid"></div></div>
+    <div id="rxPick"></div>
     <div id="picView"></div>
     <div id="grip"></div>
   </div>
@@ -687,7 +781,8 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     worldRoster: [],           // [{name, role, group, title, color, badge, flare}] in the World channel (the plugin's cbWorld)
     worldColors: {},           // lower-case name -> the colour the plugin keeps for it (kept after the name leaves the list)
     worldBadges: {},           // badge id -> {label, tag, color, secret}
-    worldYou: { flare: 0, fx: 0, badges: [] },   // the player's flare tier, effect choice and badges
+    worldYou: { flare: 0, fx: 0, badges: [], hype: { left: 0, daily: 0 } },   // the player's flare, effect choice, badges and hype
+    reacts: {},                // World post number -> its reactions (cbReact)
     worldNames: {},            // everyone who has written in World (traders too), for @mentions
     worldIgnored: [],          // names taken out or ignored
     worldDead: [],             // lowercase names that died in this game
@@ -1371,16 +1466,148 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     return CLASS_COLORS[h % CLASS_COLORS.length];
   }
   var NETWORK_LINES = { news: '[News]', system: '', hardcore: '[Hardcore]' };
+  // ---- Reactions --------------------------------------------------------------------------------------------------
+  // Likes (resonance), dislikes (dissonance) and hype boosts under World posts, as on Discord. The plugin keeps them
+  // (cbReact) and turns them into renown; a click here asks it (wcreact).
+  var RX_ICON = {
+    like: '<svg viewBox="0 0 16 16"><path d="M5.2 7.3V14H2.6a.9.9 0 01-.9-.9V8.2a.9.9 0 01.9-.9z" fill="#b8863a"/><path d="M6.3 7.1L8.9 2.1c.3-.6 1-.8 1.6-.5.9.4 1.3 1.4 1 2.3L10.9 6h2.8c1 0 1.8 1 1.5 2l-1.3 4.8c-.2.7-.8 1.2-1.5 1.2H6.3z" fill="#e6c35c"/></svg>',
+    dislike: '<svg viewBox="0 0 16 16"><g transform="rotate(180 8 8)"><path d="M5.2 7.3V14H2.6a.9.9 0 01-.9-.9V8.2a.9.9 0 01.9-.9z" fill="#7a3a32"/><path d="M6.3 7.1L8.9 2.1c.3-.6 1-.8 1.6-.5.9.4 1.3 1.4 1 2.3L10.9 6h2.8c1 0 1.8 1 1.5 2l-1.3 4.8c-.2.7-.8 1.2-1.5 1.2H6.3z" fill="#c2604f"/></g></svg>',
+    add: '<svg viewBox="0 0 16 16"><circle cx="7" cy="8.6" r="5.6" fill="none" stroke="#c9a84c" stroke-width="1.2"/><circle cx="5.1" cy="7.4" r=".8" fill="#c9a84c"/><circle cx="8.9" cy="7.4" r=".8" fill="#c9a84c"/><path d="M4.6 10a3 3 0 004.8 0" fill="none" stroke="#c9a84c" stroke-width="1.1" stroke-linecap="round"/><path d="M13.2 1v4.4M11 3.2h4.4" stroke="#e6c35c" stroke-width="1.3" stroke-linecap="round"/></svg>'
+  };
+  var BOOST_ICON = {
+    spark: '<svg viewBox="0 0 16 16"><path d="M8 1l1.5 5.5L15 8l-5.5 1.5L8 15l-1.5-5.5L1 8l5.5-1.5z" fill="#e6c35c"/></svg>',
+    ember: '<svg viewBox="0 0 16 16"><path d="M8 15c-2.8 0-4.6-1.9-4.6-4.4 0-2.8 2.6-3.8 2.6-7.1 1.8 1 2.5 2.7 2.3 4.2.9-.8 1.4-1.9 1.3-3.1 1.8 1.4 2.9 3.6 2.9 6 0 2.6-1.8 4.4-4.5 4.4z" fill="#ff7a3a"/><path d="M8 14c-1.4 0-2.4-.9-2.4-2.2 0-1.5 1.4-2.2 1.7-3.7 1.4.9 3.1 2.2 3.1 3.7 0 1.3-1 2.2-2.4 2.2z" fill="#ffd08a"/></svg>',
+    soulgem: '<svg viewBox="0 0 16 16"><path d="M8 1.2l4.4 4.4L8 14.8 3.6 5.6z" fill="#a868f0"/><path d="M8 1.2l4.4 4.4H3.6z" fill="#dcc0ff"/><path d="M8 5.6v9.2L3.6 5.6z" fill="#7a3ec8"/><path d="M8 1.2l4.4 4.4L8 14.8 3.6 5.6z" fill="none" stroke="#f0e4ff" stroke-width=".5" stroke-linejoin="round"/></svg>',
+    bolt: '<svg viewBox="0 0 16 16"><path d="M9.6 .8L3.2 9.2h3.9L5.8 15.2l7-8.8H9z" fill="#9fe8ff" stroke="#ffffff" stroke-width=".6" stroke-linejoin="round"/></svg>',
+    aetherstar: '<svg viewBox="0 0 16 16"><path d="M8 .4l1.7 4.3 4.2-2.5-2.4 4.3L15.6 8l-4.1 1.5 2.4 4.3-4.2-2.5L8 15.6l-1.7-4.3-4.2 2.5 2.4-4.3L.4 8l4.1-1.5-2.4-4.3 4.2 2.5z" fill="#5fd8f0" stroke="#e8fcff" stroke-width=".5" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.2" fill="#ffffff"/></svg>',
+    thuum: '<svg viewBox="0 0 16 16"><path d="M1.6 8c0-1.6 1.1-2.8 2.6-2.8v5.6C2.7 10.8 1.6 9.6 1.6 8z" fill="#ffd75e"/><path d="M6.2 4.2a5.2 5.2 0 010 7.6M9 2.4a7.8 7.8 0 010 11.2M11.8.8a10.4 10.4 0 010 14.4" fill="none" stroke="#ffd75e" stroke-width="1.4" stroke-linecap="round"/></svg>'
+  };
+  var BOOSTS = [{ id: 'spark', name: 'Spark', cost: 10 }, { id: 'ember', name: 'Ember', cost: 20 }, { id: 'soulgem', name: 'Soul Gem', cost: 50 },
+                { id: 'bolt', name: 'Tonal Bolt', cost: 100 }, { id: 'aetherstar', name: 'Aetherium Star', cost: 200 }, { id: 'thuum', name: "Thu'um", cost: 500 }];
+  function idOf(target) { var m = /\|id=(\d+)/.exec(String(target || '')); return m ? m[1] : ''; }
+  function whoList(names) {
+    var n = (names || []).map(function (x) { return x === '' ? 'you' : x; });
+    if (n.length <= 4) return n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : (n[0] || '');
+    return n.slice(0, 3).join(', ') + ' and ' + (n.length - 3) + ' more';
+  }
+  function rxPill(cls, icon, count, title, onClick) {
+    var p = span('rx ' + cls, '');
+    p.innerHTML = icon;   // fixed drawings above, never chat text
+    p.appendChild(document.createTextNode(String(count)));
+    p.title = title;
+    p.addEventListener('mousedown', function (e) { e.stopPropagation(); e.preventDefault(); });
+    p.addEventListener('click', function (e) { e.stopPropagation(); onClick(); });
+    return p;
+  }
+  function react(id, r, b) { send('wcreact', JSON.stringify({ id: Number(id), r: r, b: b || 0 })); }
+  function renderReacts(el) {
+    var id = el.dataset.wid, d = state.reacts[id];
+    var old = el.querySelector('.rxrow');
+    if (old) old.parentNode.removeChild(old);
+    if (!d) return;
+    var row = span('rxrow', '');
+    if (d.likes && d.likes.length) row.appendChild(rxPill('like' + (d.mine === 1 ? ' mine' : ''), RX_ICON.like, d.likes.length,
+      'Resonated with (liked) by ' + whoList(d.likes), function () { if (!d.own) react(id, 'like'); }));
+    if (d.dislikes && d.dislikes.length) row.appendChild(rxPill('dislike' + (d.mine === -1 ? ' mine' : ''), RX_ICON.dislike, d.dislikes.length,
+      'Dissonance (disliked) from ' + whoList(d.dislikes), function () { if (!d.own) react(id, 'dislike'); }));
+    (d.boosts || []).forEach(function (n, k) {
+      if (!n || !BOOSTS[k]) return;
+      var b = BOOSTS[k];
+      row.appendChild(rxPill('boost b' + k + (d.myBoosts && d.myBoosts[k] ? ' mine' : ''), BOOST_ICON[b.id] || BOOST_ICON.spark, n,
+        b.name + ' (' + b.cost + ' hype, +' + (b.cost / 10) + ' renown each) from ' + whoList((d.boostedBy || [])[k]) + (d.own ? '' : '. Click to hype it again.'),
+        function () { if (!d.own) react(id, 'boost', k); }));
+    });
+    if (row.childNodes.length) el.appendChild(row);
+  }
+  // The picker: like, dislike, and the boosts with what they cost against today's hype.
+  var rxPick = $('rxPick'), rxFor = '';
+  function closeRxPick() { rxPick.classList.remove('on'); rxFor = ''; }
+  function fillRxPick() {
+    var d = state.reacts[rxFor] || {}, hype = (state.worldYou && state.worldYou.hype) || { left: 0, daily: 0 };
+    rxPick.innerHTML = '';
+    var h = document.createElement('div');
+    h.className = 'hype';
+    h.appendChild(document.createTextNode('Hype left today: '));
+    h.appendChild(document.createElement('b')).textContent = hype.left + ' / ' + hype.daily;
+    rxPick.appendChild(h);
+    var row = document.createElement('div');
+    row.className = 'row';
+    [['like', 'Resonate', 1], ['dislike', 'Dissonance', -1]].forEach(function (o) {
+      var opt = document.createElement('div');
+      opt.className = 'opt' + (d.mine === o[2] ? ' on' : '');
+      opt.innerHTML = RX_ICON[o[0]];   // fixed drawing
+      opt.appendChild(document.createTextNode(o[1]));
+      opt.title = o[2] > 0 ? 'Like: +1 renown to the writer (click again to take it back)' : 'Dislike: -1 renown to the writer (click again to take it back)';
+      opt.addEventListener('click', function () { react(rxFor, o[0]); closeRxPick(); });
+      row.appendChild(opt);
+    });
+    rxPick.appendChild(row);
+    BOOSTS.forEach(function (b, k) {
+      var opt = document.createElement('div'), can = b.cost <= hype.left;
+      opt.className = 'opt' + (can ? '' : ' off');
+      opt.innerHTML = BOOST_ICON[b.id] || BOOST_ICON.spark;   // fixed drawing
+      opt.appendChild(document.createTextNode(b.name));
+      opt.appendChild(span('cost', b.cost + ' hype \u00b7 +' + (b.cost / 10)));
+      opt.title = can ? 'Hype the post: ' + b.cost + ' of today\u2019s hype, +' + (b.cost / 10) + ' renown to the writer' : 'Not enough hype left today';
+      opt.addEventListener('click', function () { if (can) { react(rxFor, 'boost', k); closeRxPick(); } });
+      rxPick.appendChild(opt);
+    });
+  }
+  function openRxPick(id, anchor) {
+    rxFor = id;
+    fillRxPick();
+    rxPick.classList.add('on');
+    var b = box.getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = rxPick.offsetWidth, hgt = rxPick.offsetHeight;
+    var left = Math.max(4, Math.min(b.width - w - 4, a.right - b.left - w));
+    var top = a.top - b.top - hgt - 4;
+    if (top < 4) top = Math.min(b.height - hgt - 4, a.bottom - b.top + 4);
+    rxPick.style.left = left + 'px';
+    rxPick.style.top = top + 'px';
+  }
+  rxPick.addEventListener('mousedown', function (e) { e.stopPropagation(); e.preventDefault(); });
+  document.addEventListener('mousedown', function () { if (rxFor) closeRxPick(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && rxFor) { closeRxPick(); e.stopPropagation(); } }, true);
+  function rxAdd(id) {
+    var a = span('rxadd', '');
+    a.innerHTML = RX_ICON.add;   // fixed drawing
+    a.title = 'React: like, dislike or hype';
+    a.addEventListener('mousedown', function (e) { e.stopPropagation(); e.preventDefault(); });
+    a.addEventListener('click', function (e) { e.stopPropagation(); if (rxFor === id) closeRxPick(); else openRxPick(id, a); });
+    return a;
+  }
+  // A World post's reactions: its number, the add button (not on your own) and what it has so far.
+  function reactable(el, target, own) {
+    var wid = idOf(target);
+    if (!wid) return;
+    el.dataset.wid = wid;
+    if (!own) el.appendChild(rxAdd(wid));
+    if (state.reacts[wid]) renderReacts(el);
+  }
+  window.cbReact = guarded('cbReact', function (arg) {
+    var d = typeof arg === 'string' ? JSON.parse(arg) : arg;
+    if (!d || !d.id) return;
+    state.reacts[d.id] = d;
+    if (d.hype) state.worldYou.hype = d.hype;
+    var el = log.querySelector('.msg[data-wid="' + d.id + '"]');
+    if (el) {
+      var stick = nearBottom();
+      renderReacts(el);
+      if (stick) scrollToEnd(true);
+    }
+    if (rxFor === String(d.id)) fillRxPick();
+  });
+
   function worldLine(el, m) {
     var who = m.speaker || '?';
     el.dataset.who = 'world:';   // a World chat run reads as one block, set apart from the lines around it
-    var kind = String(m.target || '').split(':')[0];
+    var kind = String(m.target || '').split('|')[0].split(':')[0];   // "news|id=12": a post number rides after the bar
     if (NETWORK_LINES.hasOwnProperty(kind)) {   // the Network's own line: news, "X left the channel.", a Hardcore death
       el.classList.add('wt-' + kind);
       if (NETWORK_LINES[kind]) el.appendChild(span('chan', NETWORK_LINES[kind]));
       var ntxt = span('txt', '');
       appendWorldText(ntxt, String(m.text));
       el.appendChild(ntxt);
+      if (kind === 'news') reactable(el, m.target, false);   // news of a deed: reactions credit whom it is about
       if (!lineVisible(m.cat)) el.style.display = 'none';
       return el;
     }
@@ -1406,6 +1633,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
       appendWorldText(txt, String(m.text));
       el.appendChild(txt);
     }
+    reactable(el, m.target, wt.you);
     if (!lineVisible(m.cat)) el.style.display = 'none';
     return el;
   }
@@ -2476,12 +2704,203 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   window.cbAdd = guarded('cbAdd', function (arg) { addLine(parse(arg)); });
 
   // World chat switched on or off in the plugin's menu.
+  // ---- Your panel and the cards on names ----
+  // The panel: a column at one end of the window beside the text (General and World), sent by the plugin (cbWorld's
+  // "you" and "panel", cbYou when it changes). The card: the same for anyone, on a name under the pointer.
+  var TIER_RING = ['', '#d9783c', '#cd8c46', '#c8dcff', '#ffcd64', '#ffd75e', '#5fd8f0', '#ff6a3a', '#c58aff', '#ffe9a0', '#c9a0ff'];
+  var RENOWN_ICON = '<svg viewBox="0 0 16 16"><path d="M8 1.4l1.95 4.1 4.45.55-3.3 3.05.9 4.4L8 11.3l-4 2.2.9-4.4-3.3-3.05 4.45-.55z" fill="#c9a84c"/></svg>';
+  function initials(name) {
+    var w = String(name || '?').split(/\s+/).filter(function (x) { return x && /[A-Za-z0-9\u00C0-\u024F]/.test(x.charAt(0)); });
+    if (!w.length) return '?';
+    return (w[0].charAt(0) + (w.length > 1 ? w[w.length - 1].charAt(0) : '')).toUpperCase();
+  }
+  function avatarEl(name, src, tier) {
+    var av = document.createElement('div');
+    av.className = 'av';
+    var ring = TIER_RING[tier] || '';
+    if (ring) { av.style.setProperty('--tc', ring); av.style.setProperty('--tg', tint(ring, 0.55)); }
+    var mono = function () {
+      av.innerHTML = '';
+      var m = span('mono', initials(name)), c = colorOf(name);
+      m.style.background = 'radial-gradient(circle at 50% 32%, ' + mixHex(c, '#000000', 0.3) + ', ' + mixHex(c, '#000000', 0.78) + ')';
+      av.appendChild(m);
+    };
+    if (src && /^avatars\/[a-z0-9_]+\.png$/.test(src)) {   // only the plugin's own files beside the page
+      var img = document.createElement('img');
+      img.alt = '';
+      img.onerror = mono;
+      img.src = src;
+      av.appendChild(img);
+    } else mono();
+    return av;
+  }
+  // A name as World shows it, without brackets or badge: the tier mark, the name in its colour and flare and effect.
+  function namePlate(who, you, divine) {
+    var line = document.createElement('div');
+    line.className = 'msg pline';
+    var nm = span('wname ' + (you ? 'you' : 'name' + (divine ? ' divine' : '')), who);
+    if (!you && !divine) nm.style.color = colorOf(who);
+    var f = flareOf(who);
+    if (f) nm.className += ' flare' + f;
+    applyFx(nm, who);
+    var pre = preSpark(nm);
+    if (pre) line.appendChild(pre);
+    line.appendChild(nm);
+    if (f === 10) line.appendChild(flareMark(10, true));
+    return line;
+  }
+  function tierText(f) { return f ? 'Flare ' + f + ' \u00b7 ' + FLARE_NAMES[f] : 'No flare yet'; }
+  function cell(cls, html, text) {
+    var c = span(cls, '');
+    if (html) c.innerHTML = html;   // the fixed drawings above, never chat text
+    if (text !== undefined) c.appendChild(document.createTextNode(text));
+    return c;
+  }
+  function statsGrid(got, extra) {
+    var g = document.createElement('div');
+    g.className = 'stats';
+    g.appendChild(span('h', ''));
+    g.appendChild(span('h', 'today'));
+    g.appendChild(span('h', 'all'));
+    got = got || {};
+    [[RX_ICON.like, 'Likes', got.likesToday, got.likes], [RX_ICON.dislike, 'Dislikes', got.dislikesToday, got.dislikes],
+     [BOOST_ICON.spark, 'Hype', got.hypeToday, got.hype]].forEach(function (r) {
+      g.appendChild(cell('l', r[0], r[1]));
+      g.appendChild(span('v', String(r[2] || 0)));
+      g.appendChild(span('a', String(r[3] || 0)));
+    });
+    (extra || []).forEach(function (r) {
+      g.appendChild(cell('l', r[0], r[1]));
+      g.appendChild(span('w', r[2]));
+    });
+    return g;
+  }
+  function badgeRow(ids) {
+    var row = document.createElement('div');
+    row.className = 'badges';
+    (ids || []).forEach(function (id) {
+      var b = state.worldBadges[id];
+      if (!b || !BADGE_ICON[id]) return;
+      var s = span('', '');
+      s.innerHTML = BADGE_ICON[id];   // the fixed drawings above, never chat text
+      s.title = b.label || id;
+      row.appendChild(s);
+    });
+    return row;
+  }
+  function renderPanel() {
+    var p = document.getElementById('youPanel');
+    if (!p) return;
+    var y = state.worldYou || {}, name = y.name || state.player || 'You', f = y.flare || 0;
+    p.innerHTML = '';
+    p.appendChild(avatarEl(name, y.avatar, f));
+    p.appendChild(namePlate(name, true, false));
+    var t = span('ptier', tierText(f));
+    if (TIER_RING[f]) p.style.setProperty('--tc', TIER_RING[f]); else p.style.removeProperty('--tc');
+    p.appendChild(t);
+    if (typeof y.score === 'number') {
+      var bar = span('bar', ''), fill = document.createElement('i');
+      var from = y.from || 0, next = y.next || 0;
+      fill.style.width = (next > from ? Math.max(0, Math.min(100, (y.score - from) * 100 / (next - from))) : 100) + '%';
+      bar.appendChild(fill);
+      p.appendChild(bar);
+      p.appendChild(span('bart', next ? y.score + ' / ' + next + ' to ' + FLARE_NAMES[Math.min(10, f + 1)] : 'the top of the ladder'));
+    }
+    var hype = y.hype || { left: 0, daily: 0 };
+    p.appendChild(statsGrid(y.received, [[RENOWN_ICON, 'Renown', String(y.renown || 0)],
+                                         [BOOST_ICON.ember, 'Hype left', hype.left + ' / ' + hype.daily]]));
+    p.appendChild(badgeRow(y.badges));
+  }
+  function applyPanel(panel) {
+    if (panel && typeof panel === 'object') state.panel = { show: panel.show !== false, side: panel.side === 'left' ? 'left' : 'right' };
+    var pv = state.panel || { show: true, side: 'right' };
+    document.body.classList.toggle('panel', !!(pv.show && state.worldEnabled));
+    document.body.classList.toggle('panel-left', pv.side === 'left');
+    renderPanel();
+  }
+  window.cbYou = guarded('cbYou', function (arg) {
+    var d = parse(arg);
+    if (!d || typeof d !== 'object') return;
+    state.worldYou = { flare: d.flare || 0, fx: d.fx || 0, badges: Array.isArray(d.badges) ? d.badges : [], hype: d.hype || { left: 0, daily: 0 },
+                       renown: d.renown || 0, score: d.score, next: d.next || 0, from: d.from || 0, received: d.received || {},
+                       avatar: d.avatar || '', name: d.name || '' };
+    var mine = log.querySelectorAll('.wname.you');   // your name in the log: its tier now
+    for (var i = 0; i < mine.length; i++) refreshName(mine[i]);
+    renderPanel();
+  });
+
+  // The card on a name under the pointer (box open): their avatar, name in flare, title and role, badge, tier,
+  // renown and what their posts got.
+  var nameCard = null, cardTimer = 0, cardFor = null;
+  function hideCard() {
+    clearTimeout(cardTimer);
+    cardFor = null;
+    if (nameCard) nameCard.className = '';
+  }
+  function showCard(el) {
+    var who = el.dataset.name || (el.classList.contains('you') ? state.player : '');
+    if (!who || !state.open || !worldAvailable()) return;
+    var you = state.player && who.toLowerCase() === state.player.toLowerCase();
+    var e = you ? null : rosterEntry(who), divine = !!(e && e.group === 'divine'), y = state.worldYou || {};
+    var f = flareOf(who);
+    if (!nameCard) { nameCard = document.createElement('div'); nameCard.id = 'nameCard'; box.appendChild(nameCard); }
+    nameCard.innerHTML = '';
+    var top = document.createElement('div');
+    top.className = 'top';
+    top.appendChild(avatarEl(who, you ? y.avatar : e && e.avatar, f));
+    var col = document.createElement('div');
+    col.className = 'who';
+    col.appendChild(namePlate(who, you, divine));
+    var role = you ? 'You' : e ? [e.title, e.role].filter(Boolean).join(' \u00b7 ') : '';
+    if (role) col.appendChild(span('prole', role));
+    var t = span('ptier', tierText(f));
+    if (TIER_RING[f]) t.style.color = TIER_RING[f];
+    col.appendChild(t);
+    var b = badgeOf(who);
+    if (b) {
+      var pb = span('pbadge', '');
+      if (BADGE_ICON[b.id]) pb.appendChild(cell('', BADGE_ICON[b.id]));
+      pb.appendChild(document.createTextNode(b.label));
+      pb.style.color = mixHex(b.color, '#bdb6a6', 0.3);
+      col.appendChild(pb);
+    }
+    top.appendChild(col);
+    nameCard.appendChild(top);
+    if (!divine) {
+      var renown = you ? y.renown : e && e.renown;
+      nameCard.appendChild(statsGrid(you ? y.received : e && e.received,
+                                     typeof renown === 'number' ? [[RENOWN_ICON, 'Renown', String(renown)]] : []));
+    }
+    nameCard.className = 'on';
+    var r = box.getBoundingClientRect(), n = el.getBoundingClientRect(), w = nameCard.offsetWidth, h = nameCard.offsetHeight;
+    var x = n.left - r.left, yy = n.top - r.top - h - 6;
+    if (yy < 2) yy = n.bottom - r.top + 6;   // no room above: below the name
+    nameCard.style.left = Math.max(2, Math.min(x, r.width - w - 2)) + 'px';
+    nameCard.style.top = Math.max(2, Math.min(yy, r.height - h - 2)) + 'px';
+  }
+  log.addEventListener('mouseover', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('.wname') : null;
+    if (t === cardFor) return;
+    hideCard();
+    if (!t || !t.closest('.msg')) return;
+    cardFor = t;
+    cardTimer = setTimeout(function () { if (cardFor === t) showCard(t); }, 350);
+  });
+  log.addEventListener('mouseleave', hideCard);
+  log.addEventListener('scroll', hideCard);
+  log.addEventListener('mousedown', hideCard, true);
+
   window.cbWorld = guarded('cbWorld', function (arg) {
     var d = parse(arg);
     state.worldEnabled = !!d.enabled;
     if (typeof d.npcWhispers === 'boolean') document.body.classList.toggle('hide-npcw', !d.npcWhispers);
     if (d.badges && typeof d.badges === 'object') state.worldBadges = d.badges;
-    if (d.you && typeof d.you === 'object') state.worldYou = { flare: d.you.flare || 0, fx: d.you.fx || 0, badges: Array.isArray(d.you.badges) ? d.you.badges : [] };
+    if (d.you && typeof d.you === 'object') state.worldYou = { flare: d.you.flare || 0, fx: d.you.fx || 0, badges: Array.isArray(d.you.badges) ? d.you.badges : [],
+                                                                hype: d.you.hype || { left: 0, daily: 0 }, renown: d.you.renown || 0, score: d.you.score,
+                                                                next: d.you.next || 0, from: d.you.from || 0, received: d.you.received || {},
+                                                                avatar: d.you.avatar || '', name: d.you.name || '' };
+    if (Array.isArray(d.boosts) && d.boosts.length) BOOSTS = d.boosts;
+    if (typeof d.reactions === 'boolean') document.body.classList.toggle('reacting', d.reactions);
     if (typeof d.showBadges === 'boolean') document.body.classList.toggle('hide-badges', !d.showBadges);
     if (Array.isArray(d.roster)) {
       state.worldRoster = d.roster;
@@ -2498,6 +2917,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
     applyStyle();
     applyFilters();
     setChannel(state.channel);
+    applyPanel(d.panel);
   });
 
   window.cbClear = guarded('cbClear', function () { log.innerHTML = ''; seen = {}; seenOrder = []; });
@@ -2520,6 +2940,7 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   window.cbBlur = guarded('cbBlur', function () {
     state.open = false;
     closeNameMenu();
+    hideCard();
     closeEmoji();
     closePicture();
     document.body.classList.remove('open');
@@ -2570,12 +2991,19 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
                         'Sheogorath': 10, 'Azura': 9, "M'aiq the Liar": 8, 'Lydia': 3, 'Galmar Stone-Fist': 7, 'Irileth': 1, 'Faendal': 1 };
       if (demoBadges[c.name]) c.badge = demoBadges[c.name];
       if (demoFlare[c.name]) c.flare = demoFlare[c.name];
+      if (c.group !== 'divine') {
+        c.renown = 12 + (i * 37) % 260;
+        c.received = { likes: 8 + (i * 13) % 90, dislikes: (i * 7) % 12, hype: (i * 61) % 700, likesToday: (i * 3) % 9, dislikesToday: i % 3, hypeToday: (i * 20) % 120 };
+      }
       return c;
     }), ignored: [], dead: ['kodlak whitemane'], showBadges: true,
     badges: { companions: { label: 'Companions', tag: 'COMP', color: '#d9b26a' }, whiterun: { label: 'Court of Whiterun', tag: 'WHRN', color: '#e6c35c' },
               thieves: { label: 'Thieves Guild', tag: 'TG', color: '#9aa3ad', secret: true }, stormcloaks: { label: 'Stormcloaks', tag: 'SONS', color: '#5a8fe0' },
               college: { label: 'College of Winterhold', tag: 'CoW', color: '#6aa6ff' }, riften: { label: 'Court of Riften', tag: 'RIFT', color: '#c090d0' } },
-    you: { flare: /[?&]flare\b/.test(location.search) ? 3 : 0, badges: ['companions'] } };
+    reactions: true,
+    panel: { show: true, side: /[?&]left\b/.test(location.search) ? 'left' : 'right' },
+    you: { flare: /[?&]flare\b/.test(location.search) ? 3 : 0, badges: ['companions'], hype: { left: 130, daily: 200 }, renown: 64, score: 86, from: 50, next: 100,
+           received: { likes: 41, dislikes: 3, hype: 260, likesToday: 5, dislikesToday: 0, hypeToday: 30 }, name: 'Dragonborn' } };
   if (typeof window.sncb !== 'function' && /[?&]demo\b/.test(location.search)) {
     window.sncb = function (raw) {
       var parts = raw.split('\u001f'), cmd = parts[0], data = parts[1];
@@ -2583,7 +3011,15 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
         var withFmr = /[?&]fmr\b/.test(location.search);
         if (withFmr) setTimeout(function () { window.cbFmr(JSON.stringify(DEMO_FMR)); }, 30);
         var noWorld = /[?&]noworld\b/.test(location.search);
-        if (!noWorld) setTimeout(function () { window.cbWorld(JSON.stringify(DEMO_WORLD)); }, 20);
+        if (!noWorld) setTimeout(function () {
+          window.cbWorld(JSON.stringify(DEMO_WORLD));
+          [{ id: 902, likes: ['Galmar Stone-Fist', 'Ralof', 'Yrsarald Thrice-Pierced', ''], dislikes: ['Elisif the Fair', 'General Tullius'], boosts: [2, 1, 0, 1, 0, 1],
+             boostedBy: [['Ralof', 'Galmar Stone-Fist'], ['Ralof'], [], ['Galmar Stone-Fist'], [], ['Talos']], mine: 1, myBoosts: [0, 0, 0, 0, 0, 0] },
+           { id: 903, likes: ['Bryling', 'Falk Firebeard', 'Erikur'], dislikes: ['Ulfric Stormcloak'], boosts: [0, 0, 1, 0, 1, 0],
+             boostedBy: [[], [], ['Falk Firebeard'], [], ['Elenwen'], []], mine: 0, myBoosts: [0, 0, 0, 0, 0, 0] },
+           { id: 906, likes: ['Brynjolf', 'Nazeem', 'Delvin Mallory'], dislikes: [], boosts: [1, 0, 0, 0, 0, 0], boostedBy: [['Brynjolf'], [], [], [], [], []], mine: 0, myBoosts: [0, 0, 0, 0, 0, 0] }
+          ].forEach(function (d) { window.cbReact(JSON.stringify(d)); });
+        }, 40);
         window.cbInit(JSON.stringify({ player: 'Dragonborn', fmr: withFmr, world: !noWorld, messages: [
           { cat: 'sn_npc', speaker: 'Lydia', text: 'I am sworn to carry your burdens. Though I would rather not carry that cheese wheel.', time: Date.now() - 60000 },
           { cat: 'sn_player', speaker: 'Dragonborn', target: 'Lydia', text: 'It is a very good cheese wheel.', time: Date.now() - 50000 },
@@ -2592,16 +3028,16 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
           { cat: 'notification', speaker: '', text: 'Lockpicking increased to 34', time: Date.now() - 20000 },
           { cat: 'sn_thought', speaker: 'Lydia', text: 'Another cheese wheel. Of course.', time: Date.now() - 10000 },
           { cat: 'world', speaker: 'Balgruuf the Greater', text: 'anyone seen a dragon near whiterun?? asking for a friend :dragon:', time: Date.now() - 9000 },
-          { cat: 'world', speaker: 'Ulfric Stormcloak', text: 'skyrim belongs to the nords. thats the post :nordhelm: 💪', time: Date.now() - 8000 },
-          { cat: 'world', speaker: 'Elisif the Fair', text: '@Ulfric u killed my husband with a shout. ratio + L', time: Date.now() - 7000 },
+          { cat: 'world', speaker: 'Ulfric Stormcloak', target: 'chat|id=902', text: 'skyrim belongs to the nords. thats the post :nordhelm: 💪', time: Date.now() - 8000 },
+          { cat: 'world', speaker: 'Elisif the Fair', target: 'chat|id=903', text: '@Ulfric u killed my husband with a shout. ratio + L', time: Date.now() - 7000 },
           { cat: 'world', speaker: 'Sheogorath', target: 'divine', text: 'Cheese for everyone! :cheese::cheese::cheese: 🧀', time: Date.now() - 6000 },
           { cat: 'world', speaker: 'Dragonborn', target: 'trade:you', text: 'wts sweetrolls :sweetroll: pst', time: Date.now() - 5000 },
-          { cat: 'world', speaker: '', target: 'news', text: 'Maven Black-Briar was served watered-down mead at the Bee and Barb, and she is furious!', time: Date.now() - 4900 },
+          { cat: 'world', speaker: '', target: 'news|id=906', text: 'Maven Black-Briar was served watered-down mead at the Bee and Barb, and she is furious!', time: Date.now() - 4900 },
           { cat: 'world', speaker: '', target: 'system', text: 'Nazeem left the channel.', time: Date.now() - 4850 },
           { cat: 'world', speaker: '', target: 'hardcore', text: 'Nazeem the level 9 Redguard Merchant has been slain by Uthgerd the Unbroken in Whiterun!', time: Date.now() - 4840 },
           { cat: 'world', speaker: 'Irileth', target: 'defense', text: 'DRAGON at the Western Watchtower, every guard to the walls!! :dragon: :sword:', time: Date.now() - 4800 },
           { cat: 'world', speaker: 'Sheogorath', target: 'chat:divine', text: 'Lovely day for a bucket hat ¯\\_(ツ)_/¯ :bucket: :wabbajack:', time: Date.now() - 4600 },
-          { cat: 'world', speaker: 'Galmar Stone-Fist', target: 'chat', text: '@Ulfric Stormcloak sharpen ur axe, not ur keyboard #ulfricsucks', time: Date.now() - 4560 },
+          { cat: 'world', speaker: 'Galmar Stone-Fist', target: 'chat|id=913', text: '@Ulfric Stormcloak sharpen ur axe, not ur keyboard #ulfricsucks', time: Date.now() - 4560 },
           { cat: 'world', speaker: 'Ulfric Stormcloak', target: 'chat', text: '@Dragonborn tell Galmar who the real High King is #skyrimbelongstothenords', time: Date.now() - 4550 },
           { cat: 'world', speaker: 'Lydia', target: 'chat', text: 'Arcadia\u2019s café owes me 3 septims (╯°□°)╯︵ ┻━┻ ಠ_ಠ', time: Date.now() - 4500 },
           { cat: 'world', speaker: "M'aiq the Liar", text: ':sweetroll: :cheese: :fusrodah: :dragon: :skooma: :septim: :arrow_knee: :mudcrab: :horker: :dwemer: :mead: :nordhelm: :elderscroll: :soulgem: :daedra: :nirnroot: :chicken: :bucket: :cabbage: :lute: :crown: :wabbajack: :mammoth: :giant: :draugr: :wolf: :fang: :moons: :potion: :lockpick: :sword: :bow: :notacode:', time: Date.now() - 4000 },

@@ -84,7 +84,7 @@
       "label": "SN-WORLD-API",
       "upstream": "skyrimnet",
       "kind": "api",
-      "summary": "World chat's SkyrimNet calls: custom prompt, actor search, memories, world knowledge (API v8+), quest leads (v19+)",
+      "summary": "World chat's SkyrimNet calls: custom prompt, actor search, memories, world knowledge (API v8+), quest leads (v19+), the followers' event (event types v18+)",
       "checks": [
         {
           "type": "binary-symbols",
@@ -96,7 +96,9 @@
             "PublicAddWorldKnowledge",
             "PublicRemoveWorldKnowledge",
             "PublicGetWorldKnowledge",
-            "PublicGetQuestLeads"
+            "PublicGetQuestLeads",
+            "PublicRegisterEvent",
+            "PublicRegisterEventSchema"
           ]
         }
       ]
