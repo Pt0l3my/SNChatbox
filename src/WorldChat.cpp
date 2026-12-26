@@ -503,6 +503,7 @@ namespace
     std::unordered_map<std::string, RE::FormID> g_anyByName;      // lowercase name -> a TESNPC not flagged unique
     std::vector<Member> g_followers;
     std::vector<std::string> g_nearby;   // named people near the player right now (not followers), nearest first
+    std::vector<std::pair<std::string, RE::FormID>> g_nearbyRefs;   // the same, with their references
     std::vector<Member> g_met;                          // unique NPCs the player has talked to (saved)
     std::set<std::string> g_dead;                       // lowercase names (saved)
     std::deque<Line> g_log;                             // the last World lines (saved)
@@ -722,6 +723,90 @@ namespace
     // applied; g_roster is replaced.
     void PushPageNow();
 
+    // ---- Names in a text ---------------------------------------------------------------------------------------------
+    // Whether a message names someone: their full name as whole words ("delicious" and "Destruction" do not name Io,
+    // "Old Hroldan Inn" does not name Olda), not inside a longer known name that holds it ("Fathis Indaryn was seen"
+    // names Fathis Indaryn, not Indaryn), or their first name alone, as a whole word in what is left once every known
+    // full name is taken out, when nobody else's name starts with it or is it ("Niklas" names nobody while Niklas and
+    // Niklas Peryval are both in the channel). Known names: the channel, the traders and the player (SetKnownNames, at
+    // each roster rebuild).
+    std::mutex g_namesMx;
+    std::string g_namesSig;
+    std::unordered_map<std::string, std::vector<std::string>> g_longerNames;   // name -> longer known names holding it
+    std::unordered_map<std::string, int> g_firstNames;                          // first word (or one-word name) -> how many
+    std::vector<std::string> g_knownNames;                                      // lowercase, longest first
+
+    bool WordAt(const std::string& a_text, std::size_t a_at, std::size_t a_len)
+    {
+        const auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
+        return (a_at == 0 || !word(a_text[a_at - 1])) && (a_at + a_len >= a_text.size() || !word(a_text[a_at + a_len]));
+    }
+    bool HasWord(const std::string& a_text, const std::string& a_word)
+    {
+        if (a_word.empty()) return false;
+        for (auto at = a_text.find(a_word); at != std::string::npos; at = a_text.find(a_word, at + 1)) {
+            if (WordAt(a_text, at, a_word.size())) return true;
+        }
+        return false;
+    }
+    void BlankWord(std::string& a_text, const std::string& a_word)
+    {
+        if (a_word.empty()) return;
+        for (auto at = a_text.find(a_word); at != std::string::npos; at = a_text.find(a_word, at + a_word.size())) {
+            if (WordAt(a_text, at, a_word.size())) std::fill_n(a_text.begin() + static_cast<std::ptrdiff_t>(at), a_word.size(), ' ');
+        }
+    }
+    std::string FirstWord(const std::string& a_lowerName)
+    {
+        const auto sp = a_lowerName.find(' ');
+        return sp == std::string::npos ? a_lowerName : a_lowerName.substr(0, sp);
+    }
+
+    // g_lock held (it reads the roster and the traders).
+    void SetKnownNames()
+    {
+        std::vector<std::string> names;
+        names.reserve(g_roster.size() + g_traders.size() + 1);
+        for (const auto& m : g_roster) names.push_back(Util::Lower(m.name));
+        for (const auto& t : g_traders) names.push_back(Util::Lower(t.name));
+        names.push_back(Util::Lower(Util::PlayerName()));
+        std::erase(names, std::string{});
+        std::sort(names.begin(), names.end());
+        names.erase(std::unique(names.begin(), names.end()), names.end());
+        std::string sig;
+        for (const auto& n : names) sig += n + "\x1e";
+        std::scoped_lock lock(g_namesMx);
+        if (sig == g_namesSig) return;
+        g_namesSig = std::move(sig);
+        std::stable_sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
+        g_longerNames.clear();
+        g_firstNames.clear();
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            for (std::size_t j = 0; j < i && names[j].size() > names[i].size(); ++j) {   // only longer ones come before
+                if (HasWord(names[j], names[i])) g_longerNames[names[i]].push_back(names[j]);
+            }
+            ++g_firstNames[FirstWord(names[i])];
+        }
+        g_knownNames = std::move(names);
+    }
+
+    bool Names(const std::string& a_lowerText, const std::string& a_name)
+    {
+        if (a_lowerText.empty() || a_name.empty()) return false;
+        const auto key = Util::Lower(a_name);
+        std::scoped_lock lock(g_namesMx);
+        std::string text = a_lowerText;
+        if (const auto it = g_longerNames.find(key); it != g_longerNames.end()) {
+            for (const auto& longer : it->second) BlankWord(text, longer);   // "fathis indaryn" before "indaryn"
+        }
+        if (HasWord(text, key)) return true;
+        const auto first = FirstWord(key);
+        if (first == key || first.size() <= 3) return false;
+        if (const auto it = g_firstNames.find(first); it != g_firstNames.end() && it->second > 1) return false;   // shared
+        for (const auto& n : g_knownNames) BlankWord(text, n);   // the full names out, theirs included (it was not there)
+        return HasWord(text, first);
+    }
+
     void RebuildRoster()
     {
         const auto removed = NameSet("wcRemoved");
@@ -776,6 +861,7 @@ namespace
             }
         }
         g_roster = std::move(out);
+        SetKnownNames();
         std::string sig;
         for (const auto& m : g_roster) sig += m.name + "\x1f" + m.role + "\x1e";
         sig += "\x1d";
@@ -794,6 +880,7 @@ namespace
     {
         std::vector<Member> found;
         std::vector<std::pair<float, std::string>> closeBy;   // ("near" is a Windows macro)
+        std::unordered_map<std::string, RE::FormID> refOf;
         auto* player = RE::PlayerCharacter::GetSingleton();
         if (auto* lists = RE::ProcessLists::GetSingleton(); lists && player) {
             const auto here = player->GetPosition();
@@ -809,7 +896,10 @@ namespace
                     continue;
                 }
                 const float d = here.GetDistance(actor->GetPosition());
-                if (d < 2500.0f && base && base->IsUnique()) closeBy.emplace_back(d, name);
+                if (d < 2500.0f && base && base->IsUnique()) {
+                    closeBy.emplace_back(d, name);
+                    refOf.emplace(name, actor->GetFormID());
+                }
             }
         }
         std::sort(closeBy.begin(), closeBy.end());
@@ -826,6 +916,8 @@ namespace
             }
         }
         g_followers = std::move(found);
+        g_nearbyRefs.clear();
+        for (const auto& n : nearby) g_nearbyRefs.emplace_back(n, refOf[n]);
         g_nearby = std::move(nearby);
     }
 
@@ -2140,22 +2232,6 @@ namespace
 
     // Game thread: what the template needs, from the game and the chat as they are now.
     // Whether a text names someone: the whole name, or a first name of four letters or more as a word of its own.
-    bool Names(const std::string& a_lowerText, const std::string& a_name)
-    {
-        if (a_lowerText.empty() || a_name.empty()) return false;
-        const auto key = Util::Lower(a_name);
-        if (a_lowerText.find(key) != std::string::npos) return true;
-        const auto first = key.substr(0, key.find(' '));
-        if (first.size() <= 3) return false;
-        const auto word = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0; };
-        for (auto at = a_lowerText.find(first); at != std::string::npos; at = a_lowerText.find(first, at + 1)) {
-            const bool before = at == 0 || !word(a_lowerText[at - 1]);
-            const bool after = at + first.size() >= a_lowerText.size() || !word(a_lowerText[at + first.size()]);
-            if (before && after) return true;
-        }
-        return false;
-    }
-
     // Who writes this turn. Left to itself the model keeps the same few people talking (the busiest of the last lines,
     // or the famous names with their catchphrases), so SNChatbox picks: whoever the player's line or the event names,
     // or whoever the last line addresses (else one of the last writers to answer it), then people who have not
@@ -2296,18 +2372,24 @@ namespace
         const auto speakers = PickSpeakers(a_kind, a_text, static_cast<std::size_t>(ctx["max_lines"].get<int>()));
         for (const auto& name : speakers) wanted.insert(Util::Lower(name));
         ctx["speakers"] = speakers;
-        {   // now and then (wcPictureChance) this turn's writers may post one of their meme pictures
+        {   // in wcPictureChance of turns this turn's writers may post one of their meme pictures; a follower among them
+            // doubles the chance (they travel with the player and love showing off), and is offered all of theirs
             json offer = json::array();
             const bool talk = a_kind == "player" || a_kind == "followup" || a_kind == "ambient" || a_kind == "event";
-            if (talk && Flag("wcPictures") && Rand(0.0f, 100.0f) < Num("wcPictureChance")) {
+            std::set<std::string> party;
+            for (const auto& f : g_followers) party.insert(Util::Lower(f.name));
+            const bool followerWrites = std::any_of(speakers.begin(), speakers.end(), [&](const std::string& s) { return party.contains(Util::Lower(s)); });
+            const float chance = std::min(100.0f, Num("wcPictureChance") * (followerWrites ? 2.0f : 1.0f));
+            if (talk && Flag("wcPictures") && Rand(0.0f, 100.0f) < chance) {
                 static std::mt19937 rng{ std::random_device{}() };
                 for (const auto& name : speakers) {
                     auto pics = Pictures::Of(name);
                     if (pics.empty()) continue;
                     std::shuffle(pics.begin(), pics.end(), rng);
+                    const bool follower = party.contains(Util::Lower(name));
                     json items = json::array();
-                    for (std::size_t i = 0; i < pics.size() && i < 6; ++i) items.push_back({ { "id", pics[i].id }, { "description", pics[i].description } });
-                    offer.push_back({ { "who", name }, { "items", items } });
+                    for (std::size_t i = 0; i < pics.size() && i < (follower ? 12u : 8u); ++i) items.push_back({ { "id", pics[i].id }, { "description", pics[i].description } });
+                    offer.push_back({ { "who", name }, { "items", items }, { "follower", follower } });
                 }
             }
             ctx["pictures"] = offer;
@@ -2473,7 +2555,7 @@ namespace
             const auto text = Util::PlayerName() + " whispered to me through the world chat: \"" + asked +
                               "\"\nI whispered back: \"" + answer + "\"";
             const auto id = PublicAddMemory(found->second, text.c_str(), 0.35f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]");
-            logger::info("World chat: the whisper with {} {}", to, id > 0 ? "is remembered" : "was not stored");
+            logger::info("World chat: the whisper with {} {} ({} chars of answer)", to, id > 0 ? "is remembered" : "was not stored", answer.size());
         }).detach();
     }
 
@@ -2528,12 +2610,42 @@ namespace
                 if (!toYou) owners.insert(l.with);
             }
             int stored = 0;
+            std::string who;
             for (const auto& name : owners) {
-                if (const auto found = FindActor(name); found && found->second &&
-                    PublicAddMemory(found->second, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]") > 0) ++stored;
+                const auto found = FindActor(name);
+                const bool ok = found && found->second &&
+                                PublicAddMemory(found->second, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]") > 0;
+                if (ok) ++stored;
+                who += (who.empty() ? "" : ", ") + name + (ok ? "" : " (not stored)");
             }
-            logger::info("World chat: the whisper is remembered by {} of {}", stored, owners.size());
+            logger::info("World chat: the whisper is remembered by {} of {}: {}", stored, owners.size(), who);
         }).detach();
+    }
+
+    // Signs that World chat's LLM row runs at temperature 0 or with a large token limit (the same ad back word for word,
+    // a turn that never ends and times out): said once a session, in the log and at the top of the menu's World chat
+    // section, since a saved row keeps its own settings whatever the plugin seeds a new one with.
+    std::atomic_int g_adRepeats = 0;
+    std::string g_rowNote;   // g_lock
+    std::string RowName()
+    {
+        const auto v = Config::Get("wcVariant");
+        const auto name = v.is_string() ? Util::Trim(v.get<std::string>()) : std::string{};
+        return name.empty() ? std::string(kVariant) : name;
+    }
+    void NoteRowTrouble(bool a_timeout)
+    {
+        if (!a_timeout && ++g_adRepeats < 3) return;
+        const std::string what = a_timeout ? "a World chat turn timed out" : "the same ad came back word for word 3 times";
+        {
+            std::scoped_lock lock(g_lock);
+            if (!g_rowNote.empty()) return;
+            g_rowNote = what + ": the '" + RowName() + "' row on SkyrimNet's AI > LLMs page likely runs at temperature 0 or with a "
+                        "large max tokens. Set its temperature to about 1.0 and its max tokens to about 400.";
+        }
+        logger::warn("World chat: {}. That is what the '{}' row does at temperature 0 (repeats) or with a large max tokens (a "
+                     "repeating answer runs until the timeout): on SkyrimNet's AI > LLMs page set its temperature to about 1.0 "
+                     "and its max tokens to about 400", what, RowName());
     }
 
     void Send(json a_ctx, std::string a_kind)
@@ -2574,6 +2686,7 @@ namespace
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
+                        if (Util::Lower(text).find("timeout") != std::string::npos || Util::Lower(text).find("timed out") != std::string::npos) NoteRowTrouble(true);
                         Finish(false);
                         return;
                     }
@@ -2637,16 +2750,19 @@ namespace
                         ResolvePictures(lines, g_log);
                         StripFlareEmojis(lines);
                     }
+                    if (ad && repeats) NoteRowTrouble(false);
                     logger::info("World chat: {} turn answered, {} message(s){}", kind, lines.size(),
                         repeats ? std::format(" ({} repeat(s) dropped)", repeats) : std::string{});
                     if (lines.empty()) logger::debug("World chat: nothing usable in: {}", text.substr(0, 500));
+                    // Memories first: QueueLines moves the lines out (before 1.11.0 the memories were written from the
+                    // emptied lines: every NPC whisper was remembered by nobody, and yours read "I whispered back: """).
+                    if (whisper && !lines.empty()) RememberWhisper(to, asked, lines);
+                    if (npcWhisper && !lines.empty()) RememberNpcWhisper(lines);
                     {
                         std::scoped_lock lock(g_lock);
                         QueueLines(lines, kind);
                         if (!whisper && !npcWhisper) g_lastKind = kind;
                     }
-                    if (whisper && !lines.empty()) RememberWhisper(to, asked, lines);
-                    if (npcWhisper && !lines.empty()) RememberNpcWhisper(lines);
                     Finish(true);
                 });
             if (!queued) {
@@ -3056,6 +3172,87 @@ namespace
         }).detach();
     }
 
+    // ---- Saying it out loud ------------------------------------------------------------------------------------------
+    // Now and then (wcTalkChance, % of the posts that qualify, at most one in 90 s) a post is brought up out loud in
+    // ordinary SkyrimNet dialogue: someone of the channel beside the player who just posted talks about their own post to
+    // those around, or another person beside them (a follower, a named NPC close by) points out that they saw it; for
+    // the player's own post, one of those beside the player brings it up with them. Through a SkyrimNet event type of
+    // World chat's own that makes its originator speak at once (directed "speak", API v20+), never stored; the
+    // submodule user_final_instructions/0170_snchatbox_world_cue.prompt prints it in that turn's prompt.
+    constexpr auto kCueEvent = "snchatbox_world_cue";
+    std::atomic_bool g_cueType = false;
+    Clock::time_point g_lastCue{};
+
+    void RegisterCueEvent()
+    {
+        if (!PublicRegisterEventSchema || !PublicGetVersion || PublicGetVersion() < 20) return;
+        const auto flags = PublicGetVersion() >= 21 ? R"json({"ephemeral":true,"shortLived":false,"directed":"speak","staleOnPlayerSpeech":true})json"
+                                                    : R"json({"ephemeral":true,"shortLived":false,"directed":"speak"})json";
+        g_cueType = PublicRegisterEventSchema(kCueEvent, "World chat cue (SNChatbox)",
+            "A private cue: the speaker brings up a world chat post out loud now (their own, or one they saw)",
+            R"json([{"name":"data","type":0,"required":true,"description":"The post and who brings it up"}])json",
+            R"json({"recent_events":"{{data}}","raw":"{{data}}","compact":"{{data}}","verbose":"{{data}}"})json", flags);
+        logger::info("World chat: the '{}' event type {}", kCueEvent, g_cueType.load() ? "is registered (posts can come up in talk)" : "was not registered");
+    }
+
+    // A world post just went out. Game-thread or worker; takes g_lock.
+    void MaybeTalkAbout(const Line& a_line)
+    {
+        if (!g_cueType.load() || !PublicRegisterEvent || !a_line.with.empty() || a_line.who.empty() || a_line.group == "divine") return;
+        if (a_line.type == "system" || a_line.type == "hardcore" || a_line.type == "news") return;
+        const float chance = Num("wcTalkChance");
+        if (chance <= 0.0f) return;
+        const auto player = Util::PlayerName();
+        const auto said = "[" + std::string(TypeTag(a_line.type)) + "] \"" + Readable(a_line) + "\"";
+        std::string text;
+        std::uint32_t speaker = 0, target = 0;
+        {
+            std::scoped_lock lock(g_lock);
+            const auto now = Clock::now();
+            if (now - g_lastCue < 90s) return;
+            std::vector<std::pair<std::string, RE::FormID>> beside;   // ("near" is a Windows macro) followers first, then the named people close by
+            for (const auto& f : g_followers) {
+                if (f.ref) beside.emplace_back(f.name, f.ref);
+            }
+            for (const auto& n : g_nearbyRefs) {
+                if (n.second) beside.push_back(n);
+            }
+            if (beside.empty()) return;
+            const auto poster = std::find_if(beside.begin(), beside.end(), [&](const auto& n) { return Util::Lower(n.first) == Util::Lower(a_line.who); });
+            if (!a_line.player && poster == beside.end()) return;   // only posts by the player or someone beside them
+            if (Rand(0.0f, 100.0f) >= chance) return;
+            std::vector<std::pair<std::string, RE::FormID>> others;
+            for (const auto& n : beside) {
+                if (Util::Lower(n.first) != Util::Lower(a_line.who)) others.push_back(n);
+            }
+            if (a_line.player) {
+                if (others.empty()) return;
+                const auto& o = others[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(std::min<std::size_t>(others.size(), 3)) - 0.001f))];
+                speaker = o.second;
+                target = 0x14;
+                text = player + ", right here with " + o.first + ", just posted in the world chat " + said + ". " + o.first +
+                       " saw it on their own resonator and brings it up with " + player + " now, in a line or two of their own.";
+            } else if (others.empty() || Rand(0.0f, 1.0f) < 0.5f) {
+                speaker = poster->second;
+                text = a_line.who + " just posted in the world chat " + said + ", and now mentions it out loud to those around, in a line "
+                       "or two of their own (what they posted and why), as people bring up something they just wrote.";
+            } else {
+                const auto& o = others[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(others.size()) - 0.001f))];
+                speaker = o.second;
+                target = poster->second;
+                text = a_line.who + ", right here with " + o.first + ", just posted in the world chat " + said + ". " + o.first +
+                       " saw it on their own resonator and points it out to " + a_line.who + " now, in a line or two of their own.";
+            }
+            g_lastCue = now;
+        }
+        std::thread([text = std::move(text), speaker, target]() {
+            const auto content = Util::Dump(json{ { "data", text } });
+            const std::uint32_t audience[] = { speaker };
+            PublicRegisterEvent(kCueEvent, content.c_str(), speaker, target, audience, 1);
+            logger::info("World chat: a post comes up in talk ({:08X}{})", speaker, target ? std::format(" to {:08X}", target) : std::string{});
+        }).detach();
+    }
+
     void RegisterAction()
     {
         if (!PublicRegisterCPPAction) return;
@@ -3110,6 +3307,7 @@ namespace
     {
         RegisterAction();
         RegisterSeenEvent();
+        RegisterCueEvent();
         if (!PublicRegisterEventCallback) return;
         for (const char* type : { "dialogue", "dialogue_player_text", "dialogue_player_stt", "death", "quest_start_stop",
                  "quest_stage", "dragon_soul" }) {
@@ -4095,6 +4293,7 @@ namespace
         for (const auto& p : due) {
             Post(p.line);
             NoteSeen(p.line, p.kind);
+            MaybeTalkAbout(p.line);
             AfterPosted(p, now);
             if (p.kind == "asked" && !p.line.with.empty()) RememberNpcWhisper({ p.line });
         }
@@ -4413,6 +4612,7 @@ namespace WorldChat
         const Line line{ Util::PlayerName(), text, true, "", "", type };
         Post(line);
         NoteSeen(line, "player");
+        MaybeTalkAbout(line);
         logger::debug("World chat: you wrote {} chars", text.size());
         if (!Available()) {
             Chat::System("World chat needs SkyrimNet: nobody can answer.");
@@ -4464,6 +4664,12 @@ namespace WorldChat
         }
         if (!note.empty()) Chat::System(note);
         if (!state.is_null()) PushReacts({ state });
+    }
+
+    std::string RowNote()
+    {
+        std::scoped_lock lock(g_lock);
+        return g_rowNote;
     }
 
     json FlareStatus()

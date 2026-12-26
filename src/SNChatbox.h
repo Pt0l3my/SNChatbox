@@ -189,6 +189,7 @@ namespace WorldChat
         std::string badge, badgeColor;       // badge label and colour ("" none)
     };
     std::vector<RosterRow> Roster();                 // as of the last rebuild; any thread
+    std::string RowNote();                           // a warning about World chat's LLM row ("" = none)
     json FlareStatus();                              // the player's flare and badges, the most renowned (for the menu)
     void PlayerReacts(const std::string& json);      // the page: {id, r: like | dislike | boost, b: boost kind}
     std::vector<std::string> Dead();
@@ -219,7 +220,8 @@ namespace Pictures
     void Forget();                                   // every NPC's pictures are taken again
     std::string Status();                            // for the menu
     std::vector<std::pair<std::string, std::vector<Pic>>> All();   // everyone with pictures, by name
-    std::string PathOf(const std::string& file);     // a picture's full path on disk
+    std::string PathOf(const std::string& file);     // a picture's preview for the menu (game-folder relative), "" if none
+    std::string FullOf(const std::string& file);     // the picture itself (game-folder relative), "" if gone
     std::string FolderPath();                        // the pictures folder
     void ForgetPerson(const std::string& name);      // one NPC's pictures are taken again
     void Remove(const std::string& name, const std::string& id);   // one picture out

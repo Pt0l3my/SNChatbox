@@ -216,21 +216,35 @@ NPCs whisper to each other** off.
 
 **Meme pictures (needs [Phantasm](https://www.nexusmods.com/skyrimspecialedition/mods/197470)).** People of the
 channel who come near you get meme pictures taken of themselves: up to 12 each (**Pictures each**), picked at random
-from a catalog of about 100 (`SKSE/Plugins/SNChatbox/memes.json`: a pose from their own idles, an expression, a light,
-a close-up or the whole figure, and what it shows). Phantasm draws them in its own studio, one at a time, with no
+from a catalog of 133 (`SKSE/Plugins/SNChatbox/memes.json`: a pose from their own idles, an expression, a light,
+a close-up or the whole figure, a camera swing and how close, and what it shows; since 1.11.0 also intense ones: rage,
+horror, disbelief and ugly-crying filling the frame, side-eye and judging in profile, a maniac grin in firelight, a
+thousand-yard stare, and gestures such as come at me, a fist pump, hands up, a contemptuous slow clap, waving for
+attention, a meltdown, arms flung to the sky and an accusing finger). Phantasm draws them in its own studio, one at a time, with no
 effect on the NPC in the world; SNChatbox saves each as a JPEG under the page's folder (`Magelight/SNChatbox/pictures`,
-with `index.json`; pictures from before 1.10.0 are copied over from the old `PrismaUI/views/SNChatbox/pictures` once) and writes down what it shows. From then on, in about a quarter of turns (**Offered
-in**), a turn's writers are told which of their pictures they could post, and one of them may post one that fits, with
-a caption of their own: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. They do
+with `index.json`; pictures from before 1.10.0 are copied over from the old `PrismaUI/views/SNChatbox/pictures` once) and writes down what it shows. From then on, in about 45% of turns (**Offered
+in**; twice as often when a follower writes, and followers are offered all their pictures), a turn's writers are told
+which of their pictures they could post, and one of them posts the one whose face and pose match the feeling of the
+message, with a caption in the same tone (no cheerful picture under grim news), or none if nothing matches: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. They do
 this from anywhere, far away included. Only poses an NPC can play are taken (found by words in their idles' names), a
 picture is not posted twice by its owner within 40 lines, and the model sees a posted picture as what it shows.
 **Take them all again** forgets every picture so they are taken anew (after new outfits, say). **Pictures of each NPC**
-in the menu shows everyone with pictures: pick a name to see their pictures (hover one for its description), delete
-one, or have theirs taken again. The menu shows a small PNG copy of each (`pictures/thumbs`); pictures taken before
-1.10.0 have none and show their JPEG, or "no preview". Without Phantasm
+in the menu shows everyone with pictures: pick a name to see their pictures (hover one for its description, click it to
+see it at full size), delete one, or have theirs taken again. The menu shows a PNG copy of each (`pictures/thumbs`, 320
+px since 1.11.0, 160 before); pictures taken before 1.10.0 have none and show their JPEG, or "no preview". New memes in
+the catalog go to NPCs who still have room; **Take them all again** gives everyone a fresh draw that includes them. Without Phantasm
 nothing is taken, and pictures already saved are still posted. The catalog can be edited: ids, poses (words in idle
 names, or `file:<animation path>`), expressions (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted),
-lights (studio, daylight, hearth, torchlight, moonlight, here) and the descriptions.
+lights (studio, daylight, hearth, torchlight, moonlight, here), `turn` (degrees the camera swings around them, up to
+90 either way) and `zoom` (1 to 3 steps closer; 3 fills the frame with the face), and the descriptions. What Phantasm
+1.3.5 cannot do: its expression setting takes those eight moods at one strength, so a face beyond them (a tongue out,
+eyes rolled back) needs Phantasm to expose more of the face; and Skyrim has no finger-sign animations (peace sign, horns,
+thumbs up), so those need a pose or gesture pack, whose animation files a catalog entry can name with `file:`.
+
+**Posts come up in talk.** Now and then (**Posts come up in talk**, 20% by default, at most one in 90 seconds) a post
+by you or by someone beside you is brought up out loud in ordinary SkyrimNet dialogue: the one who posted mentions it
+to those around, or a follower or someone close by points out they saw it on their resonator; for your posts, one of
+them brings it up with you. Needs SkyrimNet's plugin API 20 (SkyrimNet 1.5.0); 0% turns it off.
 
 **Name colours.** Each name keeps one colour for good: the first time a name is seen its colour is chosen and saved in
 `SKSE/Plugins/SNChatbox/people.json`, and the box uses it everywhere (the name, @mentions, the name menu), in every
@@ -481,15 +495,16 @@ switched off.
 | `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
 | `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii`, `wcHashtags` | true, false, true, true, true | How they write (`wcAscii`: text faces) |
 | `wcTitles` | true | A title in front of a name in World: Jarl Balgruuf the Greater |
-| `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 25 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
+| `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 45 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
 | `wcBadges`, `wcFlare`, `wcFlareNotices` | true | Badges beside names; flare tiers; a Network line when a flare rises |
-| `wcAdFlare` | 2 | The flare an ad needs to go out as a blue broadcast (0 = every ad) |
+| `wcAdFlare` | 1 | The flare an ad needs to go out as a blue broadcast (0 = every ad) |
 | `wcFlareFx` | 1 | Your flare's effect: the 1st, 2nd or 3rd your tier offers |
 | `wcReactions`, `wcReactMinutes` | true, 3 | Likes, dislikes and hype on World posts; how often the channel's people react (minutes) |
 | `wcNpcHype` | true | People of the channel boost posts they like from their day's hype |
 | `wcDeeds` | true | Deeds (foes slain, quests finished, places cleared, dragon souls) earn renown, told as news |
 | `wcPanel`, `wcPanelSide` | true, "right" | Your panel at one end of the chat window; which end (right or left) |
 | `wcAvatars` | true | Avatars: a Phantasm portrait of you and of the channel's people near you |
+| `wcTalkChance` | 20 | % of posts by you or someone beside you that come up out loud in talk (0 = never) |
 | `wcFollowersSee` | true | Followers see your world chat (your posts and whispers, and what is written to you) as a SkyrimNet event |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |

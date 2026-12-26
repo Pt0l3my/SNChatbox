@@ -48,7 +48,7 @@ namespace
             { "wcMaxLines", 3 },
             { "wcAds", true },                // merchants and trainers advertise in World
             { "wcAdMinutes", 6.0 },           // about every so many minutes (0 = never)
-            { "wcAdFlare", 2.0 },             // the flare an ad needs to go out as a blue broadcast (with wcFlare on)
+            { "wcAdFlare", 1.0 },             // the flare an ad needs to go out as a blue broadcast (with wcFlare on)
             { "wcAdsTrade", true },           // merchants (an item from their stock) and trainers
             { "wcAdsServices", true },        // bards, innkeepers, carriages, horses, the ferry, hirelings, houses, weddings, fences, odd jobs
             { "wcAdsQuests", true },          // quest givers (SkyrimNet's quest leads)              // messages per turn, at most
@@ -76,7 +76,8 @@ namespace
             { "wcReactions", true },          // likes, dislikes and hype boosts on World posts (renown comes from them)
             { "wcReactMinutes", 3.0 },        // how often people of the channel react (a model turn; sooner after your post)
             { "wcNpcHype", true },            // people of the channel boost posts they like from their day's hype
-            { "wcFollowersSee", true },       // followers see your world chat: your posts and whispers, and what is written to you
+            { "wcFollowersSee", true },
+            { "wcTalkChance", 20.0 },         // % of posts by you or someone beside you that come up out loud in talk (0 = never)       // followers see your world chat: your posts and whispers, and what is written to you
             { "wcPanel", true },              // your panel at one end of the chat window: avatar, flare, renown, likes and hype
             { "wcPanelSide", "right" },       // which end: right or left
             { "wcAvatars", true },            // avatars: a Phantasm portrait of you and of each of the channel's people near you
@@ -84,7 +85,7 @@ namespace
             { "wcBadges", true },             // faction badges beside names
             { "wcPictures", true },           // meme pictures (taken with Phantasm), posted now and then
             { "wcPictureCount", 12 },         // pictures each NPC gets
-            { "wcPictureChance", 25 },        // % of turns whose writers are offered their pictures             // a title in front of a name in the box: Jarl Balgruuf the Greater
+            { "wcPictureChance", 45 },        // % of turns whose writers are offered their pictures             // a title in front of a name in the box: Jarl Balgruuf the Greater
             { "wcHashtags", true },           // hashtag memes now and then: #ulfricsucks, #sweetrollgate
             { "wcPromptRoster", 80 },         // most people listed in a World chat prompt (a sample of a bigger channel)              // ASCII and kaomoji faces: ¯\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ಠ_ಠ
             { "wcAdded", json::array() },     // names added from the menu

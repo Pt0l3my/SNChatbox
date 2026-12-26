@@ -59,5 +59,10 @@ Those it concerns, or who have an opinion on it, bring it up in World.
 {% else %}World has been quiet for a while. Each writer posts something new of their own, on a subject of their own: gossip, a complaint, a question, a boast, an offer, recruiting for a task, news from their hold, or a jab at a rival. These are separate posts that come over the next minutes, not answers to each other.
 {% endif %}
 {% if length(default(speakers, [])) > 0 and trigger.kind != "whisper" and trigger.kind != "npcwhisper" and trigger.kind != "ad" and trigger.kind != "news" and trigger.kind != "divine" %}This time the messages come from {% for s in speakers %}{{ s }}{% if not loop.is_last %}, {% endif %}{% endfor %}: at most one message each, in any order, and nobody else.
-{% endif %}Write the next messages now.
-{% endif %}
+{% endif %}{% if trigger.kind == "whisper" %}Write {{ trigger.to }}'s whispered answer now: 1 or 2 lines, each as {{ trigger.to }}: message. This replaces the output format above: no other lines, no [Type].
+{% else if trigger.kind == "npcwhisper" and trigger.ad.between and not default(trigger.ad.answer, false) %}Write the two whispers now: {{ trigger.ad.from }}'s, then {{ trigger.ad.target }}'s answer, each as Name: message. This replaces the output format above: no other lines, no [Type].
+{% else if trigger.kind == "npcwhisper" %}Write {{ trigger.ad.from }}'s one whisper now, as {{ trigger.ad.from }}: message. This replaces the output format above: one line only, no [Type].
+{% else if trigger.kind == "news" %}Write the one [News] line now. This replaces the output format above: one line only.
+{% else if trigger.kind == "ad" or trigger.kind == "divine" %}Write {{ trigger.to }}'s one message now. This replaces the output format above: one line only.
+{% else %}Write the next messages now.
+{% endif %}{% endif %}

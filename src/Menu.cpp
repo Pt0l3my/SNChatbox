@@ -103,7 +103,10 @@ namespace
             TreePop();
             return;
         }
-        const float size = 128.0f, avail = GetContentRegionAvail().x;
+        // Previews at 224 px; a click opens the picture itself at full size (640 px, less on a short screen).
+        static std::string viewFile, viewDescription;
+        bool openView = false;
+        const float size = 224.0f, avail = GetContentRegionAvail().x;
         const int perRow = std::max(1, static_cast<int>(avail / (size + 12.0f)));
         std::string removeId;
         int col = 0;
@@ -115,7 +118,12 @@ namespace
             const auto tex = path.empty() ? ImTextureID{} : SKSEMenuFramework::LoadTexture(path, { size, size });
             if (tex) Image(tex, ImVec2(size, size));
             else Button(path.empty() ? "missing" : "no preview", ImVec2(size, size));
-            if (IsItemHovered()) SetTooltip("%s\n%s", p.description.c_str(), p.file.c_str());
+            if (tex && IsItemClicked()) {
+                viewFile = p.file;
+                viewDescription = p.description;
+                openView = true;
+            }
+            if (IsItemHovered()) SetTooltip("%s\n%s\n(click for full size)", p.description.c_str(), p.file.c_str());
             if (SmallButton("Delete")) removeId = p.id;
             SameLine();
             TextDisabled("%s", p.id.c_str());
@@ -125,9 +133,35 @@ namespace
         }
         if (!removeId.empty()) {
             for (const auto& p : chosen->second) {
-                if (p.id == removeId) SKSEMenuFramework::DisposeTexture(Pictures::PathOf(p.file));
+                if (p.id == removeId) {
+                    SKSEMenuFramework::DisposeTexture(Pictures::PathOf(p.file));
+                    if (const auto full = Pictures::FullOf(p.file); !full.empty()) SKSEMenuFramework::DisposeTexture(full);
+                    if (p.file == viewFile) viewFile.clear();
+                }
             }
             Pictures::Remove(who, removeId);
+        }
+        if (openView) OpenPopup("Picture###wcPicView");
+        bool viewing = true;
+        if (BeginPopupModal("Picture###wcPicView", &viewing, ImGuiWindowFlags_AlwaysAutoResize)) {
+            const float side = std::min(640.0f, std::max(256.0f, GetMainViewport()->Size.y * 0.75f));
+            const auto full = viewFile.empty() ? std::string{} : Pictures::FullOf(viewFile);
+            auto tex = full.empty() ? ImTextureID{} : SKSEMenuFramework::LoadTexture(full, { side, side });
+            if (!tex && !viewFile.empty()) {   // the preview, larger, if the JPEG does not load
+                const auto thumb = Pictures::PathOf(viewFile);
+                if (!thumb.empty()) tex = SKSEMenuFramework::LoadTexture(thumb, { side, side });
+            }
+            if (tex) {
+                Image(tex, ImVec2(side, side));
+                if (IsItemClicked()) CloseCurrentPopup();
+            } else {
+                TextDisabled("The picture is gone from the folder.");
+            }
+            PushTextWrapPos(side);
+            TextDisabled("%s", viewDescription.c_str());
+            PopTextWrapPos();
+            if (Button("Close###wcPicViewClose")) CloseCurrentPopup();
+            EndPopup();
         }
         TreePop();
     }
@@ -516,6 +550,11 @@ namespace
     {
         const auto v = Config::Values();
 
+        if (const auto note = WorldChat::RowNote(); !note.empty()) {
+            PushTextWrapPos(0.0f);
+            TextColored(ImVec4(1.0f, 0.72f, 0.3f, 1.0f), "%s", note.c_str());
+            PopTextWrapPos();
+        }
         Toggle(v, "worldChat", "World chat",
             "Skyrim's notable people talk in a World channel of the chatbox, like a World of Warcraft world chat. Write "
             "to it with /1 or /world in front of a line, or switch the box to World with its World tab or by clicking "
@@ -690,6 +729,11 @@ namespace
             "that name you, whispers either way, news about you): it goes into their recent events in SkyrimNet, theirs and "
             "yours only, so they know about it when you talk, and they may comment on it on their own (SkyrimNet's Events "
             "page has a row for it, \"World chat seen\", to turn that down).");
+        Slider(v, "wcTalkChance", "Posts come up in talk", 0.0f, 100.0f, "%.0f%%", true,
+            "The chance that a post by you or by someone beside you is brought up out loud in ordinary SkyrimNet dialogue: "
+            "the one who posted mentions it to those around, or a follower or someone close by points out they saw it on "
+            "their resonator (for your posts, they bring it up with you). At most one in 90 seconds. 0 = never. Needs "
+            "SkyrimNet's plugin API 20.");
         Toggle(v, "wcAware", "Everyone knows the network exists",
             "SkyrimNet world knowledge: NPCs know Skyrim's notable people share this chat (common folk are not in it).");
         BeginDisabled(!v.value("wcAware", true));

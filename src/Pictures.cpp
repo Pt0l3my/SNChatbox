@@ -39,6 +39,8 @@ namespace
     {
         std::string id, framing, expression, lighting, say, use;
         std::vector<std::string> idle;
+        int turn = 0;   // degrees the camera swings around them (a three-quarter or a profile shot)
+        int zoom = 0;   // steps closer (3: the face fills the frame)
     };
     std::vector<Meme> g_catalog;
 
@@ -82,6 +84,7 @@ namespace
         int queries = 0;
         json bestIdles;                 // the longest idle list answered so far
         Clock::time_point requery{};    // when to ask for the idles again (they fill in as Phantasm reads them)
+        int turned = 0, zoomed = 0;     // the camera moves of the current picture, taken back before the next
     };
     Session g_s;
     Clock::time_point g_nextLook{};
@@ -158,6 +161,8 @@ namespace
                 for (const auto& w : m.value("idle", json::array())) {
                     if (w.is_string() && !w.get<std::string>().empty()) meme.idle.push_back(w.get<std::string>());
                 }
+                if (const auto t = m.find("turn"); t != m.end() && t->is_number()) meme.turn = std::clamp(t->get<int>(), -90, 90);
+                if (const auto z = m.find("zoom"); z != m.end() && z->is_number()) meme.zoom = std::clamp(z->get<int>(), 0, 3);
                 if (meme.id != "npc" && !meme.say.empty()) g_catalog.push_back(std::move(meme));
             }
             logger::info("Pictures: {} meme(s) in the catalog", g_catalog.size());
@@ -216,10 +221,24 @@ namespace
         return text;
     }
 
+    // g_mx held: the camera back where the view put it (the last picture's turn and zoom undone). A zoom step is one
+    // wheel notch (deltaY -120 closer), toward the upper middle of the picture (toward the face with aim face).
+    constexpr float kZoomStep = 120.0f;
+    void ResetCamera()
+    {
+        if (!g_s.view) return;
+        if (g_s.turned) g_api->Orbit(g_s.view, static_cast<float>(-g_s.turned), 0.0f);
+        if (g_s.zoomed) g_api->Zoom(g_s.view, kZoomStep * static_cast<float>(g_s.zoomed), 0.5f, 0.3f);
+        g_s.turned = g_s.zoomed = 0;
+    }
+
     // g_mx held: this picture's hints on the view.
     void ApplyJob()
     {
         const auto& job = g_s.jobs[g_s.next];
+        ResetCamera();
+        if (job.meme.turn && g_api->Orbit(g_s.view, static_cast<float>(job.meme.turn), 0.0f) == PHANTASM_API::Result::Ok) g_s.turned = job.meme.turn;
+        if (job.meme.zoom && g_api->Zoom(g_s.view, -kZoomStep * static_cast<float>(job.meme.zoom), 0.5f, 0.3f) == PHANTASM_API::Result::Ok) g_s.zoomed = job.meme.zoom;
         g_api->SetHint(g_s.view, "idle", job.idle.c_str());   // "" = the idle cycle
         g_api->SetHint(g_s.view, "expression", job.meme.expression.c_str());
         g_api->SetHint(g_s.view, "lighting", job.meme.lighting.c_str());
@@ -235,6 +254,7 @@ namespace
     {
         logger::info("Pictures: {} for {}: {} new picture(s)", a_why, g_s.name.empty() ? std::string("?") : g_s.name, g_s.saved);
         if (g_s.view) {
+            ResetCamera();
             g_api->SetHint(g_s.view, "expression", "");
             g_api->SetHint(g_s.view, "idle", "");
             g_api->SetHint(g_s.view, "aim", "");
@@ -275,8 +295,8 @@ namespace
                     written = static_cast<bool>(out);
                 } catch (...) {}
             }
-            if (written) {   // and its preview for the menu: a quarter the size, each pixel the mean of a block
-                const int f = std::max(1, std::min(a_w, a_h) / 160), tw = a_w / f, th = a_h / f;
+            if (written) {   // and its preview for the menu: about 320 px, each pixel the mean of a block (160 before 1.11.0)
+                const int f = std::max(1, std::min(a_w, a_h) / 320), tw = a_w / f, th = a_h / f;
                 std::vector<std::uint8_t> thumbPx(static_cast<std::size_t>(tw) * th * 4);
                 for (int y = 0; y < th; ++y) {
                     for (int x = 0; x < tw; ++x) {
@@ -785,6 +805,14 @@ namespace Pictures
         if (!std::filesystem::exists(use, ec)) return {};
         auto rel = std::filesystem::relative(use, GameFolder(), ec);
         return (ec ? use : rel).make_preferred().string();
+    }
+    std::string FullOf(const std::string& a_file)
+    {
+        std::error_code ec;
+        auto full = Folder() / std::filesystem::path(a_file);
+        if (!std::filesystem::exists(full, ec)) return {};
+        auto rel = std::filesystem::relative(full, GameFolder(), ec);
+        return (ec ? full : rel).make_preferred().string();
     }
     std::string FolderPath() { return Folder().string(); }
 

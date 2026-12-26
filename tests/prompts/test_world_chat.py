@@ -165,9 +165,19 @@ check("npc whisper answer", ctx(trigger={"kind": "npcwhisper", "text": "", "to":
       want=["Serana whispered privately to Valerica, and nobody else sees it.\nTheir whispers so far (newest last):\n[Serana]: Mother, how is the Soul Cairn treating you?\n",
             "Valerica answers privately", "Write exactly one short message, as\nValerica: message\n"], absent=["Write exactly two"])
 check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug", "description": "Nazeem with a smug little grin, close up (gloating)"},
-                                                                      {"id": "slow_clap", "description": "Nazeem slow-clapping (sarcastic approval)"}]}]),
-      want=["\nMeme pictures of themselves that they could post:\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\nAt most one of them posts a picture this turn",
-            "the writer's message is [pic:id] followed by a short meme caption"])
+                                                                      {"id": "slow_clap", "description": "Nazeem slow-clapping (sarcastic approval)"}]},
+                                       {"who": "Lydia", "follower": True, "items": [{"id": "rage_closeup", "description": "Lydia's face twisted in pure rage (rage)"}]}]),
+      want=["\nMeme pictures of themselves that they could post (what each shows, and in brackets when it fits):\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\n",
+            "- Lydia (travels with Dragonborn and loves posting these): [pic:rage_closeup] Lydia's face twisted in pure rage (rage)\nOne of them posts a picture this turn when one matches",
+            "pick the one whose face and pose show the very feeling of the message", "if none of theirs matches, they post words only",
+            "the writer's message is [pic:id] followed by a short meme caption"],
+      absent=["Nazeem (travels with"])
+check("whisper closing line", ctx(trigger={"kind": "whisper", "text": "hi", "to": "Ulfric Stormcloak"}),
+      want=["Write Ulfric Stormcloak's whispered answer now: 1 or 2 lines, each as Ulfric Stormcloak: message. This replaces the output format above"],
+      absent=["Write the next messages now."])
+check("news closing line", ctx(trigger={"kind": "news", "text": "", "to": ""}, speakers=["Hulda"]),
+      want=["Write the one [News] line now. This replaces the output format above: one line only."], absent=["Write the next messages now."])
+check("talk closing line", ctx(), want=["Write the next messages now."], absent=["This replaces the output format above"])
 check("no pictures offered", ctx(), absent=["Meme pictures of themselves"])
 FLARE_EMO = [{"code": "aetherium", "meaning": "an Aetherium shard: pride, triumph"}, {"code": "cog", "meaning": "a Dwemer cog: work, cleverness"}]
 check("flare with glyphs", ctx(flare=[{"name": "Balgruuf the Greater", "tier": "Crowned"}, {"name": "Dragonborn", "tier": "Kindled"}],
@@ -221,10 +231,15 @@ else:
     failed += 1
     print("FAIL the LLM row the DLL uses", sent, "is not the one settings/SNChatbox.yaml declares", declared)
 
-if "llm." not in SETTINGS and "World chat LLM" not in SETTINGS: passed += 1
+# Starting values for a new row (1.11.0): temperature 1.0 and 400 tokens, and nothing else of the row (endpoint, key,
+# model stay SkyrimNet's).
+paths = re.findall(r'^      path: "([^"]+)"$', SETTINGS, re.M)
+temp = re.search(r'path: "llm.temperature"\n(?:      .*\n)*?      defaultValue: ([0-9.]+)', SETTINGS)
+toks = re.search(r'path: "llm.max_tokens"\n(?:      .*\n)*?      defaultValue: ([0-9]+)', SETTINGS)
+if paths == ["llm.temperature", "llm.max_tokens"] and temp and float(temp.group(1)) == 1.0 and toks and int(toks.group(1)) == 400: passed += 1
 else:
     failed += 1
-    print("FAIL settings/SNChatbox.yaml still has World chat LLM fields")
+    print("FAIL settings/SNChatbox.yaml should seed only llm.temperature 1.0 and llm.max_tokens 400:", paths, temp and temp.group(1), toks and toks.group(1))
 
 # Each part prints in one block only: every file checks render_mode.
 for f in sorted(os.listdir(SUBDIR)):

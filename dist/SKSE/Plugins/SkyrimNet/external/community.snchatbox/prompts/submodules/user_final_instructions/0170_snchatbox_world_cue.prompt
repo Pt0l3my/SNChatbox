@@ -1,0 +1,6 @@
+{# SNC:SN-WORLD-CUE SNChatbox: a world chat post this character brings up out loud now, their own or one they saw on their
+   resonator (an event of type snchatbox_world_cue, which makes them speak at once; never stored). #}
+{% if triggeringEvent and triggeringEvent.type == "snchatbox_world_cue" %}
+**The world chat, just now:** {{ format_event(triggeringEvent, "verbose") }}
+Say it the way people mention something they just read or wrote on their resonator: casually, in your own voice, without reading the post out word for word.
+{% endif %}

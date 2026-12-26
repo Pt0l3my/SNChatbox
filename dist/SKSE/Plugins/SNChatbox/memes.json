@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "SNChatbox meme pictures, taken with Phantasm. Each NPC gets a few at random (wcPictureCount); one is kept only if the NPC can play its idle. Keys: id (letters, digits, _), framing (face = close up, figure = whole figure), expression (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted), lighting (studio, daylight, hearth, torchlight, moonlight, here), idle (words looked for in the names of the NPC's own idles, the first match plays; or one entry \"file:<animation path under Data/meshes>\"; empty = standing), say (what the picture shows, {name} for the NPC) and use (when it fits). Edit freely; new ids are taken for NPCs who still have room.",
+ "about": "SNChatbox meme pictures, taken with Phantasm. Each NPC gets a few at random (wcPictureCount); one is kept only if the NPC can play its idle. Keys: id (letters, digits, _), framing (face = close up, figure = whole figure), expression (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted), lighting (studio, daylight, hearth, torchlight, moonlight, here), idle (words looked for in the names of the NPC's own idles, the first match plays; or one entry \"file:<animation path under Data/meshes>\"; empty = standing), turn (optional: degrees the camera swings around them, up to 90 either way, for a three-quarter or a profile shot), zoom (optional: 1 to 3 steps closer, 3 = the face fills the frame), say (what the picture shows, {name} for the NPC) and use (when it fits). Edit freely; new ids are taken for NPCs who still have room.",
  "memes": [
   {
    "id": "smug",
@@ -1100,6 +1100,384 @@
    ],
    "say": "{name} facepalming",
    "use": "stupidity, a bad plan"
+  },
+  {
+   "id": "rage_closeup",
+   "framing": "face",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name}'s face twisted in pure rage, filling the whole frame",
+   "use": "losing it, rage, someone said something unforgivable"
+  },
+  {
+   "id": "horror_closeup",
+   "framing": "face",
+   "expression": "afraid",
+   "lighting": "moonlight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} frozen in pure horror, wide-eyed, far too close",
+   "use": "a terrible revelation, cursed news, 'what have I done'"
+  },
+  {
+   "id": "disbelief_closeup",
+   "framing": "face",
+   "expression": "surprised",
+   "lighting": "studio",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} in total disbelief, extreme close-up",
+   "use": "unbelievable news, a plot twist, 'excuse me??'"
+  },
+  {
+   "id": "side_eye_profile",
+   "framing": "face",
+   "expression": "puzzled",
+   "lighting": "hearth",
+   "idle": [],
+   "turn": 70,
+   "zoom": 2,
+   "say": "{name} giving the hardest side-eye, in profile",
+   "use": "sus, a weird take, 'what did you just say'"
+  },
+  {
+   "id": "disgust_closeup",
+   "framing": "face",
+   "expression": "disgusted",
+   "lighting": "daylight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} recoiling in maximum disgust, extreme close-up",
+   "use": "cringe, a gross take, a terrible deal"
+  },
+  {
+   "id": "ugly_cry_closeup",
+   "framing": "face",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} ugly-crying, extreme close-up",
+   "use": "tragedy, a crushing loss, 'it's over'"
+  },
+  {
+   "id": "unhinged_grin",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} grinning like a maniac in the firelight, far too close",
+   "use": "chaos, an evil plan, 'it's free real estate'"
+  },
+  {
+   "id": "dead_eyes",
+   "framing": "face",
+   "expression": "neutral",
+   "lighting": "moonlight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} with a dead-eyed thousand-yard stare, extreme close-up",
+   "use": "dead inside, 'I've seen things', too much"
+  },
+  {
+   "id": "dramatic_turn",
+   "framing": "face",
+   "expression": "surprised",
+   "lighting": "torchlight",
+   "idle": [],
+   "turn": 45,
+   "zoom": 2,
+   "say": "{name} whipping round in dramatic shock",
+   "use": "dun dun dunnn, a reveal, drama"
+  },
+  {
+   "id": "villain_smirk",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "moonlight",
+   "idle": [],
+   "turn": 40,
+   "zoom": 2,
+   "say": "{name}'s villainous smirk, half in shadow",
+   "use": "plotting, 'everything is going to plan'"
+  },
+  {
+   "id": "judging_profile",
+   "framing": "face",
+   "expression": "disgusted",
+   "lighting": "studio",
+   "idle": [],
+   "turn": -55,
+   "zoom": 2,
+   "say": "{name} judging you from the side, utterly unimpressed",
+   "use": "judgement, 'really?', a bad decision"
+  },
+  {
+   "id": "staredown",
+   "framing": "face",
+   "expression": "angry",
+   "lighting": "moonlight",
+   "idle": [],
+   "zoom": 2,
+   "say": "{name} staring you down, unblinking",
+   "use": "a threat, 'say that again', intimidation"
+  },
+  {
+   "id": "visible_confusion",
+   "framing": "face",
+   "expression": "puzzled",
+   "lighting": "daylight",
+   "idle": [],
+   "zoom": 3,
+   "say": "{name} in visible confusion, extreme close-up",
+   "use": "nonsense, 'what', a take that makes no sense"
+  },
+  {
+   "id": "panic_closeup",
+   "framing": "face",
+   "expression": "afraid",
+   "lighting": "torchlight",
+   "idle": [],
+   "turn": 25,
+   "zoom": 3,
+   "say": "{name} in full panic, close up",
+   "use": "a deadline, everything on fire, 'uh oh'"
+  },
+  {
+   "id": "smug_profile",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [],
+   "turn": -40,
+   "zoom": 2,
+   "say": "{name} looking down their nose, smug beyond words",
+   "use": "told you so, superiority, a flex"
+  },
+  {
+   "id": "betrayed",
+   "framing": "face",
+   "expression": "sad",
+   "lighting": "hearth",
+   "idle": [],
+   "turn": 30,
+   "zoom": 2,
+   "say": "{name}, betrayed, eyes wet, close up",
+   "use": "betrayal, 'how could you', et tu"
+  },
+  {
+   "id": "come_at_me",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "daylight",
+   "idle": [
+    "comethisway",
+    "beckon",
+    "come"
+   ],
+   "say": "{name} beckoning with a glare: come at me",
+   "use": "a challenge, 'fight me', bring it on"
+  },
+  {
+   "id": "fist_pump",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "civilwarcheer",
+    "fistpump",
+    "cheer",
+    "victory"
+   ],
+   "say": "{name} pumping a fist in triumph",
+   "use": "a W, a huge win, LET'S GO"
+  },
+  {
+   "id": "hands_up",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "daylight",
+   "idle": [
+    "surrender",
+    "handsup",
+    "hands up"
+   ],
+   "say": "{name} throwing both hands up: don't shoot",
+   "use": "'it wasn't me', I give up, not my fault"
+  },
+  {
+   "id": "contempt_clap",
+   "framing": "figure",
+   "expression": "disgusted",
+   "lighting": "hearth",
+   "idle": [
+    "applaudsarcastic",
+    "sarcastic"
+   ],
+   "zoom": 1,
+   "say": "{name} slow-clapping with open contempt",
+   "use": "'great job' (not), sarcasm, a fail"
+  },
+  {
+   "id": "over_here",
+   "framing": "figure",
+   "expression": "surprised",
+   "lighting": "daylight",
+   "idle": [
+    "getattention",
+    "attention",
+    "wave"
+   ],
+   "say": "{name} waving both arms frantically: over here!",
+   "use": "HEY LISTEN, look at this, urgent"
+  },
+  {
+   "id": "manic_dance",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "torchlight",
+   "idle": [
+    "cicerodance",
+    "dance"
+   ],
+   "say": "{name} dancing like a lunatic",
+   "use": "unhinged celebration, chaos, party"
+  },
+  {
+   "id": "meltdown",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [
+    "ciceroagitated",
+    "agitated",
+    "rage",
+    "angry"
+   ],
+   "say": "{name} mid-meltdown, flailing",
+   "use": "a meltdown, rage quit, 'I can't anymore'"
+  },
+  {
+   "id": "arms_to_sky",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "daylight",
+   "idle": [
+    "nocturnal",
+    "praise",
+    "raise",
+    "arms"
+   ],
+   "say": "{name} with arms flung up to the sky",
+   "use": "hallelujah, praise be, a miracle"
+  },
+  {
+   "id": "rant_mode",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "hearth",
+   "idle": [
+    "dialogueangry",
+    "angry",
+    "expressive"
+   ],
+   "turn": 25,
+   "zoom": 1,
+   "say": "{name} mid-rant, jabbing the air",
+   "use": "a rant, a hot take, 'and another thing'"
+  },
+  {
+   "id": "storytime",
+   "framing": "figure",
+   "expression": "surprised",
+   "lighting": "torchlight",
+   "idle": [
+    "dialogueexpressive",
+    "expressive",
+    "dialogue"
+   ],
+   "zoom": 1,
+   "say": "{name} gesturing wildly mid-story",
+   "use": "storytime, drama, 'so then...'"
+  },
+  {
+   "id": "emotional_damage",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "hearth",
+   "idle": [
+    "bracedpain",
+    "pain",
+    "wounded",
+    "injur"
+   ],
+   "say": "{name} doubled over as if struck",
+   "use": "emotional damage, that hurt, a burn"
+  },
+  {
+   "id": "accusing_point",
+   "framing": "figure",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [
+    "pointclose",
+    "point"
+   ],
+   "zoom": 2,
+   "say": "{name} jabbing a finger right at you",
+   "use": "YOU, an accusation, 'this guy'"
+  },
+  {
+   "id": "knees_despair",
+   "framing": "figure",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [
+    "kneel"
+   ],
+   "say": "{name} on their knees in despair",
+   "use": "it's over, I've lost everything, why"
+  },
+  {
+   "id": "panic_attention",
+   "framing": "figure",
+   "expression": "afraid",
+   "lighting": "daylight",
+   "idle": [
+    "snaptoattention",
+    "attention",
+    "salute"
+   ],
+   "say": "{name} snapping to attention in a panic",
+   "use": "the boss is here, uh oh, 'yes sir'"
+  },
+  {
+   "id": "cant_breathe_laughing",
+   "framing": "figure",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [
+    "laugh"
+   ],
+   "zoom": 2,
+   "say": "{name} laughing so hard they can barely stand",
+   "use": "LMAO, dying of laughter, 'I can't'"
+  },
+  {
+   "id": "dismissive_wave",
+   "framing": "figure",
+   "expression": "disgusted",
+   "lighting": "daylight",
+   "idle": [
+    "wave",
+    "dismiss"
+   ],
+   "turn": 30,
+   "say": "{name} waving it off with total disdain",
+   "use": "whatever, 'begone', not worth it"
   }
  ]
 }
