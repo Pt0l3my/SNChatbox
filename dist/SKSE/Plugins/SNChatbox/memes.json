@@ -1,6 +1,6 @@
 {
  "version": 1,
- "about": "SNChatbox meme pictures, taken with Phantasm. Each NPC gets a few at random (wcPictureCount); one is kept only if the NPC can play its idle. Keys: id (letters, digits, _), framing (face = close up, figure = whole figure), expression (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted), lighting (studio, daylight, hearth, torchlight, moonlight, here), idle (words looked for in the names of the NPC's own idles, the first match plays; or one entry \"file:<animation path under Data/meshes>\"; empty = standing), turn (optional: degrees the camera swings around them, up to 90 either way, for a three-quarter or a profile shot), zoom (optional: 1 to 3 steps closer, 3 = the face fills the frame), say (what the picture shows, {name} for the NPC) and use (when it fits). Edit freely; new ids are taken for NPCs who still have room.",
+ "about": "SNChatbox meme pictures, taken with Phantasm. Each NPC gets a few at random (wcPictureCount); one is kept only if the NPC can play its idle. Keys: id (letters, digits, _), framing (face = close up, figure = whole figure), expression (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted), lighting (studio, daylight, hearth, torchlight, moonlight, here), idle (words looked for in the names of the NPC's own idles, the first match plays; or one entry \"file:<animation path under Data/meshes>\"; empty = standing), turn (optional: degrees the camera swings around them, up to 90 either way, for a three-quarter or a profile shot), zoom (optional: 1 to 3 steps closer, 3 = the face fills the frame), face (optional, Phantasm 1.4.0 or later: morphs of the face's .tri on top of the expression, as Name:weight entries separated by commas, e.g. LookUp:1,BigAah:0.8,BrowUpLeft:1,BrowUpRight:1, and mood:<weight> for the expression's own strength; ignored by older Phantasm), needsFace (true: the picture is its face morphs, so it is not taken without them), say (what the picture shows, {name} for the NPC) and use (when it fits). Edit freely; new ids are taken for NPCs who still have room.",
  "memes": [
   {
    "id": "smug",
@@ -1108,6 +1108,7 @@
    "lighting": "torchlight",
    "idle": [],
    "zoom": 3,
+   "face": "BrowDownLeft:1,BrowDownRight:1,SquintLeft:0.6,SquintRight:0.6,CombatShout:0.6,mood:1",
    "say": "{name}'s face twisted in pure rage, filling the whole frame",
    "use": "losing it, rage, someone said something unforgivable"
   },
@@ -1118,6 +1119,7 @@
    "lighting": "moonlight",
    "idle": [],
    "zoom": 3,
+   "face": "BrowUpLeft:1,BrowUpRight:1,BrowInLeft:0.5,BrowInRight:0.5,BigAah:0.6,mood:1",
    "say": "{name} frozen in pure horror, wide-eyed, far too close",
    "use": "a terrible revelation, cursed news, 'what have I done'"
   },
@@ -1128,6 +1130,7 @@
    "lighting": "studio",
    "idle": [],
    "zoom": 3,
+   "face": "BrowUpLeft:1,BrowUpRight:1,BigAah:0.7,mood:1",
    "say": "{name} in total disbelief, extreme close-up",
    "use": "unbelievable news, a plot twist, 'excuse me??'"
   },
@@ -1139,6 +1142,7 @@
    "idle": [],
    "turn": 70,
    "zoom": 2,
+   "face": "SquintLeft:0.5,SquintRight:0.5,BrowDownLeft:0.5,mood:1",
    "say": "{name} giving the hardest side-eye, in profile",
    "use": "sus, a weird take, 'what did you just say'"
   },
@@ -1149,6 +1153,7 @@
    "lighting": "daylight",
    "idle": [],
    "zoom": 3,
+   "face": "SquintLeft:0.7,SquintRight:0.7,BrowDownLeft:0.8,BrowDownRight:0.8,mood:1",
    "say": "{name} recoiling in maximum disgust, extreme close-up",
    "use": "cringe, a gross take, a terrible deal"
   },
@@ -1159,6 +1164,7 @@
    "lighting": "moonlight",
    "idle": [],
    "zoom": 3,
+   "face": "BrowInLeft:1,BrowInRight:1,BrowUpLeft:0.6,BrowUpRight:0.6,SquintLeft:0.6,SquintRight:0.6,Aah:0.5,mood:1",
    "say": "{name} ugly-crying, extreme close-up",
    "use": "tragedy, a crushing loss, 'it's over'"
   },
@@ -1169,6 +1175,7 @@
    "lighting": "torchlight",
    "idle": [],
    "zoom": 3,
+   "face": "BrowUpLeft:0.8,BrowUpRight:0.8,Eee:0.7,mood:1",
    "say": "{name} grinning like a maniac in the firelight, far too close",
    "use": "chaos, an evil plan, 'it's free real estate'"
   },
@@ -1179,6 +1186,7 @@
    "lighting": "moonlight",
    "idle": [],
    "zoom": 3,
+   "face": "BlinkLeft:0.35,BlinkRight:0.35,LookDown:0.2",
    "say": "{name} with a dead-eyed thousand-yard stare, extreme close-up",
    "use": "dead inside, 'I've seen things', too much"
   },
@@ -1190,6 +1198,7 @@
    "idle": [],
    "turn": 45,
    "zoom": 2,
+   "face": "BrowUpLeft:1,BrowUpRight:1,Oh:0.7,mood:1",
    "say": "{name} whipping round in dramatic shock",
    "use": "dun dun dunnn, a reveal, drama"
   },
@@ -1201,6 +1210,7 @@
    "idle": [],
    "turn": 40,
    "zoom": 2,
+   "face": "BrowDownLeft:0.7,SquintLeft:0.4,SquintRight:0.4,mood:1",
    "say": "{name}'s villainous smirk, half in shadow",
    "use": "plotting, 'everything is going to plan'"
   },
@@ -1212,6 +1222,7 @@
    "idle": [],
    "turn": -55,
    "zoom": 2,
+   "face": "BrowUpLeft:0.9,BrowDownRight:0.6,SquintRight:0.5,mood:1",
    "say": "{name} judging you from the side, utterly unimpressed",
    "use": "judgement, 'really?', a bad decision"
   },
@@ -1222,6 +1233,7 @@
    "lighting": "moonlight",
    "idle": [],
    "zoom": 2,
+   "face": "BrowDownLeft:1,BrowDownRight:1,SquintLeft:0.5,SquintRight:0.5,mood:1",
    "say": "{name} staring you down, unblinking",
    "use": "a threat, 'say that again', intimidation"
   },
@@ -1232,6 +1244,7 @@
    "lighting": "daylight",
    "idle": [],
    "zoom": 3,
+   "face": "BrowUpLeft:1,BrowDownRight:0.8,Aah:0.3,mood:1",
    "say": "{name} in visible confusion, extreme close-up",
    "use": "nonsense, 'what', a take that makes no sense"
   },
@@ -1243,6 +1256,7 @@
    "idle": [],
    "turn": 25,
    "zoom": 3,
+   "face": "BrowUpLeft:1,BrowUpRight:1,BrowInLeft:0.6,BrowInRight:0.6,BigAah:0.5,mood:1",
    "say": "{name} in full panic, close up",
    "use": "a deadline, everything on fire, 'uh oh'"
   },
@@ -1254,6 +1268,7 @@
    "idle": [],
    "turn": -40,
    "zoom": 2,
+   "face": "BlinkLeft:0.3,BlinkRight:0.3,BrowUpLeft:0.5,mood:1",
    "say": "{name} looking down their nose, smug beyond words",
    "use": "told you so, superiority, a flex"
   },
@@ -1265,6 +1280,7 @@
    "idle": [],
    "turn": 30,
    "zoom": 2,
+   "face": "BrowInLeft:1,BrowInRight:1,BrowUpLeft:0.5,BrowUpRight:0.5,mood:1",
    "say": "{name}, betrayed, eyes wet, close up",
    "use": "betrayal, 'how could you', et tu"
   },
@@ -1478,6 +1494,66 @@
    "turn": 30,
    "say": "{name} waving it off with total disdain",
    "use": "whatever, 'begone', not worth it"
+  },
+  {
+   "id": "eye_roll",
+   "framing": "face",
+   "expression": "disgusted",
+   "lighting": "studio",
+   "idle": [],
+   "zoom": 2,
+   "face": "LookUp:1,BrowUpLeft:0.7,BrowUpRight:0.7,mood:0.6",
+   "needsFace": true,
+   "say": "{name} rolling their eyes so hard it hurts",
+   "use": "ugh, so annoyed, 'here we go again'"
+  },
+  {
+   "id": "battle_scream",
+   "framing": "face",
+   "expression": "angry",
+   "lighting": "torchlight",
+   "idle": [],
+   "zoom": 2,
+   "face": "CombatShout:1,BrowDownLeft:1,BrowDownRight:1,mood:1",
+   "needsFace": true,
+   "say": "{name} screaming a battle cry, mouth wide open",
+   "use": "rage, hype, war, FUS RO DAH energy"
+  },
+  {
+   "id": "jaw_on_floor",
+   "framing": "face",
+   "expression": "surprised",
+   "lighting": "daylight",
+   "idle": [],
+   "zoom": 3,
+   "face": "BigAah:1,BrowUpLeft:1,BrowUpRight:1,mood:1",
+   "needsFace": true,
+   "say": "{name} with their jaw on the floor, extreme close-up",
+   "use": "shook, 'no way', jaw-dropping news"
+  },
+  {
+   "id": "knowing_wink",
+   "framing": "face",
+   "expression": "happy",
+   "lighting": "hearth",
+   "idle": [],
+   "zoom": 2,
+   "face": "BlinkLeft:1,SquintRight:0.3,BrowUpRight:0.4,mood:1",
+   "needsFace": true,
+   "say": "{name} giving a knowing wink",
+   "use": "wink wink, an inside joke, 'you know what I mean'"
+  },
+  {
+   "id": "long_suffering_sigh",
+   "framing": "face",
+   "expression": "sad",
+   "lighting": "moonlight",
+   "idle": [],
+   "zoom": 2,
+   "face": "BlinkLeft:0.8,BlinkRight:0.8,BrowInLeft:0.7,BrowInRight:0.7,Oh:0.3,mood:0.6",
+   "needsFace": true,
+   "say": "{name} with eyes shut in a long-suffering sigh",
+   "use": "tired of this, 'why am I like this', patience gone"
   }
  ]
 }

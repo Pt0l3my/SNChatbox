@@ -216,7 +216,7 @@ NPCs whisper to each other** off.
 
 **Meme pictures (needs [Phantasm](https://www.nexusmods.com/skyrimspecialedition/mods/197470)).** People of the
 channel who come near you get meme pictures taken of themselves: up to 12 each (**Pictures each**), picked at random
-from a catalog of 133 (`SKSE/Plugins/SNChatbox/memes.json`: a pose from their own idles, an expression, a light,
+from a catalog of 138 (`SKSE/Plugins/SNChatbox/memes.json`: a pose from their own idles, an expression, a light,
 a close-up or the whole figure, a camera swing and how close, and what it shows; since 1.11.0 also intense ones: rage,
 horror, disbelief and ugly-crying filling the frame, side-eye and judging in profile, a maniac grin in firelight, a
 thousand-yard stare, and gestures such as come at me, a fist pump, hands up, a contemptuous slow clap, waving for
@@ -236,10 +236,14 @@ the catalog go to NPCs who still have room; **Take them all again** gives everyo
 nothing is taken, and pictures already saved are still posted. The catalog can be edited: ids, poses (words in idle
 names, or `file:<animation path>`), expressions (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted),
 lights (studio, daylight, hearth, torchlight, moonlight, here), `turn` (degrees the camera swings around them, up to
-90 either way) and `zoom` (1 to 3 steps closer; 3 fills the frame with the face), and the descriptions. What Phantasm
-1.3.5 cannot do: its expression setting takes those eight moods at one strength, so a face beyond them (a tongue out,
-eyes rolled back) needs Phantasm to expose more of the face; and Skyrim has no finger-sign animations (peace sign, horns,
-thumbs up), so those need a pose or gesture pack, whose animation files a catalog entry can name with `file:`.
+90 either way), `zoom` (1 to 3 steps closer; 3 fills the frame with the face), `face` and `needsFace`, and the
+descriptions. `face` is for Phantasm 1.4.0's `face` hint: morphs of the face's FaceGen .tri on top of the expression,
+as the game's MFG sliders would set them (`LookUp:1,BigAah:0.8,BrowUpLeft:1,BrowUpRight:1`; `mood:1` for the
+expression at full strength), so brows rise, eyes roll up, squint or shut and the mouth opens; Phantasm 1.3.5 and older
+ignore it and draw the expression alone. 21 memes use it, and five of them are their face (an eye roll, a battle
+scream, a jaw on the floor, a wink, a long-suffering sigh: `needsFace`), taken only with Phantasm 1.4.0. Not possible
+either way: a tongue out (no vanilla .tri has that morph) and finger signs (peace sign, horns, thumbs up: Skyrim has no
+such animations; a pose or gesture pack's animation files can be named with `file:`).
 
 **Posts come up in talk.** Now and then (**Posts come up in talk**, 20% by default, at most one in 90 seconds) a post
 by you or by someone beside you is brought up out loud in ordinary SkyrimNet dialogue: the one who posted mentions it
