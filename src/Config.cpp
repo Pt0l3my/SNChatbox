@@ -53,6 +53,7 @@ namespace
             { "wcAdsServices", true },        // bards, innkeepers, carriages, horses, the ferry, hirelings, houses, weddings, fences, odd jobs
             { "wcAdsQuests", true },          // quest givers (SkyrimNet's quest leads)              // messages per turn, at most
             { "wcVariant", "" },              // another SkyrimNet LLM row ("" = World chat's own, snchatbox_world_chat)
+            { "wcVisionRow", "vision" },      // the SkyrimNet LLM row that describes the player's pictures (Snap)
             { "wcWow", true },
             { "wcBrainrot", false },
             { "wcEmoji", true },
@@ -76,6 +77,7 @@ namespace
             { "wcReactions", true },          // likes, dislikes and hype boosts on World posts (renown comes from them)
             { "wcReactMinutes", 3.0 },        // how often people of the channel react (a model turn; sooner after your post)
             { "wcNpcHype", true },            // people of the channel boost posts they like from their day's hype
+            { "wcNsfw", false },              // adult talk in World chat: swearing, crude jokes, adult subjects (children leave the channel)
             { "wcFollowersSee", true },
             { "wcTalkChance", 20.0 },         // % of posts by you or someone beside you that come up out loud in talk (0 = never)       // followers see your world chat: your posts and whispers, and what is written to you
             { "wcPanel", true },              // your panel at one end of the chat window: avatar, flare, renown, likes and hype

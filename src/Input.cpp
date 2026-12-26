@@ -21,9 +21,9 @@ namespace
                 if (e->GetEventType() != RE::INPUT_EVENT_TYPE::kButton) continue;
                 const auto* b = e->AsButtonEvent();
                 if (!b || b->GetDevice() != RE::INPUT_DEVICE::kKeyboard || !b->IsDown()) continue;
-                if (b->GetIDCode() == openKey && !UIState::IsOpen()) {
-                    UIState::TryOpen();
-                }
+                if (b->GetIDCode() != openKey) continue;
+                if (Snap::Aiming()) Snap::Shoot();   // the picture button: the open key takes the picture
+                else if (!UIState::IsOpen()) UIState::TryOpen();
             }
             return RE::BSEventNotifyControl::kContinue;
         }
@@ -95,8 +95,14 @@ namespace
             return &sink;
         }
 
-        RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent*, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
+        RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
         {
+            // Aiming a picture: a menu opening (Esc, Tab, a dialogue) gives it up.
+            if (a_event && a_event->opening && Snap::Aiming()) {
+                static const std::unordered_set<std::string_view> kQuiet = { "HUD Menu", "Fader Menu", "Cursor Menu",
+                    "Kinect Menu", "LoadWaitSpinner", "Mist Menu", "MagelightFocus", "MagelightOverlay" };
+                if (!kQuiet.contains(std::string_view(a_event->menuName.c_str()))) Snap::Cancel(a_event->menuName.c_str());
+            }
             UIState::SetMenuHidden(Config::HideInMenus() && AnyHidingMenuOpen());
             UpdateOthers();
             return RE::BSEventNotifyControl::kContinue;

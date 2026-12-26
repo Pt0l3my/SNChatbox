@@ -598,6 +598,9 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
   font-family: Impact, 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif; font-size: calc(12px * var(--s));
   text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000;
 }
+/* The words that go with a picture, beside it on the right (wrapping in the space left). */
+.msg.haspic .picwords { display: inline-block; vertical-align: top; max-width: calc(100% - 175px * var(--s));
+  margin: calc(2px * var(--s)) 0 0 calc(8px * var(--s)); white-space: pre-wrap; }
 .msg .memepic.missing img { display: none; }
 .msg .memepic.missing::before { content: '[picture missing] '; color: var(--muted); font-style: italic; }
 .msg .memepic.missing { cursor: default; }
@@ -611,6 +614,63 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
 #picView .memepic.big { position: relative; display: inline-block; }
 #picView .memepic.big img { display: block; max-width: calc(100% - 40px); max-height: calc(100% - 40px); width: auto; height: auto; border-radius: 6px; }
 #picView .memepic.big .cap { font-size: calc(30px * var(--s)); bottom: calc(14px * var(--s)); }
+
+/* The picture button (1.12.0): the camera by the emoji button, the picture waiting to be posted (pulsing while
+   SkyrimNet describes it, a green tick when it is ready), the frozen screen to cut it from, and the aim hint. */
+#snapBtn { flex: none; cursor: pointer; color: var(--accent); opacity: 0.7; user-select: none; line-height: 0; }
+#snapBtn svg { width: calc(18px * var(--s)); height: calc(18px * var(--s)); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+#snapBtn:hover, #snapBtn.on { opacity: 1; }
+#snapChip {
+  flex: none; position: relative; display: inline-flex; align-items: center; height: calc(30px * var(--s));
+  border-radius: 4px; border: 1px solid rgba(201, 168, 76, 0.45); background: rgba(0, 0, 0, 0.35); user-select: none;
+}
+#snapChip img { display: block; height: 100%; max-width: calc(64px * var(--s)); object-fit: cover; border-radius: 3px; }
+#snapChip.saving img { visibility: hidden; width: calc(40px * var(--s)); }
+#snapChip.saving, #snapChip.describing { animation: snapPulse 1.1s ease-in-out infinite; }
+@keyframes snapPulse {
+  0%, 100% { opacity: 0.45; box-shadow: 0 0 0 0 rgba(201, 168, 76, 0.55); }
+  50% { opacity: 1; box-shadow: 0 0 0 calc(4px * var(--s)) rgba(201, 168, 76, 0); }
+}
+#snapChip .tick {
+  display: none; position: absolute; right: calc(-6px * var(--s)); bottom: calc(-6px * var(--s));
+  width: calc(15px * var(--s)); height: calc(15px * var(--s)); border-radius: 50%;
+  font: 700 calc(10px * var(--s)) / calc(15px * var(--s)) var(--font-ui); font-style: normal; text-align: center; color: #fff;
+}
+#snapChip.ready .tick { display: block; background: #2fa84f; box-shadow: 0 0 4px rgba(47, 168, 79, 0.8); }
+#snapChip.ready .tick::before { content: '\2713'; }
+#snapChip.failed .tick { display: block; background: #c98a2c; }
+#snapChip.failed .tick::before { content: '!'; }
+#snapChip.want::after {
+  content: 'posting\2026'; position: absolute; left: 0; bottom: 100%; white-space: nowrap;
+  font: calc(9px * var(--s)) var(--font-ui); color: var(--muted);
+}
+#snapChip .x {
+  display: none; position: absolute; right: calc(-6px * var(--s)); top: calc(-6px * var(--s)); cursor: pointer;
+  width: calc(14px * var(--s)); height: calc(14px * var(--s)); border-radius: 50%; background: rgba(20, 16, 10, 0.95);
+  border: 1px solid rgba(201, 168, 76, 0.5); color: var(--text); font: 700 calc(10px * var(--s)) / calc(12px * var(--s)) var(--font-ui); text-align: center;
+}
+#snapChip:hover .x { display: block; }
+#snapPick { display: none; position: fixed; inset: 0; z-index: 50; cursor: crosshair; pointer-events: auto; background: #000; user-select: none; }
+body.snapping #snapPick { display: block; }
+body.snapping #box { visibility: hidden; }
+#snapFrame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#snapDim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.3); pointer-events: none; }
+#snapSel {
+  display: none; position: absolute; outline: 1px dashed rgba(255, 230, 160, 0.95); pointer-events: none;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.5);
+}
+#snapPick.dragging #snapDim { display: none; }
+#snapPick.dragging #snapSel { display: block; }
+#snapTip, #snapHint {
+  position: fixed; left: 50%; transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  padding: calc(6px * var(--s)) calc(14px * var(--s)); border-radius: 4px;
+  background: rgba(16, 13, 9, 0.88); border: 1px solid rgba(201, 168, 76, 0.45); color: var(--text);
+  font: calc(13px * var(--s)) var(--font-ui);
+}
+#snapTip { top: calc(18px * var(--s)); }
+#snapPick.dragging #snapTip { display: none; }
+#snapHint { display: none; top: 12%; z-index: 40; }
+body.snapaim #snapHint { display: block; }
 
 /* The emoji button by the input, and the panel it opens upwards. */
 #emoBtn {
@@ -686,6 +746,9 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
 </style>
 </head>
 <body class="hidden">
+<div id="snapPick"><img id="snapFrame" alt=""><div id="snapDim"></div><div id="snapSel"></div>
+  <div id="snapTip">Drag to cut out a part &middot; Click to take it all &middot; Esc gives up</div></div>
+<div id="snapHint"></div>
 <div id="screen">
   <div id="box">
     <div id="head">
@@ -732,8 +795,10 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     </div>
     <div id="inputRow">
       <span id="mode">Say</span>
+      <span id="snapChip" style="display:none"><img alt=""><i class="tick"></i><b class="x" title="Take the picture off">&times;</b></span>
       <input id="input" type="text" autocomplete="off" spellcheck="false" placeholder="Say something...">
       <span id="emoBtn" title="Emojis">&#x263A;&#xFE0E;</span>
+      <span id="snapBtn" title="Post a picture to World: aim the camera, take the screen, cut a part out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2l1.6-2.3h6.4l1.6 2.3H20a1 1 0 0 1 1 1v9.8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.6"/></svg></span>
       <span id="hint">Enter send &middot; Esc close</span>
     </div>
     <div id="suggest"></div>
@@ -1626,8 +1691,16 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
       appendName(el, nameSpan(who, wt.divine), who, wt.divine);
     }
     el.appendChild(span('wsep', ':'));
-    if (pic) {
-      el.appendChild(memePicture(pic, String(m.text)));
+    if (pic) {   // the picture (its caption on it), the words beside it (before 1.12.0 lines: the text was the caption)
+      var cap = capOf(m.target), words = String(m.text || '');
+      if (cap === null) { cap = words; words = ''; }
+      el.classList.add('haspic');
+      el.appendChild(memePicture(pic, cap));
+      if (words && words !== NO_CAPTION) {
+        var beside = span('txt picwords', '');
+        appendWorldText(beside, words);
+        el.appendChild(beside);
+      }
     } else {
       var txt = span('txt', '');
       appendWorldText(txt, String(m.text));
@@ -1643,7 +1716,14 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
   var NO_CAPTION = '\uD83D\uDCF7';
   function picOf(target) {
     var at = String(target || '').indexOf('|pic=');
-    return at < 0 ? '' : String(target).slice(at + 5);
+    return at < 0 ? '' : String(target).slice(at + 5).split('|')[0];
+  }
+  // "|cap=" the picture's caption (%7C a '|', %25 a '%'), '' with a picture and none, null for a line from before 1.12.0
+  function capOf(target) {
+    var t = String(target || ''), at = t.indexOf('|cap=');
+    if (at < 0) return t.indexOf('|pic=') >= 0 ? null : '';
+    var raw = t.slice(at + 5).split('|')[0];
+    try { return decodeURIComponent(raw); } catch (e) { return raw.replace(/%7C/gi, '|').replace(/%25/g, '%'); }
   }
   function memePicture(file, caption) {
     var fig = document.createElement('span');
@@ -2317,6 +2397,17 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     if (e.key === 'Enter') {
       e.preventDefault();
       var text = input.value.trim();
+      if (snapAttached()) {   // a picture waits: Enter posts it to World with the words (once it is described)
+        var sc = text ? channelOf(text) : { ch: 'world', text: '' };
+        if (sc.ch === 'world' && !sc.bare) {
+          if (text) { state.history.push(text); if (state.history.length > 50) state.history.shift(); state.historyPos = -1; }
+          input.value = '';
+          updateMode();
+          if (snap.state === 'ready' || snap.state === 'failed') postSnap(sc.text, sc.type);
+          else { snap.want = true; snap.wantText = sc.text; snap.wantType = sc.type || ''; renderSnap(); }
+          return;
+        }
+      }
       if (!text) { close(); return; }
       var who = worldAvailable() && /^\/who\s+(.+)$/i.exec(text);
       if (who) { input.value = ''; whoIs(splitWhisper(who[1].trim()).to || who[1].trim()); return; }
@@ -2356,11 +2447,14 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
   var EMOJI_PICK = [
     ['Skyrim', null],
     ['Flare \u2726', null, 'flare'],
-    ['Faces', '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😍 🥰 😘 😋 😛 😜 🤪 😎 🤓 🧐 🤔 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 ' +
-              '😪 😴 😷 🤒 🤕 🤢 🤮 🥵 🥶 🥴 😵 🤯 🤠 🥳 😕 😟 🙁 😮 😲 😳 🥺 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 ' +
-              '🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 🤖 🙈 🙉 🙊'],
-    ['Hands', '👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🖐️ 👋 👏 🙌 👐 🤲 🤝 🙏 💪 👊 ✊ 🤛 🤜 ✍️ 💅 👀 🧠 💋'],
-    ['Things', '❤️ 🧡 💛 💚 💙 💜 🖤 💔 💕 💯 💢 💥 💫 💦 💨 💤 🔥 ✨ ⭐ 🌟 ⚡ ❄️ 🌙 ☀️ 🌧️ ⛈️ 🌈 ⚔️ 🗡️ 🛡️ 🏹 🪓 🔨 ' +
+    ['Faces', '❤️ 🫡 😀 😃 😄 😁 😆 😅 😂 🤣 🥲 🥹 😊 😇 🙂 🙃 😉 😍 🥰 😘 😗 😙 😚 🤩 🤗 🤭 🫢 🫣 🤫 🤐 😋 😛 😜 🤪 😝 🤑 ' +
+              '😎 🤓 🧐 🤔 🤨 😐 😑 😶 🫥 😏 😒 🙄 😬 😮‍💨 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🥵 🥶 🥴 😵 😵‍💫 🤯 🫠 🫨 🤠 🥳 ' +
+              '😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 ' +
+              '👹 👺 👻 👽 🤖 🗿 😺 😹 😻 😼 😿 🙀 🙈 🙉 🙊'],
+    ['Hands', '👍 👎 👌 🤌 🤏 ✌️ 🤞 🫰 🤟 🤘 🤙 🫵 👈 👉 👆 👇 ☝️ ✋ 🖐️ 🖖 👋 👏 🙌 👐 🫶 🤲 🤝 🙏 💪 👊 ✊ 🤛 🤜 ✍️ 💅 ' +
+              '🤷 🤦 🙇 🙋 🙅 🙆 💁 🫂 👀 🧠 💋'],
+    ['Things', '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❤️‍🔥 ❤️‍🩹 💕 💖 💗 💓 💞 💘 💝 ❣️ 💯 💢 💥 💫 💦 💨 💤 🔥 ✨ ⭐ 🌟 ⚡ ❄️ ' +
+               '🌙 ☀️ 🌧️ ⛈️ 🌈 🌹 🥀 🧂 🧢 🚩 🍿 ☕ 🍵 💸 📈 📉 🎯 ⚔️ 🗡️ 🛡️ 🏹 🪓 🔨 ' +
                '⚒️ 🔮 📜 🗝️ 💰 💎 👑 🏰 ⛰️ 🌲 🍺 🍻 🍷 🍖 🍗 🧀 🍞 🥖 🍎 🥕 🐉 🐺 🐻 🐗 🦌 🐎 🐔 🐟 🦀 🕷️ 🐀 🎵 🎶 ' +
                '🥁 🎉 🎲 🏆 ✅ ❌ ❓ ❗ ‼️ ⚠️ 🚫 🔔 📢 💬']
   ];
@@ -2432,9 +2526,138 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     if (emoOpen() && !emoPick.contains(ev.target) && ev.target !== emoBtn) closeEmoji();
   }, true);
 
+  // ---- the picture button: aim (the box steps aside), the open key takes the screen, a drag on the frozen screen
+  // cuts a part out (a click takes it all), then SkyrimNet's vision row describes it. The picture waits by the input,
+  // pulsing until it is described, then shows a green tick; Enter posts it to World with whatever was typed.
+  var snapBtn = $('snapBtn'), snapChip = $('snapChip'), snapPick = $('snapPick'), snapSel = $('snapSel'), snapFrame = $('snapFrame');
+  var snap = { state: '', file: '', desc: '', why: '', key: 'Enter', pickAt: 0, want: false, wantText: '', wantType: '', keep: false, draft: '' };
+  var snapFrom = null;
+  function snapAttached() { return snap.state === 'saving' || ((snap.state === 'describing' || snap.state === 'ready' || snap.state === 'failed') && !!snap.file); }
+  function renderSnap() {
+    var feed = state.role === 'feed';
+    document.body.classList.toggle('snapaim', feed && snap.state === 'aim');
+    $('snapHint').textContent = '\uD83D\uDCF7 Aim the camera, then press ' + snap.key + ' to take the picture \u00B7 Esc gives up';
+    document.body.classList.toggle('snapping', !feed && snap.state === 'pick');
+    var has = !feed && snapAttached();
+    snapChip.style.display = has ? '' : 'none';
+    snapChip.className = has ? snap.state + (snap.want ? ' want' : '') : '';
+    var img = snapChip.querySelector('img'), src = snap.file ? 'pictures/' + encodeURIComponent(snap.file) : '';
+    if (img.getAttribute('data-file') !== snap.file) { img.setAttribute('data-file', snap.file); if (src) img.src = src; else img.removeAttribute('src'); }
+    snapChip.title = snap.state === 'ready' ? 'Ready: ' + snap.desc
+      : snap.state === 'failed' ? 'Not described (' + snap.why + '): it can still be posted, but people only see that it is a picture.'
+      : 'SkyrimNet is looking at it\u2026';
+    snapBtn.classList.toggle('on', has || snap.state === 'pick');
+  }
+  function resetSnap() {
+    snap.state = ''; snap.file = ''; snap.desc = ''; snap.why = ''; snap.want = false; snap.wantText = ''; snap.wantType = '';
+  }
+  function postSnap(text, type) {
+    if (text === undefined) { text = snap.wantText; type = snap.wantType; }
+    send('world', JSON.stringify({ type: type || state.worldType, text: String(text || '').trim(), pic: snap.file }));
+    resetSnap();
+    renderSnap();
+  }
+  function snapRect(a, b) {
+    return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+  }
+  function cutSnap(r) {
+    send('snapcut', JSON.stringify(r));
+    snap.state = 'saving'; snap.file = '';
+    snapPick.classList.remove('dragging');
+    setChannel('world');
+    renderSnap();
+    setTimeout(function () { input.focus(); }, 0);
+  }
+  function cancelPick() {
+    send('snapcancel', '');
+    resetSnap();
+    snapPick.classList.remove('dragging');
+    renderSnap();
+    setTimeout(function () { input.focus(); }, 0);
+  }
+  snapBtn.addEventListener('mousedown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (!worldAvailable()) { localSystem('Pictures go to World chat, which is off (SKSE Menu Framework: SNChatbox > World chat).'); return; }
+    if (snap.file) send('snapdrop', snap.file);   // a new picture takes the old one's place
+    resetSnap();
+    snap.keep = true; snap.draft = input.value;   // what was typed comes back when the box opens over the screen
+    closeEmoji();
+    renderSnap();
+    send('snap', '');
+  });
+  snapChip.querySelector('.x').addEventListener('mousedown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (snap.file) send('snapdrop', snap.file);
+    resetSnap();
+    renderSnap();
+    input.focus();
+  });
+  snapChip.addEventListener('mousedown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (snap.file && snap.state !== 'saving') openPicture('pictures/' + encodeURIComponent(snap.file), '');
+  });
+  snapPick.addEventListener('mousedown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    if (e.button === 2) { cancelPick(); return; }
+    if (e.button !== 0) return;
+    snapFrom = { x: e.clientX, y: e.clientY };
+  });
+  snapPick.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('mousemove', function (e) {
+    if (!snapFrom) return;
+    var r = snapRect(snapFrom, { x: e.clientX, y: e.clientY });
+    if (r.w < 4 && r.h < 4) return;
+    snapPick.classList.add('dragging');
+    snapSel.style.left = r.x + 'px'; snapSel.style.top = r.y + 'px';
+    snapSel.style.width = r.w + 'px'; snapSel.style.height = r.h + 'px';
+  });
+  document.addEventListener('mouseup', function (e) {
+    if (!snapFrom) return;
+    var r = snapRect(snapFrom, { x: e.clientX, y: e.clientY }), W = snapPick.clientWidth || 1, H = snapPick.clientHeight || 1;
+    snapFrom = null;
+    if (snap.state !== 'pick') return;
+    if (r.w < 8 || r.h < 8) cutSnap({ x: 0, y: 0, w: 1, h: 1 });   // a click: the whole screen
+    else cutSnap({ x: r.x / W, y: r.y / H, w: r.w / W, h: r.h / H });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (snap.state !== 'pick' || state.role === 'feed') return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelPick(); }
+    else if (e.key === 'Enter') {   // the whole screen; not the key that took it (still held, or its repeat)
+      e.preventDefault(); e.stopPropagation();
+      if (!e.repeat && Date.now() - snap.pickAt > 500 && Date.now() - state.openedAt > 300) cutSnap({ x: 0, y: 0, w: 1, h: 1 });
+    }
+  }, true);
+  window.cbSnap = guarded('cbSnap', function (arg) {
+    var d = parse(arg);
+    if (d.state === 'aim') { snap.state = 'aim'; snap.key = d.key || 'Enter'; }
+    else if (d.state === 'grab') { if (snap.state === 'aim') snap.state = 'grab'; }
+    else if (d.state === 'pick') {
+      snap.state = 'pick';
+      snap.pickAt = Date.now();
+      snapPick.classList.remove('dragging');
+      snapFrame.src = 'pictures/' + encodeURIComponent(d.frame || '');   // a new name each time: no stale image
+    }
+    else if (d.state === 'saving') { if (snap.state !== 'describing' && snap.state !== 'ready') { snap.state = 'saving'; snap.file = ''; } }
+    else if (d.state === 'describing') { snap.state = 'describing'; snap.file = d.file || ''; }
+    else if (d.state === 'ready') {
+      if (d.file !== snap.file) return;
+      snap.state = 'ready'; snap.desc = d.desc || '';
+      if (snap.want) { postSnap(); return; }
+    }
+    else if (d.state === 'failed') {
+      if (!d.file) { if (snap.state === 'saving') { resetSnap(); localSystem('Couldn\'t keep the picture: ' + (d.why || 'unknown') + '.'); } }
+      else if (d.file === snap.file) {
+        snap.state = 'failed'; snap.why = d.why || 'no description';
+        if (snap.want) { postSnap(); return; }
+      }
+    }
+    else if (d.state === 'cancel') { if (snap.state === 'aim' || snap.state === 'grab' || snap.state === 'pick') resetSnap(); }
+    renderSnap();
+  });
+
   // A click outside the box closes it (the host keeps input on this page while it is open).
   document.addEventListener('mousedown', function (e) {
-    if (state.open && !box.contains(e.target)) close();
+    if (state.open && !box.contains(e.target) && !snapPick.contains(e.target)) close();
   });
 
   // ---- drag & resize ------------------------------------------------------------------------------------------
@@ -2933,12 +3156,17 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     fadeTick();
     input.value = '';
     setChannel(currentTab() === 'world' ? 'world' : 'say');
+    if (snap.keep) { input.value = snap.draft; snap.keep = false; setChannel('world'); updateMode(); }   // back from the picture button
+    else if (snapAttached()) setChannel('world');
     setTimeout(function () { input.focus(); }, 0);
     scrollToEnd(true);
+    renderSnap();
   });
 
   window.cbBlur = guarded('cbBlur', function () {
     state.open = false;
+    if (snap.want) { snap.want = false; snap.keep = true; snap.draft = snap.wantText; renderSnap(); }   // closed before it was described: the words wait
+    if (snap.state === 'pick') { send('snapcancel', ''); resetSnap(); renderSnap(); }
     closeNameMenu();
     hideCard();
     closeEmoji();
@@ -3049,7 +3277,7 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
           { cat: 'world', speaker: 'Vilkas', target: 'chat', text: 'Jorrvaskr is recruiting. bring a shield, not excuses', time: Date.now() - 2400 },
           { cat: 'world', speaker: 'Brynjolf', target: 'trade', text: 'got a wee opportunity for the right lass or lad :lexicon: ask quietly', time: Date.now() - 2380 },
           { cat: 'world', speaker: '', target: 'system', text: "Brynjolf's resonator now carries a Resonant flare.", time: Date.now() - 2370 },
-          { cat: 'world', speaker: 'Nazeem', target: 'chat|pic=nazeem_smug.jpg', text: 'when the Dragonborn asks if I get to the Cloud District', time: Date.now() - 2350 },
+          { cat: 'world', speaker: 'Nazeem', target: 'chat|pic=nazeem_smug.jpg|cap=when they ask if I get to the Cloud District', text: 'every single time lmao, some of us have standards', time: Date.now() - 2350 },
           { cat: 'world', speaker: 'Lucan Valerius', target: 'trade:ad', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
           { cat: 'world', speaker: 'Faendal', target: 'trade:ad', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
           { cat: 'world', speaker: 'Sven', target: 'trade', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },
@@ -3073,9 +3301,22 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
         window.cbAdd(JSON.stringify({ cat: 'system', speaker: '', text: data + (cmd === 'wcignore' ? ' is now being ignored.' : ' is no longer being ignored.'), time: Date.now() }));
         window.cbWorld(JSON.stringify(DEMO_WORLD));
       }
+      if (cmd === 'snap') {   // the picture button: aim, then the box opens over the "screen" (demo_frame.jpg)
+        window.cbBlur();
+        window.cbSnap(JSON.stringify({ state: 'aim', key: 'Enter' }));
+        setTimeout(function () {
+          window.cbSnap(JSON.stringify({ state: 'pick', frame: 'demo_frame.jpg', n: 1 }));
+          window.cbFocus(JSON.stringify({}));
+        }, 700);
+      }
+      if (cmd === 'snapcut') {
+        window.cbSnap(JSON.stringify({ state: 'saving' }));
+        setTimeout(function () { window.cbSnap(JSON.stringify({ state: 'describing', file: 'demo_snap.jpg' })); }, 300);
+        setTimeout(function () { window.cbSnap(JSON.stringify({ state: 'ready', file: 'demo_snap.jpg', desc: 'A snowy road past a dry-stone wall, a dragon circling over the pines.' })); }, /demofail/.test(location.search) ? 99999 : 2500);
+      }
       if (cmd === 'world') {
         var wl = {}; try { wl = JSON.parse(data); } catch (e) { wl = { type: 'chat', text: data }; }
-        window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: (wl.type || 'chat') + ':you', text: wl.text, time: Date.now() }));
+        window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: (wl.type || 'chat') + ':you' + (wl.pic ? '|pic=' + wl.pic + '|cap=' : ''), text: wl.text || (wl.pic ? '\uD83D\uDCF7' : ''), time: Date.now() }));
         setTimeout(function () {
           window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Balgruuf the Greater', text: 'lol gz Dragonborn :mead:', time: Date.now() }));
         }, 1200);

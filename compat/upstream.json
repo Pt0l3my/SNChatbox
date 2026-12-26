@@ -84,7 +84,7 @@
       "label": "SN-WORLD-API",
       "upstream": "skyrimnet",
       "kind": "api",
-      "summary": "World chat's SkyrimNet calls: custom prompt, actor search, memories, world knowledge (API v8+), quest leads (v19+), the followers' event (event types v18+)",
+      "summary": "World chat's SkyrimNet calls: custom prompt, actor search, memories, world knowledge (API v8+), quest leads (v19+), the followers' event (event types v18+), the MessageWorldChat action's native handler and its picture decorator (v22+)",
       "checks": [
         {
           "type": "binary-symbols",
@@ -98,7 +98,48 @@
             "PublicGetWorldKnowledge",
             "PublicGetQuestLeads",
             "PublicRegisterEvent",
-            "PublicRegisterEventSchema"
+            "PublicRegisterEventSchema",
+            "PublicRegisterNativeActionHandler",
+            "PublicUUIDToFormID",
+            "PublicRegisterDecoratorArgs"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-WORLD-ACTION",
+      "upstream": "skyrimnet",
+      "kind": "reads",
+      "summary": "the MessageWorldChat action as an Actions v2 YAML in the bundle's actions/ folder (version 2, category, risk, minConfidence, nativeHandler, parameterMapping with choicesFrom) and the manifest's action_contract_version",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "nativeHandler",
+            "choicesFrom",
+            "action_contract_version",
+            "minConfidence",
+            "parameterMapping"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "SN-SNAP",
+      "upstream": "skyrimnet",
+      "kind": "reads",
+      "summary": "the picture button's description: a prompt template's [ image ] ... [ end image ] block holding a data URL (as SkyrimNet's OmniSight prompts use), sent on the LLM row named 'vision' by default",
+      "checks": [
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "[ image ]",
+            "[ end image ]",
+            "image_url",
+            ";base64,",
+            "vision"
           ]
         }
       ]

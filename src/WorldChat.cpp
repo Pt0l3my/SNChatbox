@@ -376,8 +376,9 @@ namespace
         std::string with;     // whispers only: the other person (the player's whisper and the answer both carry it)
         std::string type;     // World lines: the chat type (chat, trade, lfm, lfg, defense, guild), or news, system,
                               // hardcore for the Network's own lines; empty = chat
-        std::string pic;      // a meme picture posted with the message (its file under the page's pictures/); the text is
-                              // then its caption, or kNoCaption
+        std::string pic;      // a meme picture posted with the message (its file under the page's pictures/)
+        std::string cap;      // the picture's caption, in meme letters on it ("" none); the text goes beside it (since
+                              // 1.12.0: before, the text was the caption, or kNoCaption for none)
         // Reactions (World posts only): the post's number, whom a deed's news is about (reactions credit them, not
         // the Network), likes and dislikes with who gave them, and the boosts (by kind, Flare::BoostCount of them).
         std::uint32_t id = 0;
@@ -389,13 +390,16 @@ namespace
     };
     constexpr auto kNoCaption = "\xF0\x9F\x93\xB7";   // a picture posted without words (the page shows no caption)
 
-    // The message as the model and the memories read it: a picture as what it shows.
+    // The message as the model and the memories read it: a picture as what it shows, its caption, then the words.
     std::string Readable(const Line& a_line)
     {
         if (a_line.pic.empty()) return a_line.text;
         auto what = Pictures::Describe(a_line.pic);
-        std::string out = "[picture: " + (what.empty() ? std::string("a picture") : what) + "]";
-        if (a_line.text != kNoCaption) out += " " + a_line.text;
+        if (what.empty()) what = Snap::Describe(a_line.pic);   // a picture the player took
+        std::string out = "[picture: " + (what.empty() ? std::string("a picture") : what);
+        if (!a_line.cap.empty()) out += ", captioned \"" + a_line.cap + "\"";
+        out += "]";
+        if (!a_line.text.empty() && a_line.text != kNoCaption) out += " " + a_line.text;
         return out;
     }
 
@@ -504,6 +508,10 @@ namespace
     std::vector<Member> g_followers;
     std::vector<std::string> g_nearby;   // named people near the player right now (not followers), nearest first
     std::vector<std::pair<std::string, RE::FormID>> g_nearbyRefs;   // the same, with their references
+    // Names of the people near the player by reference, for the picture decorator (SkyrimNet calls it on its own
+    // workers, where no game call is allowed); kept by RefreshFollowers on the game thread.
+    std::mutex g_refNamesMx;
+    std::unordered_map<RE::FormID, std::string> g_refNames;
     std::vector<Member> g_met;                          // unique NPCs the player has talked to (saved)
     std::set<std::string> g_dead;                       // lowercase names (saved)
     std::deque<Line> g_log;                             // the last World lines (saved)
@@ -822,9 +830,20 @@ namespace
         bool changed = false;
         {
         std::scoped_lock lock(g_lock);
+        // With NSFW on (adult talk), children are not in the channel at all (a child race, or Babette, who has one).
+        const bool adultsOnly = Flag("wcNsfw");
+        const auto child = [&](const Member& m) {
+            RE::FormID base = m.base;
+            if (!base) {
+                if (const auto it = g_uniqueByName.find(Util::Lower(m.name)); it != g_uniqueByName.end()) base = it->second;
+            }
+            auto* npc = base ? RE::TESForm::LookupByID<RE::TESNPC>(base) : nullptr;
+            return (npc && npc->race && npc->race->IsChildRace()) || Util::Lower(m.name) == "babette";
+        };
         const auto take = [&](const Member& m) {
             const auto key = Util::Lower(m.name);
             if (m.name.empty() || seen.contains(key) || removed.contains(key) || g_dead.contains(key)) return;
+            if (adultsOnly && child(m)) return;
             seen.insert(key);
             out.push_back(m);
         };
@@ -918,6 +937,12 @@ namespace
         g_followers = std::move(found);
         g_nearbyRefs.clear();
         for (const auto& n : nearby) g_nearbyRefs.emplace_back(n, refOf[n]);
+        {
+            std::scoped_lock names(g_refNamesMx);
+            g_refNames.clear();
+            for (const auto& f : g_followers) if (f.ref) g_refNames[f.ref] = f.name;
+            for (const auto& [n, ref] : g_nearbyRefs) if (ref) g_refNames[ref] = n;
+        }
         g_nearby = std::move(nearby);
     }
 
@@ -942,13 +967,16 @@ namespace
     }
 
     // The page's target for a World line: the chat type, then ":you" (the player's), ":divine" (a Prince or a Divine) or
-    // ":ad" (an ad or request from the ads timer); "|id=" the post's number (for reactions), "|pic=" its picture.
+    // ":ad" (an ad or request from the ads timer); "|id=" the post's number (for reactions), "|pic=" its picture and
+    // "|cap=" the picture's caption ('%' and '|' written %25 and %7C), the message's text going beside the picture.
     std::string WorldTarget(const Line& a_line)
     {
+        std::string cap;
+        for (const char c : a_line.cap) cap += c == '%' ? std::string("%25") : c == '|' ? std::string("%7C") : std::string(1, c);
         return (a_line.type.empty() ? std::string("chat") : a_line.type) +
                (a_line.player ? ":you" : a_line.group == "divine" ? ":divine" : a_line.group == "ad" ? ":ad" : "") +
                (a_line.id ? "|id=" + std::to_string(a_line.id) : std::string{}) +
-               (a_line.pic.empty() ? std::string{} : "|pic=" + a_line.pic);
+               (a_line.pic.empty() ? std::string{} : "|pic=" + a_line.pic + "|cap=" + cap);   // "|cap=" even when empty
     }
 
     // The page's target for a whisper: "to" (yours), "from" (to you), or "npc:<name>" for one NPC whispering to
@@ -977,7 +1005,8 @@ namespace
             std::scoped_lock lock(g_lock);
             if (!line.id && line.type != "system" && line.type != "hardcore") line.id = g_nextPostId++;   // a post people can react to
         }
-        Chat::Add(Chat::kWorld, line.who, line.text, WorldTarget(line));
+        // A picture without words: the page reads kNoCaption as none (an empty line would be dropped as nothing).
+        Chat::Add(Chat::kWorld, line.who, line.text.empty() && !line.pic.empty() ? std::string(kNoCaption) : line.text, WorldTarget(line));
         std::scoped_lock lock(g_lock);
         Remember(line);
     }
@@ -2052,9 +2081,9 @@ namespace
         std::erase_if(a_lines, [](const Line& l) { return l.text.empty() && l.pic.empty(); });
     }
 
-    // "[pic:id] caption" in a message: the writer's own picture of that id becomes the line's picture (one a turn, and
-    // not one its writer posted in the last 40 lines); an unknown id is taken out, and a message left empty dropped.
-    // g_lock held.
+    // "[pic:id|caption] words" in a message: the writer's own picture of that id becomes the line's picture (one a turn,
+    // and not one its writer posted in the last 40 lines), the caption after "|" goes on it in meme letters and the rest
+    // of the message beside it; an unknown id is taken out, and a message left empty dropped. g_lock held.
     void ResolvePictures(std::vector<Line>& a_lines, const std::deque<Line>& a_log)
     {
         bool posted = false;
@@ -2067,8 +2096,16 @@ namespace
             const auto at = low.find("[pic:");
             const auto end = at == std::string::npos ? std::string::npos : low.find(']', at);
             if (end == std::string::npos) continue;
-            const auto id = Util::Trim(low.substr(at + 5, end - at - 5));
-            auto caption = Util::Trim(Util::Trim(l.text.substr(0, at)) + " " + Util::Trim(l.text.substr(end + 1)));
+            auto inside = Util::Trim(l.text.substr(at + 5, end - at - 5));
+            std::string caption;
+            if (const auto bar = inside.find('|'); bar != std::string::npos) {
+                caption = Util::Trim(inside.substr(bar + 1));
+                if (caption.size() >= 2 && (caption.front() == '"' || caption.front() == '\'') && caption.back() == caption.front())
+                    caption = Util::Trim(caption.substr(1, caption.size() - 2));
+                inside = Util::Trim(inside.substr(0, bar));
+            }
+            const auto id = Util::Lower(inside);
+            auto words = Util::Trim(Util::Trim(l.text.substr(0, at)) + " " + Util::Trim(l.text.substr(end + 1)));
             std::string file;
             if (!posted && Flag("wcPictures")) {
                 for (const auto& p : Pictures::Of(l.who)) {
@@ -2080,12 +2117,15 @@ namespace
             }
             if (!file.empty()) {
                 l.pic = file;
+                l.cap = caption;
                 posted = true;
-                logger::info("World chat: {} posts a picture ({})", l.who, id);
+                logger::info("World chat: {} posts a picture ({}){}", l.who, id, words.empty() ? "" : " with words beside it");
+                l.text = words;
+            } else {
+                l.text = Util::Trim(words + (caption.empty() ? "" : " " + caption));   // no picture: its words stay
             }
-            l.text = caption.empty() && !l.pic.empty() ? std::string(kNoCaption) : caption;
         }
-        std::erase_if(a_lines, [](const Line& l) { return l.text.empty(); });
+        std::erase_if(a_lines, [](const Line& l) { return l.text.empty() && l.pic.empty(); });
     }
 
     // ---- pacing ---------------------------------------------------------------------------------------------------
@@ -2333,7 +2373,7 @@ namespace
         }
         ctx["max_lines"] = std::clamp(static_cast<int>(Num("wcMaxLines")), 1, 6);
         ctx["styles"] = { { "wow", Flag("wcWow") }, { "brainrot", Flag("wcBrainrot") }, { "emoji", Flag("wcEmoji") }, { "ascii", Flag("wcAscii") },
-                           { "hashtags", Flag("wcHashtags") } };
+                           { "hashtags", Flag("wcHashtags") }, { "nsfw", Flag("wcNsfw") } };
         ctx["network"] = { { "aware", Flag("wcAware") }, { "lore", Flag("wcLore") } };
         ctx["lore_text"] = kLore;
         json emojis = json::array();
@@ -3253,49 +3293,115 @@ namespace
         }).detach();
     }
 
+    // ---- The world chat action ---------------------------------------------------------------------------------------
+    // An NPC asked in a talk messages the world chat: a post in World (with a picture of their own if they want, the
+    // words beside it), or a whisper to one person anywhere. a_p: message, to, picture (an id of theirs, or words of
+    // the feeling it shows). False when there is nothing to send.
+    bool AskedPost(RE::Actor* a_actor, const json& a_p)
+    {
+        if (!a_actor || !g_worldReady.load()) return false;
+        const char* raw = a_actor->GetName();
+        if (!raw || !*raw) return false;
+        const auto who = Util::GameText(raw);
+        const auto str = [&](const char* a_key) { const auto it = a_p.find(a_key); return it != a_p.end() && it->is_string() ? Util::Trim(it->get<std::string>()) : std::string{}; };
+        auto message = str("message");
+        auto to = str("to");
+        auto want = Util::Lower(str("picture"));
+        if (want == "none" || want == "no" || want == "nothing") want.clear();
+        if (message.size() > 400) message.resize(400);
+        const auto player = Util::PlayerName();
+        const auto low = Util::Lower(to);
+        if (low == "none" || low == "nobody" || low == "everyone" || low == "world" || low == "all") to.clear();
+        const bool toYou = !to.empty() && (Util::Lower(to) == Util::Lower(player) || Util::Lower(to) == "player" || Util::Lower(to) == "you" ||
+                                           Util::Lower(to) == "dragonborn");
+        if (!to.empty() && !toYou) to = ResolveName(to);
+        if (Util::Lower(to) == Util::Lower(who)) to.clear();
+        // A picture (World posts only): their picture of that id, or the one whose id or description best matches the
+        // words given ("smug", "laughing"), else their first.
+        std::string pic;
+        if (!want.empty() && to.empty() && !toYou && Flag("wcPictures")) {
+            const auto pics = Pictures::Of(who);
+            int best = -1;
+            for (const auto& p : pics) {
+                if (Util::Lower(p.id) == want) { pic = p.file; break; }
+                int score = 0;
+                const auto text = Util::Lower(p.id + " " + p.description);
+                for (const auto& w : Words(want)) if (w.size() > 2 && text.find(w) != std::string::npos) ++score;
+                if (score > best) { best = score; pic = p.file; }
+            }
+            if (pic.empty()) logger::info("World chat: {} has no picture to post yet", who);
+        }
+        if (message.empty() && pic.empty()) return false;
+        Line line{ who, message, false, "asked" };
+        line.pic = pic;
+        if (toYou) line.with = who;                    // to you: like any whisper to you
+        else if (!to.empty()) { line.with = to; line.type = "npc"; }
+        else line.type = TypeFromText(message).empty() ? "chat" : TypeFromText(message);
+        logger::info("World chat: {}, asked in a talk, {} ({} chars{})", who,
+            toYou ? "whispers to you" : to.empty() ? "posts in World" : "whispers to " + to, message.size(), pic.empty() ? "" : ", with a picture");
+        std::scoped_lock lock(g_lock);
+        const auto now = Clock::now();
+        Enqueue(Pending{ now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f))), line, "asked", true, true });
+        if (line.type == "npc") {
+            g_askedAnswers.push_back({ to, who, now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(10.0f, 25.0f))) });
+            while (g_askedAnswers.size() > 4) g_askedAnswers.pop_front();
+        }
+        return true;
+    }
+
     void RegisterAction()
     {
+        // SkyrimNet's plugin API 22 (Actions v2): the action is the bundle's actions/messageworldchat.yaml, run by this
+        // native handler; registering it as a CPP action too would replace the file's action of the same name. A v1 CPP
+        // action is checked at medium risk, which "I'll do it" or "patience" never passed, and it could not post a picture.
+        if (PublicRegisterNativeActionHandler && PublicUUIDToFormID && PublicGetVersion && PublicGetVersion() >= 22) {
+            const bool ok = PublicRegisterNativeActionHandler("SNChatbox.MessageWorldChat",
+                [](std::uint64_t a_uuid) { return PublicUUIDToFormID(a_uuid) != 0x14 && On() && Available() && Flag("wcAsked"); },
+                [](std::uint64_t a_uuid, const char* a_params) {
+                    const auto fid = PublicUUIDToFormID(a_uuid);
+                    auto* actor = fid ? RE::TESForm::LookupByID<RE::Actor>(fid) : nullptr;
+                    if (!actor || actor->IsPlayerRef()) return false;
+                    json p;
+                    try { p = json::parse(a_params ? a_params : "{}"); } catch (...) { return false; }
+                    return AskedPost(actor, p);
+                });
+            // The speaker's own pictures as the action's picture choices: {{ snchatbox_pictures(npc.UUID) }}.
+            const bool pics = PublicRegisterDecoratorArgs && PublicRegisterDecoratorArgs("snchatbox_pictures",
+                "SNChatbox: the speaker's own meme pictures, as the world chat action's picture choices",
+                [](const char* a_args) -> std::string {
+                    json out = json::array();
+                    try {
+                        const auto args = json::parse(a_args ? a_args : "[]");
+                        if (args.empty() || !args[0].is_number()) return out.dump();
+                        const auto fid = PublicUUIDToFormID(args[0].get<std::uint64_t>());
+                        std::string name;
+                        {
+                            std::scoped_lock lock(g_refNamesMx);
+                            if (const auto it = g_refNames.find(fid); it != g_refNames.end()) name = it->second;
+                        }
+                        if (name.empty()) return out.dump();
+                        for (const auto& p : Pictures::Of(name)) out.push_back({ { "value", p.id }, { "label", p.description } });
+                    } catch (...) {}
+                    return out.dump();
+                });
+            logger::info("World chat: the 'MessageWorldChat' action {} (Actions v2: actions/messageworldchat.yaml{})",
+                ok ? "is handled" : "could not be handled", pics ? ", the speaker's pictures as its choices" : "");
+            return;
+        }
         if (!PublicRegisterCPPAction) return;
         const char* schema = R"({"type":"object","properties":{)"
                              R"("message":{"type":"string","description":"What to write, in your own voice, as short as a chat message."},)"
                              R"("to":{"type":"string","description":"The one person to whisper it to privately (a name), or empty to post it in World for everyone."}},)"
                              R"("required":["message"]})";
-        // Named as SkyrimNet's own CPP actions are (DeliverMessage -> "deliver message" on the dialogue model's list),
-        // and offered on dialogue as theirs are: "SNChatbox_WorldChat" with no event types never reached the list.
         const bool ok = PublicRegisterCPPAction("MessageWorldChat",
             "Send a message through the world chat right now: post it in World for everyone, or whisper it privately to one "
             "person, wherever they are (even far away). Use it when asked to message someone, or when you want to tell "
             "someone who is not here.",
             [](RE::Actor* a_actor) { return a_actor && !a_actor->IsPlayerRef() && On() && Available() && Flag("wcAsked"); },
             [](RE::Actor* a_actor, std::string a_params) {
-                if (!a_actor || !g_worldReady.load()) return false;
                 json p;
                 try { p = json::parse(a_params); } catch (...) { return false; }
-                auto message = Util::Trim(p.value("message", std::string{}));
-                auto to = Util::Trim(p.value("to", std::string{}));
-                const char* raw = a_actor->GetName();
-                if (message.empty() || !raw || !*raw) return false;
-                const auto who = Util::GameText(raw);
-                if (message.size() > 400) message.resize(400);
-                const auto player = Util::PlayerName();
-                const auto low = Util::Lower(to);
-                const bool toYou = !to.empty() && (low == Util::Lower(player) || low == "player" || low == "you" || low == "dragonborn");
-                if (!to.empty() && !toYou) to = ResolveName(to);
-                if (Util::Lower(to) == Util::Lower(who)) to.clear();
-                Line line{ who, message, false, "asked" };
-                if (toYou) line.with = who;                    // to you: like any whisper to you
-                else if (!to.empty()) { line.with = to; line.type = "npc"; }
-                else line.type = TypeFromText(message).empty() ? "chat" : TypeFromText(message);
-                logger::info("World chat: {}, asked in a talk, {} ({} chars)", who,
-                    toYou ? "whispers to you" : to.empty() ? "posts in World" : "whispers to " + to, message.size());
-                std::scoped_lock lock(g_lock);
-                const auto now = Clock::now();
-                Enqueue(Pending{ now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(1.0f, 3.0f))), line, "asked", true, true });
-                if (line.type == "npc") {
-                    g_askedAnswers.push_back({ to, who, now + std::chrono::duration_cast<Clock::duration>(Seconds(Rand(10.0f, 25.0f))) });
-                    while (g_askedAnswers.size() > 4) g_askedAnswers.pop_front();
-                }
-                return true;
+                return AskedPost(a_actor, p);
             },
             // No tags: SkyrimNet reads a tag as one of its own tag groups, and an unknown one ("world_chat" before 1.11.0)
             // made the action ineligible for everyone ("Tag 'world_chat' not found in ActionLibrary").
@@ -3324,14 +3430,25 @@ namespace
     }
 
     // ---- Reactions by the people of the channel ---------------------------------------------------------------------
-    // Every few minutes (sooner after the player posts) the model reads the last posts and a few people of the
-    // channel, and says who likes or dislikes what, as each would: a Stormcloak dislikes Imperial boasting, people like
-    // what is funny, useful or kind. Those who like a post may boost it from their day's hype (one boost a day each,
-    // more often for the top posts), so hype stays scarce.
+    // Every few minutes (sooner after the player posts) the model reads the posts written since the last pass (with a
+    // few before them for context) and a dozen people of the channel, and says who likes, loves or dislikes which,
+    // each with a reason from who they are: most posts get nothing (1.12.0: before, every reader was pushed to react,
+    // so ordinary posts drew likes and dislikes, and older posts were shown again each pass and kept collecting them).
+    // The reactions then come in one by one over the next minutes, not all at once. Hype: a reader who loves a post
+    // usually boosts it from their day's hype (one boost a day each); a plain like now and then, on a post many like.
     constexpr auto kReactPrompt = "snchatbox_world_reactions";
     std::atomic<bool> g_reacting{ false };
     Clock::time_point g_nextReactions = Clock::time_point::max();
     std::uint32_t g_reactedUpTo = 0;   // the newest post the last pass saw
+
+    struct QueuedReaction
+    {
+        Clock::time_point due;
+        std::string who;
+        std::uint32_t id = 0;
+        int value = 0;   // +1 like, -1 dislike, +2 love (a like that may bring hype)
+    };
+    std::vector<QueuedReaction> g_reactQueue;   // g_lock
 
     void ScheduleReactions(float a_seconds)   // g_lock held
     {
@@ -3339,23 +3456,32 @@ namespace
         g_nextReactions = std::min(g_nextReactions, at);
     }
 
-    // "Name: like 3", "Name: dislike #2, 5" lines; a_readers' spellings.
+    // "Name: like 3 | reason", "Name: love 2 | ...", "Name: dislike 5 | ..." lines; a_readers' spellings. Only the
+    // numbers right after the word count (a reason's "150 gold" is no post). Reader, post number (1-based), value.
     std::vector<std::tuple<std::string, int, int>> ParseReactions(const std::string& a_text, const std::vector<std::string>& a_readers)
     {
-        std::vector<std::tuple<std::string, int, int>> out;   // reader, post number (1-based), +1/-1
+        std::vector<std::tuple<std::string, int, int>> out;
         std::istringstream in(a_text);
         std::string raw;
         while (std::getline(in, raw)) {
             auto line = Util::Trim(raw);
             while (!line.empty() && (line.front() == '-' || line.front() == '*' || line.front() == '>')) line = Util::Trim(line.substr(1));
+            if (const auto bar = line.find('|'); bar != std::string::npos) line = Util::Trim(line.substr(0, bar));
             const auto colon = line.find(':');
             if (colon == std::string::npos || colon == 0) continue;
             auto who = Util::Trim(line.substr(0, colon));
             std::erase(who, '*');
-            const auto rest = Util::Lower(line.substr(colon + 1));
-            const auto dis = rest.find("dislike"), like = rest.find("like");
-            if (like == std::string::npos) continue;
-            const int value = dis != std::string::npos ? -1 : 1;
+            const auto rest = Util::Lower(Util::Trim(line.substr(colon + 1)));
+            int value = 0;
+            std::size_t i = 0;
+            for (const auto& [word, v] : { std::pair{ "dislike", -1 }, std::pair{ "love", 2 }, std::pair{ "like", 1 } }) {
+                if (rest.starts_with(word)) {
+                    value = v;
+                    i = std::strlen(word);
+                    break;
+                }
+            }
+            if (!value) continue;   // "none", or anything else
             std::string name;
             const auto key = Util::Lower(who);
             for (const auto& r : a_readers) {
@@ -3367,14 +3493,73 @@ namespace
                 }
             }
             if (name.empty() || name == "?") continue;
-            for (std::size_t i = (dis != std::string::npos ? dis + 7 : like + 4); i < rest.size(); ++i) {
-                if (!std::isdigit(static_cast<unsigned char>(rest[i]))) continue;
-                int n = 0;
-                while (i < rest.size() && std::isdigit(static_cast<unsigned char>(rest[i]))) n = n * 10 + (rest[i++] - '0');
-                out.emplace_back(name, n, value);
+            while (i < rest.size()) {   // "3", "#3", "3, 5", "3 and 5"
+                const char c = rest[i];
+                if (std::isdigit(static_cast<unsigned char>(c))) {
+                    int n = 0;
+                    while (i < rest.size() && std::isdigit(static_cast<unsigned char>(rest[i]))) n = n * 10 + (rest[i++] - '0');
+                    out.emplace_back(name, n, value);
+                } else if (c == ' ' || c == ',' || c == '#' || c == '&') {
+                    ++i;
+                } else if (rest.compare(i, 3, "and") == 0) {
+                    i += 3;
+                } else {
+                    break;
+                }
             }
         }
         return out;
+    }
+
+    // g_lock held. A reaction that has come due: the like or dislike, and perhaps a boost. The page is told.
+    void ApplyReaction(const QueuedReaction& a_r, std::vector<json>& a_states)
+    {
+        auto* l = LineById(a_r.id);
+        if (!l || OwnPost(*l, a_r.who) || ReactionOf(*l, a_r.who) != 0) return;
+        if (!SetReaction(*l, a_r.who, a_r.value < 0 ? -1 : 1)) return;
+        logger::debug("World chat: {} {} post {}", a_r.who, a_r.value < 0 ? "dislikes" : a_r.value > 1 ? "loves" : "likes", a_r.id);
+        if (a_r.value > 0 && Flag("wcFlare") && Flag("wcNpcHype")) {
+            const int day = GameDay();
+            const auto* m = MemberOf(a_r.who);
+            const float chance = a_r.value > 1 ? 0.7f : l->likes >= 3 ? 0.08f : 0.0f;
+            if (m && Flare::HypeSpent(a_r.who, day) == 0 && Rand(0.0f, 1.0f) < chance) {
+                const int tier = TierOfMember(*m), left = Flare::HypeLeft(a_r.who, tier, day);
+                std::vector<int> kinds, weights;
+                for (int k = 0; k < Flare::BoostCount(); ++k) {
+                    if (Flare::BoostCost(k) > left) break;
+                    kinds.push_back(k);
+                    weights.push_back(Flare::BoostCount() - k);   // the plainer, the likelier
+                }
+                if (!kinds.empty()) {
+                    static std::mt19937 rng{ std::random_device{}() };
+                    std::discrete_distribution<int> pick(weights.begin(), weights.end());
+                    const int kind = kinds[static_cast<std::size_t>(pick(rng))];
+                    if (BoostPost(*l, a_r.who, tier, kind)) {
+                        logger::info("World chat: {} hyped post {} with a {} ({} hype)", a_r.who, a_r.id, Flare::BoostName(kind), Flare::BoostCost(kind));
+                    }
+                }
+            }
+        }
+        a_states.push_back(ReactState(*l));
+    }
+
+    // Game thread (the clock): the reactions that have come due.
+    void FlushReactions()
+    {
+        std::vector<json> states;
+        {
+            std::scoped_lock lock(g_lock);
+            if (g_reactQueue.empty()) return;
+            const auto now = Clock::now();
+            std::vector<QueuedReaction> due;
+            std::erase_if(g_reactQueue, [&](const QueuedReaction& r) {
+                if (r.due > now) return false;
+                due.push_back(r);
+                return true;
+            });
+            for (const auto& r : due) ApplyReaction(r, states);
+        }
+        PushReacts(states);
     }
 
     void StartReactions()
@@ -3384,13 +3569,18 @@ namespace
         std::vector<std::string> readers;
         {
             std::scoped_lock lock(g_lock);
-            std::vector<const Line*> posts;
-            for (auto it = g_log.rbegin(); it != g_log.rend() && posts.size() < 10; ++it) {
-                if (it->id && it->with.empty() && it->type != "system" && it->type != "hardcore") posts.push_back(&*it);
+            std::vector<const Line*> fresh, earlier;   // new since the last pass (to react to), and a few before (context)
+            for (auto it = g_log.rbegin(); it != g_log.rend(); ++it) {
+                if (!it->id || !it->with.empty() || it->type == "system" || it->type == "hardcore") continue;
+                if (it->id > g_reactedUpTo && fresh.size() < 10) fresh.push_back(&*it);
+                else if (it->id <= g_reactedUpTo && earlier.size() < 4) earlier.push_back(&*it);
+                if (fresh.size() >= 10 && earlier.size() >= 4) break;
+                if (it->id <= g_reactedUpTo && earlier.size() >= 4) break;
             }
-            if (posts.size() < 2 || posts.front()->id <= g_reactedUpTo) return;   // nothing new to react to
-            std::reverse(posts.begin(), posts.end());
-            g_reactedUpTo = posts.back()->id;
+            if (fresh.empty()) return;   // nothing new to react to
+            std::reverse(fresh.begin(), fresh.end());
+            std::reverse(earlier.begin(), earlier.end());
+            g_reactedUpTo = fresh.back()->id;
             const auto catalog = Flare::BadgeCatalog();
             const auto badgeLabel = [&](const std::string& a_name) -> std::string {
                 const auto* m = MemberOf(a_name);
@@ -3398,22 +3588,24 @@ namespace
                 const auto b = BadgeFor(*m);
                 return b.empty() || !catalog.contains(b) ? std::string{} : catalog[b].value("label", b);
             };
-            // Who reads: the posts' writers, people they name, the party, then others at random; now and then a god.
+            // Who reads: people the new posts name, the posts' writers, the party, then others at random; now and
+            // then a god. Those named come first: a post about someone is what they have a reason to react to.
             std::set<std::string> seen;
             const auto add = [&](const std::string& a_name) {
                 const auto* m = MemberOf(a_name);
                 if (!m || m->group == "divine" || g_dead.contains(Util::Lower(m->name)) || !seen.insert(Util::Lower(m->name)).second) return;
                 readers.push_back(m->name);
             };
-            for (auto it = posts.rbegin(); it != posts.rend() && readers.size() < 7; ++it) {
-                if (!(*it)->player && !(*it)->who.empty()) add((*it)->who);
-            }
-            for (const auto* p : posts) {
-                const auto low = Util::Lower(p->text);
+            for (const auto* p : fresh) {
+                const auto low = Util::Lower(p->text + " " + p->cap);
                 for (const auto& m : g_roster) {
-                    if (readers.size() >= 9) break;
+                    if (readers.size() >= 5) break;
                     if (Names(low, m.name)) add(m.name);
                 }
+                for (const auto& subject : p->subjects) add(subject);
+            }
+            for (auto it = fresh.rbegin(); it != fresh.rend() && readers.size() < 8; ++it) {
+                if (!(*it)->player && !(*it)->who.empty()) add((*it)->who);
             }
             for (const auto& name : PartyNames()) add(name);
             std::vector<const Member*> rest;
@@ -3421,7 +3613,7 @@ namespace
             static std::mt19937 rng{ std::random_device{}() };
             std::shuffle(rest.begin(), rest.end(), rng);
             for (const auto* m : rest) {
-                if (readers.size() >= 13) break;
+                if (readers.size() >= 12) break;
                 add(m->name);
             }
             if (Rand(0.0f, 1.0f) < 0.15f) {
@@ -3432,23 +3624,27 @@ namespace
                     }
                 }
             }
-            json jposts = json::array(), jreaders = json::array();
-            int n = 0;
-            for (const auto* p : posts) {
-                ids.push_back(p->id);
+            const auto postJson = [&](const Line* p, int n) {
                 std::string text = Readable(*p);
                 if (text.size() > 220) text = text.substr(0, 220) + "...";
                 const auto who = p->player ? Util::PlayerName() : p->who.empty() ? std::string("The Network") : p->who;
-                jposts.push_back({ { "n", ++n }, { "who", who }, { "about", p->subjects }, { "badge", p->player ? std::string{} : badgeLabel(p->who) },
+                return json{ { "n", n }, { "who", who }, { "about", p->subjects }, { "badge", p->player ? std::string{} : badgeLabel(p->who) },
                     { "flare", Flare::TierName(FlareTierOf(p->player ? std::string{} : who)) }, { "type", TypeTag(p->type.empty() ? "chat" : p->type) },
-                    { "text", text }, { "likes", p->likes }, { "dislikes", p->dislikes } });
+                    { "text", text }, { "likes", p->likes }, { "dislikes", p->dislikes } };
+            };
+            json jposts = json::array(), jearlier = json::array(), jreaders = json::array();
+            for (const auto* p : earlier) jearlier.push_back(postJson(p, 0));
+            int n = 0;
+            for (const auto* p : fresh) {
+                ids.push_back(p->id);
+                jposts.push_back(postJson(p, ++n));
             }
             for (const auto& r : readers) {
                 const auto* m = MemberOf(r);
                 jreaders.push_back({ { "name", r }, { "role", m ? m->role.substr(0, 90) : std::string{} }, { "badge", badgeLabel(r) },
                     { "flare", Flare::TierName(FlareTierOf(r)) } });
             }
-            ctx = { { "player_name", Util::PlayerName() }, { "posts", jposts }, { "readers", jreaders } };
+            ctx = { { "player_name", Util::PlayerName() }, { "posts", jposts }, { "earlier", jearlier }, { "readers", jreaders } };
         }
         if (readers.empty()) return;
         g_reacting = true;
@@ -3456,7 +3652,7 @@ namespace
             const auto variantValue = Config::Get("wcVariant");
             auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
             if (variant.empty()) variant = kVariant;
-            logger::info("World chat: reactions turn ({} posts, {} readers)", ids.size(), readers.size());
+            logger::info("World chat: reactions turn ({} new post(s), {} readers)", ids.size(), readers.size());
             const bool queued = PublicSendCustomPromptToLLM(kReactPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
                 [ids, readers](const char* a_response, int a_success) {
                     const std::string text = a_response ? a_response : "";
@@ -3466,61 +3662,34 @@ namespace
                         return;
                     }
                     const auto parsed = ParseReactions(text, readers);
-                    std::vector<json> states;
-                    int applied = 0, boosts = 0;
+                    // At most two per reader and about one per post in all: a model that hands out reactions to
+                    // everything is cut back. They arrive over the next minutes, in a random order, not at once.
+                    const std::size_t cap = std::max<std::size_t>(2, ids.size() + ids.size() / 2);
+                    int queuedCount = 0;
                     {
                         std::scoped_lock lock(g_lock);
                         std::map<std::string, int> perReader;
-                        std::set<std::uint32_t> changed;
-                        std::vector<std::pair<std::string, std::uint32_t>> liked;
+                        std::set<std::pair<std::string, int>> pairs;
+                        std::vector<QueuedReaction> take;
                         for (const auto& [who, n, value] : parsed) {
-                            if (applied >= 24 || n < 1 || n > static_cast<int>(ids.size()) || perReader[who] >= 3) continue;
-                            auto* l = LineById(ids[static_cast<std::size_t>(n - 1)]);
-                            if (!l || OwnPost(*l, who) || ReactionOf(*l, who) != 0) continue;
-                            if (!SetReaction(*l, who, value)) continue;
+                            if (take.size() >= cap || n < 1 || n > static_cast<int>(ids.size()) || perReader[who] >= 2) continue;
+                            if (!pairs.insert({ Util::Lower(who), n }).second) continue;
                             ++perReader[who];
-                            ++applied;
-                            changed.insert(l->id);
-                            if (value > 0) liked.emplace_back(who, l->id);
+                            take.push_back({ {}, who, ids[static_cast<std::size_t>(n - 1)], value });
                         }
-                        // Hype: a liker may boost the post, at most once a day each, more likely for the top posts.
-                        if (Flag("wcFlare") && Flag("wcNpcHype")) {
-                            std::vector<int> top;
-                            for (const auto& l : g_log) top.push_back(l.likes);
-                            std::sort(top.rbegin(), top.rend());
-                            const int topLikes = top.size() >= 3 ? top[2] : top.empty() ? 0 : top.back();
-                            const int day = GameDay();
-                            for (const auto& [who, id] : liked) {
-                                auto* l = LineById(id);
-                                const auto* m = MemberOf(who);
-                                if (!l || !m || Flare::HypeSpent(who, day) > 0) continue;
-                                const float chance = l->likes >= std::max(2, topLikes) ? 0.35f : 0.15f;
-                                if (Rand(0.0f, 1.0f) > chance) continue;
-                                const int tier = TierOfMember(*m), left = Flare::HypeLeft(who, tier, day);
-                                std::vector<int> kinds, weights;
-                                for (int k = 0; k < Flare::BoostCount(); ++k) {
-                                    if (Flare::BoostCost(k) > left) break;
-                                    kinds.push_back(k);
-                                    weights.push_back(Flare::BoostCount() - k);   // the plainer, the likelier
-                                }
-                                if (kinds.empty()) continue;
-                                static std::mt19937 rng{ std::random_device{}() };
-                                std::discrete_distribution<int> pick(weights.begin(), weights.end());
-                                const int kind = kinds[static_cast<std::size_t>(pick(rng))];
-                                if (BoostPost(*l, who, tier, kind)) {
-                                    ++boosts;
-                                    changed.insert(id);
-                                    logger::info("World chat: {} hyped post {} with a {} ({} hype)", who, id, Flare::BoostName(kind), Flare::BoostCost(kind));
-                                }
-                            }
-                        }
-                        for (const auto id : changed) {
-                            if (const auto* l = LineById(id)) states.push_back(ReactState(*l));
+                        static std::mt19937 rng{ std::random_device{}() };
+                        std::shuffle(take.begin(), take.end(), rng);
+                        float at = Rand(4.0f, 20.0f);
+                        const auto now = Clock::now();
+                        for (auto& r : take) {
+                            r.due = now + std::chrono::duration_cast<Clock::duration>(Seconds(at));
+                            at += Rand(6.0f, 35.0f);
+                            g_reactQueue.push_back(std::move(r));
+                            ++queuedCount;
                         }
                     }
-                    logger::info("World chat: reactions turn answered, {} reaction(s), {} boost(s)", applied, boosts);
-                    if (applied == 0) logger::debug("World chat: no usable reactions in: {}", text.substr(0, 400));
-                    PushReacts(states);
+                    logger::info("World chat: reactions turn answered, {} reaction(s) coming over the next minutes", queuedCount);
+                    if (queuedCount == 0) logger::debug("World chat: no reactions in: {}", text.substr(0, 400));
                     g_reacting = false;
                 });
             if (!queued) {
@@ -4023,13 +4192,19 @@ namespace
         if (byName.size() < 2) return std::nullopt;
         const auto start = g_log.size() > 30 ? g_log.size() - 30 : 0;
         if (!between) {
-            std::vector<std::pair<const Member*, std::string>> cands;
+            // A strong reason: they travel with you, you whispered to them, you wrote to or about them in World lately.
+            // A weak one (talked about you, have met you) only now and then. Their own unasked whispers are none: before
+            // 1.12.0 one random whisper made its writer a "whispered with you before" for good.
+            std::vector<std::pair<const Member*, std::string>> cands, weak;
             const auto add = [&](const std::string& a_name, const std::string& a_why) {
                 if (const auto it = byName.find(Util::Lower(a_name)); it != byName.end()) cands.emplace_back(it->second, a_why);
             };
+            const auto addWeak = [&](const std::string& a_name, const std::string& a_why) {
+                if (const auto it = byName.find(Util::Lower(a_name)); it != byName.end()) weak.emplace_back(it->second, a_why);
+            };
             for (const auto& f : g_followers) add(f.name, "travels with " + playerName);
             for (const auto& w : g_whispers) {
-                if (w.type != "npc") add(w.with, "whispered with " + playerName + " before");
+                if (w.player && w.type != "npc") add(w.with, playerName + " whispered to them before");
             }
             for (std::size_t i = start; i < g_log.size(); ++i) {
                 const auto& l = g_log[i];
@@ -4039,10 +4214,11 @@ namespace
                         if (Names(text, m->name)) cands.emplace_back(m, playerName + " wrote to or about them in World lately");
                     }
                 } else if (!l.who.empty() && Names(text, playerName)) {
-                    add(l.who, "talked about " + playerName + " in World lately");
+                    addWeak(l.who, "talked about " + playerName + " in World lately");
                 }
             }
-            for (const auto& m : g_met) add(m.name, "has met " + playerName);
+            for (const auto& m : g_met) addWeak(m.name, "has met " + playerName);
+            if (cands.empty() && !weak.empty() && Rand(0.0f, 1.0f) < 0.3f) cands = std::move(weak);
             if (!cands.empty()) {
                 const auto& c = cands[static_cast<std::size_t>(Rand(0.0f, static_cast<float>(cands.size()) - 0.001f))];
                 return json{ { "from", c.first->name }, { "target", playerName }, { "between", false }, { "why", c.second } };
@@ -4224,6 +4400,7 @@ namespace
         if (On() && g_worldReady.load()) {
             FlushKills();
             FlushSeen();
+            FlushReactions();
             bool react = false;
             {
                 std::scoped_lock lock(g_lock);
@@ -4599,28 +4776,29 @@ namespace WorldChat
         PushPage();
     }
 
-    void PlayerSays(const std::string& a_text, const std::string& a_type)
+    void PlayerSays(const std::string& a_text, const std::string& a_type, const std::string& a_pic)
     {
         const auto text = Util::Trim(a_text);
-        if (text.empty()) return;
+        if (text.empty() && a_pic.empty()) return;
         if (!On()) {
             Chat::System("World chat is off (SKSE Menu Framework: SNChatbox > World chat).");
             return;
         }
         auto type = TypeOf(a_type);
         if (type.empty()) type = "chat";
-        const Line line{ Util::PlayerName(), text, true, "", "", type };
+        Line line{ Util::PlayerName(), text, true, "", "", type };
+        line.pic = a_pic;   // the player's own picture (Snap): their words go beside it, no caption on it
         Post(line);
         NoteSeen(line, "player");
         MaybeTalkAbout(line);
-        logger::debug("World chat: you wrote {} chars", text.size());
+        logger::debug("World chat: you wrote {} chars{}", text.size(), a_pic.empty() ? "" : " with a picture");
         if (!Available()) {
             Chat::System("World chat needs SkyrimNet: nobody can answer.");
             return;
         }
         if (!Flag("wcReplyToPlayer")) return;
         std::scoped_lock lock(g_lock);
-        g_playerText += (g_playerText.empty() ? "" : "\n") + std::string("[") + TypeTag(type) + "] " + text;
+        g_playerText += (g_playerText.empty() ? "" : "\n") + std::string("[") + TypeTag(type) + "] " + Readable(line);
         g_playerTurnAt = Clock::now() + 2s;
         if (Flag("wcReactions")) ScheduleReactions(Rand(40.0f, 80.0f));   // people react to what you post
     }
@@ -4815,6 +4993,7 @@ namespace WorldChat
     void OnSetting(const std::string& a_key)
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
+        if (a_key == "wcNsfw") Util::RunOnGameThread([]() { RebuildRoster(); });   // children leave or come back
         if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween" || a_key == "wcBadges" || a_key == "wcFlare" ||
             a_key == "wcFlareFx" || a_key == "wcPanel" || a_key == "wcPanelSide" || a_key == "wcReactions")
             PushPage();
@@ -4969,7 +5148,10 @@ namespace WorldChat
             json log = json::array(), events = json::array(), met = json::array();
             for (const auto& l : g_log) {
                 json e = { { "who", l.who }, { "text", l.text }, { "player", l.player }, { "group", l.group }, { "type", l.type } };
-                if (!l.pic.empty()) e["pic"] = l.pic;
+                if (!l.pic.empty()) {
+                    e["pic"] = l.pic;
+                    e["cap"] = l.cap;
+                }
                 if (l.id) e["id"] = l.id;
                 if (!l.subjects.empty()) e["subjects"] = l.subjects;
                 if (!l.reacts.empty()) {
@@ -5020,6 +5202,11 @@ namespace WorldChat
                 for (const auto& l : j.value("log", json::array())) {
                     Line line{ l.value("who", std::string{}), l.value("text", std::string{}), l.value("player", false), l.value("group", std::string{}),
                         "", l.value("type", std::string{}), l.value("pic", std::string{}) };
+                    if (!line.pic.empty()) {   // before 1.12.0 a picture's text was its caption
+                        if (l.contains("cap")) line.cap = l.value("cap", std::string{});
+                        else if (line.text != kNoCaption) line.cap = std::exchange(line.text, std::string{});
+                        if (line.text == kNoCaption) line.text.clear();
+                    }
                     line.id = l.value("id", 0u);
                     for (const auto& s : l.value("subjects", json::array())) {
                         if (s.is_string()) line.subjects.push_back(s.get<std::string>());
@@ -5040,6 +5227,8 @@ namespace WorldChat
                 }
                 g_nextPostId = std::max<std::uint32_t>(j.value("nextPost", 1u), 1u);
                 for (const auto& l : g_log) g_nextPostId = std::max(g_nextPostId, l.id + 1);
+                g_reactedUpTo = g_nextPostId - 1;   // the saved posts had their reactions; only new ones get a pass
+                g_reactQueue.clear();
                 g_events.clear();
                 for (const auto& e : j.value("events", json::array())) {
                     if (e.is_string()) g_events.push_back(e.get<std::string>());
@@ -5091,6 +5280,8 @@ namespace WorldChat
         g_lastWhisperFrom.clear();
         g_questAds.clear();
         g_nextPostId = 1;
+        g_reactedUpTo = 0;
+        g_reactQueue.clear();
         g_kills.clear();
         g_clearedSeen.clear();
         g_questsDone.clear();

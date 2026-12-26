@@ -58,6 +58,7 @@ namespace Menu
 {
     void Register();
     bool WindowOpen();   // a SKSE Menu Framework window that blocks input is open (false without that mod)
+    std::string KeyName(std::uint32_t code);   // a DirectInput scan code's name ("Enter")
 }
 
 namespace Chat
@@ -111,7 +112,7 @@ namespace Hosts
 
 namespace UIState
 {
-    void TryOpen();                                  // game thread (input sink)
+    bool TryOpen();                                  // game thread (input sink); false when refused at once
     void Close();                                    // game thread
     bool IsOpen();
     void OnFocused();                                // host says the page has input
@@ -122,6 +123,7 @@ namespace UIState
     void SetImmersionHidden(bool hidden);            // game thread: Ultimate Immersion Toggle has the UI hidden
     void SetSNSextrasHidden(bool hidden);            // game thread: the SNSextras page is open
     void SetOthersHidden(const std::string& why);    // game thread: another mod's menu or window is up ("" = none)
+    void HideForSnap(bool hidden);                   // game thread: out of the player's screenshot for a moment
     void OnPreLoad();
     // The page's one listener channel. Both hosts install window.sncb for it; the page calls
     // window.sncb("<command>\x1f<payload>") with command = ready | send | close | settings | clear.
@@ -173,7 +175,7 @@ namespace WorldChat
     // prompts. Settings are the wc* keys (and worldChat) in SNChatbox_Settings.json, in SKSE Menu Framework's menu.
     void Init();                                     // kDataLoaded, after SkyNet::Init
     void SetWorldReady(bool ready);                  // load events (game thread)
-    void PlayerSays(const std::string& text, const std::string& type = "chat");   // a line the player wrote to World, in a chat type
+    void PlayerSays(const std::string& text, const std::string& type = "chat", const std::string& pic = {});   // a line the player wrote to World, in a chat type
     void PlayerWhispers(const std::string& to, const std::string& text);   // a whisper to one person (WoW's /w)
     void WhisperCommand(const std::string& rest);    // "Name text" after /w: the longest name in the channel first
     void Reply(const std::string& text);             // WoW's /r: to whoever whispered last
@@ -223,6 +225,8 @@ namespace Pictures
     std::string PathOf(const std::string& file);     // a picture's preview for the menu (game-folder relative), "" if none
     std::string FullOf(const std::string& file);     // the picture itself (game-folder relative), "" if gone
     std::string FolderPath();                        // the pictures folder
+    std::filesystem::path FolderFs();                // the same, as a path
+    std::vector<std::uint8_t> Jpeg(const std::uint8_t* rgba, int w, int h, int quality);   // empty on failure; any thread
     void ForgetPerson(const std::string& name);      // one NPC's pictures are taken again
     void Remove(const std::string& name, const std::string& id);   // one picture out
     std::string AvatarOf(const std::string& name);   // "avatars/<slug>.png" (beside the page) or "" (none yet)
@@ -274,6 +278,19 @@ namespace Flare
     void Load(const json& renown);
     void Clear();
     void Know(const std::string& name, int tier);
+}
+
+namespace Snap
+{
+    // The picture button by the input: aim, take the screen, cut a part out, have SkyrimNet describe it (Snap.cpp).
+    void Begin();                                    // game thread: the page's button
+    bool Aiming();                                   // the open key takes the picture now
+    void Shoot();                                    // game thread
+    void Cancel(const char* why);                    // game thread
+    void Cut(const std::string& argJson);            // game thread: {x, y, w, h} as parts of the screen
+    void Drop(const std::string& file);              // the page took the attachment off
+    bool Owns(const std::string& file);              // a picture the player took
+    std::string Describe(const std::string& file);   // what it shows ("" not yet or never); any thread
 }
 
 namespace Input

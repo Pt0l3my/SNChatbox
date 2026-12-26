@@ -175,6 +175,7 @@ namespace
         }
     }
 
+    void SaveIndex();
     void LoadIndex()
     {
         std::scoped_lock lock(g_mx);
@@ -183,12 +184,30 @@ namespace
             std::ifstream in(IndexPath());
             if (!in) return;
             const auto j = json::parse(in);
+            const bool sweep = !j.value("cameraFixed", false);
             for (const auto& [key, p] : j.value("npcs", json::object()).items()) {
                 Person person{ p.value("name", key), {} };
                 for (const auto& e : p.value("pictures", json::array())) {
                     person.pictures.push_back({ e.value("id", std::string{}), e.value("file", std::string{}), e.value("description", std::string{}) });
                 }
                 g_index[key] = std::move(person);
+            }
+            if (sweep) {   // once (1.12.0): pictures under 20 KB, mostly 1.11.0's off-camera ones, are taken again
+                int gone = 0;
+                for (auto& [key, person] : g_index) {
+                    std::erase_if(person.pictures, [&](const Entry& e) {
+                        std::error_code ec;
+                        const auto full = Folder() / std::filesystem::path(e.file);
+                        const auto size = std::filesystem::file_size(full, ec);
+                        if (ec || size >= 20 * 1024) return false;
+                        std::filesystem::remove(full, ec);
+                        std::filesystem::remove(ThumbOf(e.file), ec);
+                        ++gone;
+                        return true;
+                    });
+                }
+                SaveIndex();
+                logger::info("Pictures: {} picture(s) that missed their NPC (under 20 KB) deleted; they are taken again", gone);
             }
         } catch (const std::exception& e) {
             logger::warn("Pictures: pictures/index.json could not be read: {}", e.what());
@@ -209,7 +228,7 @@ namespace
             const auto tmp = std::filesystem::path(IndexPath().wstring() + L".tmp");
             {
                 std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
-                out << json{ { "version", 1 }, { "npcs", npcs } }.dump(1);
+                out << json{ { "version", 1 }, { "cameraFixed", true }, { "npcs", npcs } }.dump(1);
             }
             std::filesystem::rename(tmp, IndexPath());
         } catch (const std::exception& e) {
@@ -226,13 +245,16 @@ namespace
     }
 
     // g_mx held: the camera back where the view put it (the last picture's turn and zoom undone). A zoom step is one
-    // wheel notch (deltaY -120 closer), toward the upper middle of the picture (toward the face with aim face).
+    // wheel notch (deltaY -120 closer), always at the middle of the picture: with the figure aim Phantasm pans the
+    // camera toward the point zoomed at, and that pan is not undone by zooming back. 1.11.0 zoomed at the upper middle,
+    // and a close-up whose zoom ran before its face aim took effect left the camera panned off the NPC for the rest of
+    // the session (whole-figure pictures of a hand, or of nothing).
     constexpr float kZoomStep = 120.0f;
     void ResetCamera()
     {
         if (!g_s.view) return;
         if (g_s.turned) g_api->Orbit(g_s.view, static_cast<float>(-g_s.turned), 0.0f);
-        if (g_s.zoomed) g_api->Zoom(g_s.view, kZoomStep * static_cast<float>(g_s.zoomed), 0.5f, 0.3f);
+        if (g_s.zoomed) g_api->Zoom(g_s.view, kZoomStep * static_cast<float>(g_s.zoomed), 0.5f, 0.5f);
         g_s.turned = g_s.zoomed = 0;
     }
 
@@ -242,7 +264,7 @@ namespace
         const auto& job = g_s.jobs[g_s.next];
         ResetCamera();
         if (job.meme.turn && g_api->Orbit(g_s.view, static_cast<float>(job.meme.turn), 0.0f) == PHANTASM_API::Result::Ok) g_s.turned = job.meme.turn;
-        if (job.meme.zoom && g_api->Zoom(g_s.view, -kZoomStep * static_cast<float>(job.meme.zoom), 0.5f, 0.3f) == PHANTASM_API::Result::Ok) g_s.zoomed = job.meme.zoom;
+        if (job.meme.zoom && g_api->Zoom(g_s.view, -kZoomStep * static_cast<float>(job.meme.zoom), 0.5f, 0.5f) == PHANTASM_API::Result::Ok) g_s.zoomed = job.meme.zoom;
         g_api->SetHint(g_s.view, "idle", job.idle.c_str());   // "" = the idle cycle
         g_api->SetHint(g_s.view, "expression", job.meme.expression.c_str());
         g_api->SetHint(g_s.view, "face", job.meme.face.c_str());   // "" = none; ignored before Phantasm 1.4.0
@@ -822,6 +844,18 @@ namespace Pictures
         return (ec ? full : rel).make_preferred().string();
     }
     std::string FolderPath() { return Folder().string(); }
+    std::filesystem::path FolderFs() { return Folder(); }
+
+    std::vector<std::uint8_t> Jpeg(const std::uint8_t* a_rgba, int a_w, int a_h, int a_quality)
+    {
+        std::vector<std::uint8_t> jpg;
+        const auto put = [](void* ctx, void* data, int size) {
+            auto* out = static_cast<std::vector<std::uint8_t>*>(ctx);
+            out->insert(out->end(), static_cast<std::uint8_t*>(data), static_cast<std::uint8_t*>(data) + size);
+        };
+        if (!a_rgba || a_w <= 0 || a_h <= 0 || !stbi_write_jpg_to_func(put, &jpg, a_w, a_h, 4, a_rgba, a_quality)) jpg.clear();
+        return jpg;
+    }
 
     void ForgetPerson(const std::string& a_name)
     {

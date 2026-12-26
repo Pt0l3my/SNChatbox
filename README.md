@@ -49,6 +49,7 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | Click a name | Puts `@Name ` in your line, to answer that person in public in World (the box switches to World) |
 | Shift+click a name | Whisper to that person (names in World chat, whispers and NPC lines) |
 | Right-click a name | WoW's name menu: Whisper, Who Is, Mention (`@Name ` into your line), Ignore / Unignore |
+| 📷 by the input | Post a picture to World: the box steps aside, aim the camera, press Enter (the open key) to take the screen, then drag to cut a part out (a click takes it all, Esc gives up). It waits by the input, pulsing while SkyrimNet describes it, then shows a green tick; type something or press Enter to post it |
 
 A plain line goes to the NPC under your crosshair. With nobody there, it goes to the last NPC who spoke to you within the last 3 minutes, if they are still close. Otherwise SkyrimNet picks who answers.
 
@@ -193,13 +194,32 @@ name still gives `@` and the name alone. Titles follow the game's start: a jarl 
 title.
 
 **Emoji button.** The ☺ button at the end of the input opens a panel of emojis upwards: Skyrim (the box's 32 own
-drawings, put in as `:code:`), Faces, Hands and Things. Click one to put it at the caret; Shift+click to pick several
+drawings, put in as `:code:`), Faces, Hands and Things (since 1.12.0 with ❤️ and 🫡 first, more hearts, 🧂 for salty,
+🧢 for cap, 🚩, 🍿, 🗿, 🫠, 🥹, 🤌, 🫶, 🤷, 🤦 and others that were missing). Click one to put it at the caret; Shift+click to pick several
 before the panel closes. Esc or a click elsewhere closes it.
 
+**Picture button (1.12.0).** The camera beside the emoji button posts a picture of your game to World. Click it and the
+box steps aside so the camera moves again; a hint at the top of the screen says what to do. Aim, then press the open key
+(Enter by default) to take the screen: the chat box is left out of it, the game's HUD is in it as you see it. The box
+opens over the frozen screen: drag to cut out a part (as with Windows' Snipping Tool), click once to take it all, or
+press Esc (or open any menu while aiming) to give up. The picture then waits by the input, pulsing while SkyrimNet looks
+at it, and gets a green tick when it is described; type a few words to go beside it, or just press Enter to post the
+picture alone (Enter before the tick posts it as soon as it is ready). An amber "!" means no description came: it can
+still be posted, but people only read that you posted a picture. Hover the waiting picture for its description, click it
+to see it large, and click its × to take it off. The description is written by SkyrimNet itself, through the prompt
+`snchatbox_describe_picture` with the picture in an `[ image ]` block (as SkyrimNet's OmniSight prompts carry theirs),
+on the LLM row named in **LLM row for your pictures** (`vision` by default, SkyrimNet's own vision row; it needs a model
+that sees images). People in World read that description, answer it, react to it and remember it, as with the NPCs'
+meme pictures. The cut is saved at up to 1280 px as `player_snap_<time>.jpg` beside the meme pictures, with its
+description in `snaps.json`. The screen is read from the game's swap chain on the next frame after you press the key
+(its Present is hooked the first time you take a picture, and the hook does nothing at other times); HDR and 10-bit
+screens are converted.
+
 **NPC whispers.** With **NPCs whisper to you** on (the default), now and then someone whispers to you unasked: a tip,
-a warning, an offer, gossip, a favour. Only someone with a reason: a follower, someone you whispered with before,
-someone you wrote to or about in World, someone who talked about you, someone you met (with nobody like that, no whisper
-comes), and never about where you are, which only your followers and those close by know. Answer with Shift+click on the
+a warning, an offer, gossip, a favour. Only someone with a reason: a follower, someone you whispered to before,
+someone you wrote to or about in World, and now and then (with nobody like that) someone who talked about you or whom you
+met; with nobody at all, no whisper comes. Since 1.12.0 an NPC's own earlier whisper is no reason (one merchant who once
+whispered you kept being picked again), and never about where you are, which only your followers and those close by know. Answer with Shift+click on the
 name or `/r`. With **See NPCs whisper to each other** on (off by default), two NPCs now and then whisper to each other,
 one of the last to write in World and someone they spoke of: `[Galmar Stone-Fist] whispers to [Ulfric Stormcloak]: ...`
 and the answer, shown a little faded. **A whisper about every** (6 minutes) sets how often; with both on, half go to
@@ -207,10 +227,15 @@ you. Whispers become memories of those who whispered (with **Memories** on).
 
 **Asking someone to message the chat.** With **They message the chat when asked** on (the default), SkyrimNet's
 action list gets **message world chat** (`MessageWorldChat`, offered on dialogue like SkyrimNet's own "deliver message"):
-ask someone in a talk to message someone ("tell your mother how you are") or to post in World, and they do it, in their
-own words, through SkyrimNet's action system (needs SkyrimNet's actions on). It is registered with no tags: SkyrimNet
-reads a tag as one of its own tag groups, and the unknown `world_chat` tag 1.10.0 gave it made the action ineligible for
-every actor (SkyrimNet's Actions page showed 0 eligible; its log said "Tag 'world_chat' not found in ActionLibrary").
+ask someone in a talk to message someone ("tell your mother how you are"), to post in World, or to post one of their
+meme pictures ("post a picture of you on the chat"), and they do it, in their own words, through SkyrimNet's action
+system (needs SkyrimNet's actions on). Since 1.12.0 it is a SkyrimNet Actions v2 action, `actions/messageworldchat.yaml`
+in SNChatbox's bundle (category world, normal risk, no confidence threshold), carried out by SNChatbox's native handler
+`SNChatbox.MessageWorldChat`, with three slots the model fills: `message`, `to` and `picture` (picked from that
+person's own pictures, listed by the decorator `snchatbox_pictures`). In 1.11.0 it was an old-style action that
+SkyrimNet checked at medium risk: its action judge chose "none" over it nearly every time (0.22 to 0.28 against 0.76),
+even when the NPC answered "I'll do it", and pictures could not be asked for at all. With SkyrimNet before plugin API 22
+the old registration is still used.
 A whisper to an NPC gets an answer from that NPC a little later. Whispers you asked for always show, even with **See
 NPCs whisper to each other** off.
 
@@ -225,7 +250,7 @@ effect on the NPC in the world; SNChatbox saves each as a JPEG under the page's 
 with `index.json`; pictures from before 1.10.0 are copied over from the old `PrismaUI/views/SNChatbox/pictures` once) and writes down what it shows. From then on, in about 45% of turns (**Offered
 in**; twice as often when a follower writes, and followers are offered all their pictures), a turn's writers are told
 which of their pictures they could post, and one of them posts the one whose face and pose match the feeling of the
-message, with a caption in the same tone (no cheerful picture under grim news), or none if nothing matches: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. They do
+message, with a caption in the same tone (no cheerful picture under grim news), or none if nothing matches: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. Since 1.12.0 a picture can come with a few words, shown to the right of it, as people post an image with a line (`[pic:id|caption] words` in the model's answer). They do
 this from anywhere, far away included. Only poses an NPC can play are taken (found by words in their idles' names), a
 picture is not posted twice by its owner within 40 lines, and the model sees a posted picture as what it shows.
 **Take them all again** forgets every picture so they are taken anew (after new outfits, say). **Pictures of each NPC**
@@ -317,18 +342,24 @@ to the writer), dislikes (**dissonance**, -1) and hype boosts. Hover a post with
 right to react, or click a reaction under a post to add yours (a second click on your like or dislike takes it back);
 hover a reaction to see who gave it. Yours are outlined in gold. The people of the channel react too: every few minutes
 (**People react every**, sooner after you post) a short model turn (`snchatbox_world_reactions` on SkyrimNet's Prompts
-page) reads the last ten posts and a dozen people of the channel (the writers, those they name, your party, others at
-random, now and then a god) and says who likes or dislikes what, as each would: a Stormcloak dislikes Imperial boasting,
-people like what is funny, useful or kind and dislike rudeness and spam. Nobody reacts to their own post. Switch:
-**Likes, dislikes and hype**.
+page) reads the posts written since its last look (with a few before them, for context only) and a dozen people of the
+channel (those the posts name first, then the writers, your party, others at random, now and then a god) and says who
+likes, loves or dislikes which, each with a short reason from who they are. Most posts get nothing: greetings, small
+talk, routine trade and ordinary news stay at zero; a like needs a post to be funny, useful, kind, brave or good for that
+reader's side, and a dislike needs a concrete cause (it insults or threatens them or their people, faith, guild or hold,
+is cruel, lies, undercuts their trade, or is spam), never just dullness. A reader reacts to two posts at most, about one
+post in two or three gets anything, and a post is judged once (before 1.12.0 the last ten posts were shown again every
+pass, so ordinary posts kept collecting reactions, all landing at once). The reactions come in one by one over the next
+minutes. Nobody reacts to their own post. Switch: **Likes, dislikes and hype**.
 
 **Hype.** Each day (in game) everyone is lent hype to boost posts with, more for a brighter flare: 50 without a flare,
 then 100, 150, 200, 300, 400, 500, 650, 800, 1000 and 1200 at Et'Ada. Unspent hype does not carry over. Ten hype make
 one renown for the post's writer. The boosts, plainest to flashiest, each with its own symbol and an effect that grows
 with it: **Spark** 10 hype (+1), **Ember** 20 (+2, flickers), **Soul Gem** 50 (+5, glints), **Tonal Bolt** 100 (+10,
 crackles), **Aetherium Star** 200 (+20, shines), **Thu'um** 500 (+50, a shout ring). Boosts stack under the post like
-reactions. Someone who likes a post may boost it from their own hype, at most once a day each, more often for the top
-posts (switch **They hype posts they like**). Your hype left today is in the picker and the menu.
+reactions. Someone who loves a post (rarer than a like: a post they would shout about) usually boosts it from their own
+hype, and a plain like does now and then on a post many already like; at most one boost a day each (switch **They hype
+posts they like**). Your hype left today is in the picker and the menu.
 
 **Deeds.** What you, your followers and the channel's people do near you is told as Network news, with the renown it
 earned, and reactions to that news credit whom it is about: notable foes slain, gathered for a minute into one piece of
@@ -498,6 +529,7 @@ switched off.
 | `wcAdMinutes` | 6 | About how often one is posted (0 = never) |
 | `wcAdsTrade`, `wcAdsServices`, `wcAdsQuests` | true | Merchants and trainers; services; quest givers |
 | `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii`, `wcHashtags` | true, false, true, true, true | How they write (`wcAscii`: text faces) |
+| `wcNsfw` | false | **NSFW (adult talk)**: swearing, crude words, dirty jokes and adult subjects in World chat; off, they keep to Skyrim's mild curses. While it is on, children leave the channel |
 | `wcTitles` | true | A title in front of a name in World: Jarl Balgruuf the Greater |
 | `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 45 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
 | `wcBadges`, `wcFlare`, `wcFlareNotices` | true | Badges beside names; flare tiers; a Network line when a flare rises |
@@ -516,6 +548,7 @@ switched off.
 | `wcPromptRoster` | 80 | Most people named in one prompt (20 to 400) |
 | `wcAdded`, `wcRemoved` | [] | Names you added or took out |
 | `wcVariant` | "" | Another SkyrimNet LLM row for World chat (empty = its own, `snchatbox_world_chat`) |
+| `wcVisionRow` | "vision" | The SkyrimNet LLM row that describes your pictures (the picture button); it needs a model that sees images |
 
 The chat, recent events, the NPCs you have met and who has died are kept in your save (SKSE co-save).
 

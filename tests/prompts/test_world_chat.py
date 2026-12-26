@@ -170,7 +170,7 @@ check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug
       want=["\nMeme pictures of themselves that they could post (what each shows, and in brackets when it fits):\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\n",
             "- Lydia (travels with Dragonborn and loves posting these): [pic:rage_closeup] Lydia's face twisted in pure rage (rage)\nOne of them posts a picture this turn when one matches",
             "pick the one whose face and pose show the very feeling of the message", "if none of theirs matches, they post words only",
-            "the writer's message is [pic:id] followed by a short meme caption"],
+            "the writer's message starts with [pic:id|caption]: the caption goes on the picture in meme letters, under 10 words (or [pic:id] for none), and anything after it is a chat message shown beside the picture"],
       absent=["Nazeem (travels with"])
 check("whisper closing line", ctx(trigger={"kind": "whisper", "text": "hi", "to": "Ulfric Stormcloak"}),
       want=["Write Ulfric Stormcloak's whispered answer now: 1 or 2 lines, each as Ulfric Stormcloak: message. This replaces the output format above"],
@@ -197,6 +197,10 @@ check("plain language, no emojis", ctx(styles={"wow": False, "brainrot": False, 
       want=["No modern slang", "No emojis."], absent=[":sweetroll:", "lol, lmao", "skibidi", "## Using slang", "## Text faces"])
 check("no lore", ctx(network={"aware": True, "lore": False}), absent=["Dwemer resonators", "Dwemer machinery", "## The network"])
 check("no profiles, no followers", ctx(profiles=[], followers=[]), absent=["## How some of them speak"], want=["none right now"])
+# 1.12.0: the NSFW switch (off by default: no key at all is off too)
+check("nsfw off", ctx(), want=["## Keep it decent", "by Ysmir"], absent=["## An adults' channel"])
+check("nsfw on", ctx(styles={"nsfw": True}), want=["## An adults' channel", "Nothing sexual ever involves a child."], absent=["## Keep it decent"])
+check("nsfw on, plain language", ctx(styles={"wow": False, "brainrot": False, "nsfw": True}), want=["## Chat language\n", "## An adults' channel"])
 
 # The Skyrim emojis the prompt offers are the ones the page draws.
 _sky = PAGE[PAGE.index("var SKYRIM_EMOJI"):]
@@ -274,7 +278,36 @@ check_r("reactions", RCTX,
               "\n#2 [News] The Network (about Lydia): Lydia slew a frost troll in Bleak Falls Barrow (+5 renown).\n",
               "\n#3 [Trade] Belethor: WTS everything\n",
               "\n- Galmar Stone-Fist, Stormcloak housecarl [Stormcloaks]\n", "\n- Nazeem\n", "Readers (Dragonborn is not among them):",
-              "Name: like N\nName: dislike N\n", "[ system ]", "[ user ]"],
-        absent=["{{", "{%"])
+              "Name: like N | reason\nName: love N | reason\nName: dislike N | reason\n", "If nobody would react, answer only: none",
+              "Most posts get no reaction at all.", "New posts in World:", "[ system ]", "[ user ]"],
+        absent=["{{", "{%", "Earlier in World"])
+# 1.12.0: the posts before the new ones, for context only (no numbers, never reacted to)
+check_r("reactions with earlier posts", dict(RCTX, earlier=[{"n": 0, "who": "Lydia", "about": [], "badge": "", "flare": "", "type": "Chat",
+                                                        "text": "anyone seen my sword", "likes": 0, "dislikes": 0},
+                                                       {"n": 0, "who": "Belethor", "about": [], "badge": "", "flare": "", "type": "Trade",
+                                                        "text": "selling a sword", "likes": 1, "dislikes": 0}]),
+        want=["Earlier in World (context only, do not react to these):\nLydia: anyone seen my sword\n[Trade] Belethor: selling a sword\n\nNew posts in World:\n#1 "],
+        absent=["{{", "{%", "#0"])
+
+# The picture description prompt (snchatbox_describe_picture.prompt): the player's snip in an [ image ] block.
+TPL_D = os.path.join(PROMPTS, "snchatbox_describe_picture.prompt")
+def check_d(name, c, want=(), absent=()):
+    global passed, failed
+    p = os.path.join(tmp, "d.json"); json.dump(c, open(p, "w"))
+    for trim, nl in ((False, False), (True, False), (False, True), (True, True)):
+        r = subprocess.run([H, TPL_D, p] + (["trim"] if trim else []) + (["nl"] if nl else []), capture_output=True, text=True, timeout=10)
+        bad = [x for x in want if x not in r.stdout] + [x for x in absent if x in r.stdout]
+        if r.returncode == 0 and not bad: passed += 1
+        else:
+            failed += 1
+            print(f"FAIL {name} (trim={trim}, nl={nl}) rc={r.returncode} missing/present: {bad}\n---\n{r.stdout[:2500]}\n---")
+DCTX = {"imageDataUrl": "data:image/jpeg;base64,QUJD", "player_name": "Dragonborn", "nsfw": False}
+check_d("describe picture", DCTX,
+        want=["[ system ]", "[ end system ]", "[ user ]", "Dragonborn posted this picture in the chat.",
+              "[ image ]\ndata:image/jpeg;base64,QUJD\n[ end image ]\n[ end user ]", "say so in a few neutral words without detail"],
+        absent=["{{", "{%", "say plainly if it shows nudity"])
+check_d("describe picture nsfw", dict(DCTX, nsfw=True), want=["say plainly if it shows nudity, gore or anything adult"],
+        absent=["neutral words without detail"])
+check_d("describe picture no nsfw key", {k: v for k, v in DCTX.items() if k != "nsfw"}, want=["neutral words without detail"])
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

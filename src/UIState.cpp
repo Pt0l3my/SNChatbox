@@ -18,6 +18,7 @@ namespace
     std::atomic<bool> g_immersionHidden{ false };   // Ultimate Immersion Toggle has the UI hidden
     std::atomic<bool> g_snsextrasHidden{ false };   // the SNSextras page is open
     std::atomic<bool> g_othersHidden{ false };      // another mod's menu or window is up (othersOnTop)
+    std::atomic<bool> g_snapHidden{ false };        // out of the player's screenshot for a moment (Snap)
     clock::time_point g_lastClose{};
     clock::time_point g_pendingSince{};
 
@@ -30,8 +31,8 @@ namespace
         auto* host = Hosts::Get();
         if (!host) return;
         const bool typing = g_open.load() || g_pending.load();
-        host->SetVisible(!g_menuHidden.load() && !g_snsextrasHidden.load() && !(g_immersionHidden.load() && !typing) &&
-                         !(g_othersHidden.load() && !typing));
+        host->SetVisible(!g_snapHidden.load() && !g_menuHidden.load() && !g_snsextrasHidden.load() &&
+                         !(g_immersionHidden.load() && !typing) && !(g_othersHidden.load() && !typing));
     }
     constexpr auto kPendingTimeout = 2s;
 
@@ -96,10 +97,10 @@ namespace UIState
     }
     }
 
-    void TryOpen()
+    bool TryOpen()
     {
         auto* host = Hosts::Get();
-        const auto refuse = [](const char* why) { logger::debug("Open key: not opening ({})", why); };
+        const auto refuse = [](const char* why) { logger::debug("Open key: not opening ({})", why); return false; };
         if (!host) return refuse("no UI host");
         if (!g_pageReady.load()) return refuse("page not loaded yet");
         const auto now = clock::now();
@@ -121,6 +122,7 @@ namespace UIState
         g_pendingSince = now;
         if (g_immersionHidden.load()) ApplyVisibility();   // show it to type into
         host->Focus(Config::PauseGame());
+        return true;
     }
 
     void Close()
@@ -182,12 +184,15 @@ namespace UIState
             // /t and /tell whisper (the page sends those as "whisper" when World chat is on), /r replies.
             std::string text = arg;
             std::string type = "chat";
+            std::string pic;   // a picture the player took (Snap), posted with the words
             bool world = command == "world";
-            if (world && !text.empty() && text.front() == '{') {   // the page: {type, text}
+            if (world && !text.empty() && text.front() == '{') {   // the page: {type, text, pic}
                 try {
                     const auto j = json::parse(text);
                     type = j.value("type", std::string("chat"));
                     text = j.value("text", std::string{});
+                    pic = j.value("pic", std::string{});
+                    if (!pic.empty() && !Snap::Owns(pic)) pic.clear();
                 } catch (...) {
                     logger::warn("page sent a World line that is not JSON");
                 }
@@ -221,7 +226,7 @@ namespace UIState
             }
             if (done) {
             } else if (world) {
-                WorldChat::PlayerSays(text, type);
+                WorldChat::PlayerSays(text, type, pic);
             } else {
                 SkyNet::HandleInput(text);
             }
@@ -235,6 +240,14 @@ namespace UIState
                 logger::warn("page sent a whisper that is not JSON");
             }
             if (Config::CloseAfterSend()) Close();
+        } else if (command == "snap") {
+            Snap::Begin();
+        } else if (command == "snapcut") {
+            Snap::Cut(arg);
+        } else if (command == "snapcancel") {
+            Snap::Cancel("the page");
+        } else if (command == "snapdrop") {
+            Snap::Drop(arg);
         } else if (command == "wcreact") {
             WorldChat::PlayerReacts(arg);
         } else if (command == "wcignore") {
@@ -291,6 +304,12 @@ namespace UIState
         const bool hidden = !why.empty();
         if (g_othersHidden.exchange(hidden) == hidden) return;
         logger::debug("Box {} ({})", hidden ? "steps aside" : "back", hidden ? why : "nothing else is up");
+        ApplyVisibility();
+    }
+
+    void HideForSnap(bool hidden)
+    {
+        if (g_snapHidden.exchange(hidden) == hidden) return;
         ApplyVisibility();
     }
 

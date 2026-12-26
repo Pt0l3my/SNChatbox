@@ -21,5 +21,13 @@ Now and then, not in every message, a hashtag meme at the end, made up for the m
 
 ## Chat language
 They write as they speak, in plain words fitting Skyrim. No modern slang.
+{% endif %}{% if default(styles.nsfw, false) %}
+
+## An adults' channel
+Everyone here is a grown-up and talks like one: swearing and crude words are fine (shit, fuck, bastard, piss off, arse), and so are dirty jokes, innuendo and adult subjects (sex, drink, skooma, gore), as people talk among themselves when nobody is minding their tongue. Each still talks in their own way: a prude stays prim, a noble swears with style, a priest blushes. Nothing sexual ever involves a child.
+{% else %}
+
+## Keep it decent
+No real swearing and no sexual talk: Skyrim's own mild curses (by Ysmir, milk-drinker, skeever, n'wah, Oblivion take it) are as far as they go.
 {% endif %}
 {% endif %}

@@ -15,7 +15,7 @@ namespace
     std::atomic_bool g_capturing{ false };   // the next key pressed becomes the open key
 
     // DirectInput scan codes, as the game's keyboard events carry them.
-    std::string KeyName(std::uint32_t a_code)
+    std::string KeyLabel(std::uint32_t a_code)
     {
         static const std::unordered_map<std::uint32_t, const char*> kNames = {
             { 1, "Escape" }, { 2, "1" }, { 3, "2" }, { 4, "3" }, { 5, "4" }, { 6, "5" }, { 7, "6" }, { 8, "7" }, { 9, "8" },
@@ -87,16 +87,19 @@ namespace
         for (const auto& row : all) {
             if (row.first == who) chosen = &row;
         }
+        who = chosen->first;   // (1.11.0 set this after the list, so a pick in it never stuck)
         const auto preview = chosen->first + " (" + std::to_string(chosen->second.size()) + ")";
         SetNextItemWidth(260.0f);
         if (BeginCombo("Whose###wcPicWho", preview.c_str())) {
             for (const auto& row : all) {
-                const auto label = row.first + " (" + std::to_string(row.second.size()) + ")";
-                if (Selectable(label.c_str(), &row == chosen)) who = row.first;
+                const auto label = row.first + " (" + std::to_string(row.second.size()) + ")###wcPicWho_" + row.first;
+                if (Selectable(label.c_str(), &row == chosen)) {
+                    who = row.first;
+                    chosen = &row;
+                }
             }
             EndCombo();
         }
-        who = chosen->first;
         SameLine();
         if (Button("Take theirs again###wcPicRetake")) {
             Pictures::ForgetPerson(who);
@@ -325,7 +328,7 @@ namespace
         const auto v = Config::Values();
 
         SeparatorText("Opening the box");
-        Text("Open key: %s", KeyName(static_cast<std::uint32_t>(v.value("openKey", 28))).c_str());
+        Text("Open key: %s", KeyLabel(static_cast<std::uint32_t>(v.value("openKey", 28))).c_str());
         SameLine();
         if (g_capturing.load()) {
             Button("Press a key... (Escape cancels)");
@@ -653,6 +656,10 @@ namespace
         Toggle(v, "wcEmoji", "Emojis",
             "Ordinary emojis and 32 Skyrim ones (:sweetroll:, :fusrodah:, :arrowknee:, :chicken:, :bucket:, :wabbajack:...), drawn in the box.");
         Toggle(v, "wcHashtags", "Hashtags", "Now and then a hashtag meme made up for the moment: #ulfricsucks, #justiceforlydia, #sweetrollgate.");
+        Toggle(v, "wcNsfw", "NSFW (adult talk)",
+            "Off by default. On, World chat is an adults' channel: swearing and crude words, dirty jokes, innuendo and adult "
+            "subjects (sex, drink, skooma, gore), each person still in their own way. Children leave the channel while it is "
+            "on. Off, they keep to Skyrim's mild curses and no sexual talk.");
         Toggle(v, "wcAscii", "Text faces", "¯\\_(ツ)_/¯, (╯°□°)╯︵ ┻━┻, ( ͡° ͜ʖ ͡°), ಠ_ಠ, (づ｡◕‿‿◕｡)づ, o7, <3 and other kaomoji, now and then.");
 
         SeparatorText("Meme pictures (Phantasm)");
@@ -682,15 +689,17 @@ namespace
         Toggle(v, "wcReactions", "Likes, dislikes and hype",
             "Renown comes from what others make of a post, as on Discord: a like (resonance) is +1 for its writer, a dislike "
             "(dissonance) -1, a hype boost its hype / 10. Hover a World post (box open) and click the face to react; click a "
-            "reaction under a post to add yours. Every few minutes the model reads the last posts and a few people of the "
-            "channel and says who likes or dislikes what, as each would. Posting alone earns nothing.");
+            "reaction under a post to add yours. Every few minutes the model reads the posts written since its last look and a "
+            "dozen people of the channel, and says who likes, loves or dislikes which, each for a reason of their own: most "
+            "posts get nothing, and an ordinary one stays at zero. Their reactions come in one by one over the next "
+            "minutes. Posting alone earns nothing.");
         BeginDisabled(!v.value("wcReactions", true));
         Slider(v, "wcReactMinutes", "People react every", 1.0f, 15.0f, "%.0f min", false,
             "How often the people of the channel react (one model turn each time; sooner after you post).");
         Toggle(v, "wcNpcHype", "They hype posts they like",
             "Each day (in game) everyone gets hype to boost posts, more for a brighter flare: 50 without a flare, 100 at "
-            "Kindled, up to 1200 at Et'Ada. Someone who likes a post may boost it, at most once a day, more often for the "
-            "top posts. Boosts, plainest to flashiest: Spark 10, Ember 20, Soul Gem 50, Tonal Bolt 100, Aetherium Star 200, "
+            "Kindled, up to 1200 at Et'Ada. Someone who loves a post (rarer than a like) usually boosts it, a like now and "
+            "then on a post many like; at most one boost a day each. Boosts, plainest to flashiest: Spark 10, Ember 20, Soul Gem 50, Tonal Bolt 100, Aetherium Star 200, "
             "Thu'um 500 hype; 10 hype make 1 renown.");
         EndDisabled();
         Toggle(v, "wcPanel", "Your panel in the chat window",
@@ -806,6 +815,19 @@ namespace
         Tip("World chat has its own row on SkyrimNet's AI > LLMs page, snchatbox_world_chat: set its model, provider, "
             "temperature and other settings there. Type another row's name here to use that one instead; empty uses "
             "World chat's own.");
+        static char visionRow[64] = {};
+        static bool visionLoaded = false;
+        if (!visionLoaded || !IsAnyItemActive()) {
+            const auto s = v.value("wcVisionRow", std::string("vision"));
+            std::snprintf(visionRow, sizeof(visionRow), "%s", s.c_str());
+            visionLoaded = true;
+        }
+        SetNextItemWidth(200.0f);
+        InputText("LLM row for your pictures", visionRow, sizeof(visionRow));
+        if (IsItemDeactivatedAfterEdit()) Save("wcVisionRow", std::string(visionRow));
+        Tip("The picture button by the chatbox's input sends what you cut out of the screen to this SkyrimNet LLM row, "
+            "which says what it shows; that description is what people in World chat read. It needs a model that sees "
+            "images: SkyrimNet's own vision row (the one OmniSight uses) is the default. Empty uses it too.");
         EndDisabled();
     }
 
@@ -829,6 +851,8 @@ namespace
 
 namespace Menu
 {
+    std::string KeyName(std::uint32_t a_code) { return KeyLabel(a_code); }
+
     namespace
     {
         std::atomic_bool g_installed{ false };
