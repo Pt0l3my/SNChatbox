@@ -705,10 +705,73 @@ namespace
         Toggle(v, "wcEyesHold", "Hold the screen while the camera is away",
             "On, the screen keeps its last frame for the few frames drawn from the NPC's eyes (a short hitch, about 80 ms). Off, "
             "you see those frames (a flash of their view). Turn it off if a frame generation mod stutters on it.");
-        if (Button("Delete the eye pictures")) Eyes::Forget();
-        SameLine();
-        TextDisabled("%zu kept", Eyes::Count());
+        BeginDisabled(!Poses::EnaPoser());
+        Toggle(v, "wcEyesPoses", "Hold up the slate first (EnaPoser)",
+            "With EnaPoser installed, a free NPC (standing, idle) first holds up the resonance slate in one of EnaPoser's photo "
+            "poses, and the picture is taken from it. Others take it from their eyes as before.");
         EndDisabled();
+        if (Button("Delete the eye pictures")) Eyes::Forget(false);
+        SameLine();
+        TextDisabled("%zu kept", Eyes::Count(false));
+        EndDisabled();
+
+        SeparatorText("Selfies");
+        Toggle(v, "wcSelfies", "NPCs take selfies",
+            "Now and then a free NPC of the channel near you (standing, idle) takes a selfie: they strike a pose, a face goes on, "
+            "they look into the lens, and the camera is put at the lens (at the slate they hold up, or at arm's length in front of "
+            "their face) for a few frames. Kept per NPC and posted in World like their other pictures. Needs the vision row.");
+        BeginDisabled(!v.value("wcSelfies", true));
+        Slider(v, "wcSelfiesMinutes", "At most one every", 1.0f, 60.0f, "%.0f min", true, "Real minutes between two selfies (while you roam).");
+        Slider(v, "wcSelfiesCount", "Kept per NPC", 1.0f, 40.0f, "%.0f", true, "Each NPC's newest selfies; the oldest go as new ones come.");
+        BeginDisabled(!Poses::EnaPoser());
+        Toggle(v, "wcSelfiePoses", "EnaPoser's selfie poses",
+            "With EnaPoser installed: one of its phone selfie poses, its phone swapped for the resonance slate. Off, or without "
+            "EnaPoser, the arm is snapped toward the lens for the frames drawn.");
+        EndDisabled();
+        Toggle(v, "wcSelfieGestures", "Hand gestures",
+            "In a snapped selfie, the free hand makes a V-sign, a thumbs-up or a wave, or stays as it is.");
+        Toggle(v, "wcSelfieFaces", "Faces",
+            "A face goes on for the selfie: one from a Poser Hotkeys Plus face pack you have (Nuance and the like, read from "
+            "SKSE/Plugins/PoserHotKeys/FaceData), else SNChatbox's own six.");
+        {
+            const auto packs = Poses::FacePacks();
+            TextDisabled("%s", packs.empty() ? "No face pack found: SNChatbox's own faces" : ("Face packs: " + packs).c_str());
+        }
+        BeginDisabled(!v.value("wcNsfw", false));
+        Toggle(v, "wcNsfwSelfies", "Undressed selfies (NSFW)",
+            "Only with NSFW on, adults only, and only while the NPC is out of your sight: some selfies are taken with a piece or "
+            "two of clothing off, put back right after (in sight, the selfie is given up and they go back on). SkyrimNet and "
+            "outfit mods are not told. Posted only while NSFW is on.");
+        EndDisabled();
+        if (Button("Delete the selfies")) Eyes::Forget(true);
+        SameLine();
+        TextDisabled("%zu kept", Eyes::Count(true));
+        EndDisabled();
+
+        SeparatorText("Resonance slate");
+        Toggle(v, "wcSlate", "NPCs hold the slate while they write and read",
+            "The Dwemer resonance slate the world chat runs on: an NPC near you who writes a post takes it out a few seconds "
+            "before it appears (the book-reading pose, the slate in place of the book), and NPCs named in a post read it on "
+            "theirs. Only standing, idle NPCs; two at a time.");
+        BeginDisabled(!v.value("wcSlate", true));
+        Toggle(v, "wcSlateSound", "Typing sounds", "Soft taps while they write, a short chime when the post goes out, at the NPC.");
+        Slider(v, "wcSlateRange", "Within", 300.0f, 6000.0f, "%.0f units", true, "How far from you NPCs take the slate out (about 70 units to 1 m).");
+        BeginDisabled(!Poses::EnaPoser());
+        Toggle(v, "wcDevicePhone", "Use EnaPoser's smartphone instead of the slate",
+            "With EnaPoser installed: its smartphone is the device everyone uses. NPCs write and read in its phone poses, and "
+            "its selfie and photo poses keep their phone. Off: the Dwemer resonance slate, in place of the book or the phone.");
+        BeginDisabled(v.value("wcDevicePhone", false));
+        Toggle(v, "wcSlatePoses", "EnaPoser's phone poses for writing",
+            "With EnaPoser installed: its standing phone poses instead of the book-reading pose (the phone swapped for the slate).");
+        EndDisabled();
+        EndDisabled();
+        EndDisabled();
+
+        SeparatorText("Photo Mode");
+        Toggle(v, "wcPhotoMode", "Your Photo Mode photos go to World chat",
+            "With powerofthree's Photo Mode: when you close it, your newest photo from it is put in World chat's picture slot and "
+            "described, ready to post with your words.");
+        TextDisabled("Photo Mode %s", PhotoMode::Status().c_str());
         PictureChecker();
 
         SeparatorText("Flare");

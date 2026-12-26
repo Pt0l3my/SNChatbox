@@ -24,6 +24,19 @@
 //    snchatbox_describe_eye: who took it, where, when, and who was in front of them (people in their view with a line
 //    of sight, left to right). The description is what everyone reads when it is posted.
 //  - Kept as pictures/eye_<name>_<time>.jpg, listed in pictures/eyes.json.
+//
+// Selfies (1.14.0): now and then (wcSelfiesMinutes) a free NPC of the channel near the player takes a selfie, kept in
+// the same bank as a picture of its own kind (wcSelfiesCount per NPC, ids selfie1, selfie2...). The NPC first strikes
+// the pose: one of EnaPoser's phone selfies when it is installed (wcSelfiePoses), its phone swapped for the slate; else
+// the plugin snaps the arm toward the lens and the other hand into a V-sign, a thumbs-up or a wave for the frames that
+// are drawn (Poses.cpp). A face from a Poser Hotkeys face pack (Nuance and the like) or SNChatbox's own goes on, the head
+// turns to the lens; then the camera hops to the lens (at the phone, or at arm's length in front of the face, a little
+// above and to the side), looking back at them, the same way as an eye picture. With the NSFW switch and
+// wcNsfwSelfies, an adult NPC out of the player's sight may take one with a piece or two of clothing off (Pictures.cpp's
+// undressing: put back right after, the equip events stopped, a journal for a crash). The vision row describes it with
+// snchatbox_describe_selfie.
+// With EnaPoser, an eye picture is taken the same way when the NPC is free: they hold up the slate in one of its photo
+// poses, and the picture is taken from it.
 
 namespace
 {
@@ -34,6 +47,7 @@ namespace
     {
         std::string file, description, place;
         int day = 0;
+        bool selfie = false, nsfw = false;
     };
     std::mutex g_mx;   // g_bank, g_names, g_loaded
     std::map<std::string, std::deque<EyePic>> g_bank;   // lower-case name -> their eye pictures, oldest first
@@ -56,8 +70,25 @@ namespace
         std::string name, key, place, when;
         std::vector<std::string> people;
         std::uint32_t serial = 0;
+        bool selfie = false;
+        std::string face, gesture, pose, off;   // a selfie: the face, the free hand, EnaPoser's pose, what was taken off
     };
     Shot g_shot;
+
+    // A pose struck before the shot (a selfie; an eye picture in EnaPoser's photo pose). Game thread.
+    struct Prep
+    {
+        bool on = false;
+        RE::FormID fid = 0;
+        bool ena = false, undressed = false;
+        Clock::time_point started{}, shootAt{};
+        Shot shot;
+    };
+    Prep g_prep;
+    std::atomic<bool> g_snapOn{ false };   // the hop draws a snapped selfie: arm and hand set each frame
+    RE::FormID g_snapFid = 0;
+    Poses::SnapPlan g_snapPlan;
+    Clock::time_point g_nextSelfie{};
 
     std::filesystem::path BankFile() { return Pictures::FolderFs() / L"eyes.json"; }
 
@@ -97,7 +128,8 @@ namespace
                 g_names[key] = p.value("name", key);
                 auto& bank = g_bank[key];
                 for (const auto& e : p.value("pictures", json::array())) {
-                    EyePic pic{ e.value("file", std::string{}), e.value("description", std::string{}), e.value("place", std::string{}), e.value("day", 0) };
+                    EyePic pic{ e.value("file", std::string{}), e.value("description", std::string{}), e.value("place", std::string{}), e.value("day", 0),
+                        e.value("selfie", false), e.value("nsfw", false) };
                     std::error_code ec;
                     if (!pic.file.empty() && std::filesystem::exists(Pictures::FolderFs() / std::filesystem::path(pic.file), ec)) bank.push_back(std::move(pic));
                 }
@@ -110,7 +142,12 @@ namespace
         for (const auto& [key, bank] : g_bank) {
             if (bank.empty()) continue;
             json pics = json::array();
-            for (const auto& p : bank) pics.push_back({ { "file", p.file }, { "description", p.description }, { "place", p.place }, { "day", p.day } });
+            for (const auto& p : bank) {
+                json e = { { "file", p.file }, { "description", p.description }, { "place", p.place }, { "day", p.day } };
+                if (p.selfie) e["selfie"] = true;
+                if (p.nsfw) e["nsfw"] = true;
+                pics.push_back(std::move(e));
+            }
             npcs[key] = { { "name", g_names.contains(key) ? g_names[key] : key }, { "pictures", pics } };
         }
         try {
@@ -201,13 +238,28 @@ namespace
     }
 
     void Restore();   // game thread
+    void PrepFrame();   // game thread
+    void EndPrep();     // game thread
 
-    // The camera's per-frame update: after the game, while a hop runs, the camera root goes to the NPC's eyes.
+    // The camera's per-frame update: after the game, the slate and a pose being struck get their frame; while a hop
+    // runs, the camera root goes to the NPC's eyes (or the selfie's lens).
+    void HopFrame(RE::PlayerCamera* a_this);
     struct CameraUpdate
     {
         static void thunk(RE::PlayerCamera* a_this)
         {
             func(a_this);
+            Util::Safely("The camera's frame", [&] {
+                Slate::Frame();
+                PrepFrame();
+                HopFrame(a_this);
+            });
+        }
+        static inline REL::Relocation<decltype(thunk)> func;
+    };
+    void HopFrame(RE::PlayerCamera* a_this)
+    {
+        {
             if (!g_hopOn.load() || !Screen::HopActive()) return;
             auto* root = a_this ? a_this->cameraRoot.get() : nullptr;
             auto* cam = RE::Main::WorldRootCamera();
@@ -228,10 +280,12 @@ namespace
                 ++g_cameraDrift;   // something else holds the camera: not this frame
                 return;
             }
+            if (g_snapOn.load()) {   // the selfie's arm and hand, set after the game's animation for this frame
+                if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_snapFid); actor && actor->Is3DLoaded()) Poses::ApplySnap(actor, g_snapPlan);
+            }
             Screen::MarkHopFrame();
         }
-        static inline REL::Relocation<decltype(thunk)> func;
-    };
+    }
     bool g_hooked = false;
     void HookCamera()
     {
@@ -254,6 +308,8 @@ namespace
         }
         UIState::HideForSnap(false);
         Pictures::Hold(Pictures::kHoldEyes, false);
+        g_snapOn = false;
+        EndPrep();
     }
 
     // The people in front of a_from's eyes, left to right (the player only when their body is drawn).
@@ -357,16 +413,23 @@ namespace
     // Worker thread: the read frame to a picture in the NPC's bank, described by SkyrimNet.
     void Keep(std::vector<std::uint8_t> a_rgba, int a_w, int a_h, Shot a_shot)
     {
-        int cw = a_w, ch = a_h;   // 16:9 from the middle (an ultrawide screen loses its sides)
-        if (cw * 9 > ch * 16) cw = ch * 16 / 9;
-        else ch = cw * 9 / 16;
+        int cw = a_w, ch = a_h;   // 16:9 from the middle (an ultrawide screen loses its sides); a selfie stands up (4:5)
+        if (a_shot.selfie) {
+            if (cw * 5 > ch * 4) cw = ch * 4 / 5;
+            else ch = cw * 5 / 4;
+        } else if (cw * 9 > ch * 16) {
+            cw = ch * 16 / 9;
+        } else {
+            ch = cw * 9 / 16;
+        }
         int ow = 0, oh = 0;
-        const auto pic = Screen::Fit(a_rgba, a_w, (a_w - cw) / 2, (a_h - ch) / 2, cw, ch, 1280, ow, oh);
+        const auto pic = Screen::Fit(a_rgba, a_w, (a_w - cw) / 2, (a_h - ch) / 2, cw, ch, a_shot.selfie ? 1024 : 1280, ow, oh);
         const auto jpg = Pictures::Jpeg(pic.data(), ow, oh, 86);
         const auto stamp = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-        const auto file = std::format("eye_{}_{}.jpg", Slug(a_shot.name), stamp);
+        const auto file = std::format("{}_{}_{}.jpg", a_shot.selfie ? "selfie" : "eye", Slug(a_shot.name), stamp);
+        const char* what = a_shot.selfie ? "Selfies" : "Eye pictures";
         if (jpg.empty() || !Screen::Write(Pictures::FolderFs() / std::filesystem::path(file), jpg)) {
-            logger::warn("Eye pictures: {}'s picture could not be saved", a_shot.name);
+            logger::warn("{}: {}'s picture could not be saved", what, a_shot.name);
             return;
         }
         const bool canAsk = SkyNet::Available() && PublicSendCustomPromptToLLM && PublicGetVersion && PublicGetVersion() >= 8;
@@ -378,15 +441,23 @@ namespace
         const auto rowValue = Config::Get("wcVisionRow");
         auto row = rowValue.is_string() ? Util::Trim(rowValue.get<std::string>()) : std::string{};
         if (row.empty()) row = "vision";
-        const json ctx = { { "imageDataUrl", "data:image/jpeg;base64," + Screen::Base64Of(jpg) }, { "npc_name", a_shot.name },
+        json ctx = { { "imageDataUrl", "data:image/jpeg;base64," + Screen::Base64Of(jpg) }, { "npc_name", a_shot.name },
             { "place", a_shot.place }, { "time", a_shot.when }, { "people", a_shot.people }, { "player_name", Util::PlayerName() },
             { "nsfw", Flag("wcNsfw", false) } };
+        ctx["device"] = Slate::Device();
+        if (a_shot.selfie) {
+            ctx["face"] = a_shot.face;
+            ctx["gesture"] = a_shot.gesture;
+            ctx["posed"] = !a_shot.pose.empty();
+            ctx["undressed"] = a_shot.off;
+        }
         g_describing = true;
-        logger::info("Eye pictures: {} took a picture at {} ({}x{}, {} KB, {} in view); asking the '{}' row", a_shot.name,
-            a_shot.place.empty() ? std::string("?") : a_shot.place, ow, oh, jpg.size() / 1024, a_shot.people.size(), row);
+        logger::info("{}: {} took a {} at {} ({}x{}, {} KB, {} others in view{}); asking the '{}' row", what, a_shot.name,
+            a_shot.selfie ? "selfie" : "picture", a_shot.place.empty() ? std::string("?") : a_shot.place, ow, oh, jpg.size() / 1024,
+            a_shot.people.size(), a_shot.off.empty() ? std::string{} : ", " + a_shot.off + " off", row);
         const auto day = static_cast<int>(RE::Calendar::GetSingleton() ? RE::Calendar::GetSingleton()->GetDaysPassed() : 0.0f);
-        const bool queued = PublicSendCustomPromptToLLM("snchatbox_describe_eye", row.c_str(), Util::Dump(ctx).c_str(),
-            [file, a_shot, day](const char* a_response, int a_success) {
+        const bool queued = PublicSendCustomPromptToLLM(a_shot.selfie ? "snchatbox_describe_selfie" : "snchatbox_describe_eye", row.c_str(), Util::Dump(ctx).c_str(),
+            [file, a_shot, day, what](const char* a_response, int a_success) {
                 g_describing = false;
                 auto text = Util::Trim(a_response ? a_response : "");
                 while (text.size() >= 2 && (text.front() == '"' || text.front() == '\'') && text.back() == text.front()) text = Util::Trim(text.substr(1, text.size() - 2));
@@ -394,7 +465,7 @@ namespace
                 if (text.size() > 500) text = text.substr(0, 500);
                 std::error_code ec;
                 if (!a_success || text.empty()) {
-                    logger::warn("Eye pictures: no description for {}'s picture: {}", a_shot.name, text.substr(0, 200));
+                    logger::warn("{}: no description for {}'s picture: {}", what, a_shot.name, text.substr(0, 200));
                     std::filesystem::remove(Pictures::FolderFs() / std::filesystem::path(file), ec);
                     return;
                 }
@@ -402,20 +473,226 @@ namespace
                 Load();
                 g_names[a_shot.key] = a_shot.name;
                 auto& bank = g_bank[a_shot.key];
-                bank.push_back({ file, text, a_shot.place, day });
-                const auto keep = static_cast<std::size_t>(Num("wcEyesCount", 12, 1, 40));
-                while (bank.size() > keep) {
-                    std::filesystem::remove(Pictures::FolderFs() / std::filesystem::path(bank.front().file), ec);
-                    bank.pop_front();
+                bank.push_back({ file, text, a_shot.place, day, a_shot.selfie, !a_shot.off.empty() });
+                const auto keep = static_cast<std::size_t>(a_shot.selfie ? Num("wcSelfiesCount", 8, 1, 40) : Num("wcEyesCount", 12, 1, 40));
+                std::size_t kind = 0;
+                for (const auto& p : bank) kind += p.selfie == a_shot.selfie ? 1 : 0;
+                while (kind > keep) {   // the oldest of the same kind goes
+                    const auto it = std::find_if(bank.begin(), bank.end(), [&](const EyePic& p) { return p.selfie == a_shot.selfie; });
+                    if (it == bank.end()) break;
+                    std::filesystem::remove(Pictures::FolderFs() / std::filesystem::path(it->file), ec);
+                    bank.erase(it);
+                    --kind;
                 }
                 Save();
-                logger::info("Eye pictures: {} keeps a picture of what they saw ({} kept): {}", a_shot.name, bank.size(), text.substr(0, 160));
+                logger::info("{}: {} keeps it ({} of this kind): {}", what, a_shot.name, kind, text.substr(0, 160));
             });
         if (!queued) {
             g_describing = false;
             std::error_code ec;
             std::filesystem::remove(Pictures::FolderFs() / std::filesystem::path(file), ec);
         }
+    }
+
+    // Game thread: the camera to a_eye looking along a_fwd for the frames drawn, then the picture to Keep.
+    bool StartHop(const Shot& a_shot, const RE::NiPoint3& a_eye, const RE::NiPoint3& a_fwd)
+    {
+        auto* ui = RE::UI::GetSingleton();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* camera = RE::PlayerCamera::GetSingleton();
+        if (!ui || !player || !camera || !Screen::Hook()) return false;
+        HookCamera();
+        g_eye = a_eye;
+        g_fwd = a_fwd;
+        g_shot = a_shot;
+        const bool hold = Flag("wcEyesHold", true);
+        if (!Screen::BeginHop(hold, [a_shot](std::vector<std::uint8_t> a_rgba, int a_w, int a_h, std::string a_error) {
+                Util::RunOnGameThread([]() { Restore(); });
+                if (!a_error.empty() || a_rgba.empty()) {
+                    logger::info("{}: {}'s picture failed: {}", a_shot.selfie ? "Selfies" : "Eye pictures", a_shot.name, a_error);
+                    return;
+                }
+                g_cameraDrift = 0;
+                Keep(std::move(a_rgba), a_w, a_h, a_shot);
+            })) {
+            return false;
+        }
+        g_menusShown = ui->IsShowingMenus();
+        if (g_menusShown) ui->ShowMenus(false);
+        if (camera->IsInFirstPerson()) {
+            if (auto* fp = player->Get3D(true); fp && !fp->GetAppCulled()) {
+                fp->SetAppCulled(true);
+                g_firstPerson = fp;
+            }
+        }
+        UIState::HideForSnap(true);
+        Pictures::Hold(Pictures::kHoldEyes, true);
+        g_hopStarted = Clock::now();
+        g_hopOn = true;
+        return true;
+    }
+
+    // Game thread: a pose struck for a picture is taken back (the pose, the face, the slate, clothes).
+    void EndPrep()
+    {
+        if (!g_prep.on) return;
+        g_prep.on = false;
+        auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_prep.fid);
+        if (g_prep.undressed) Pictures::RedressNpc();
+        if (actor && actor->Is3DLoaded()) {
+            Slate::Release(actor);
+            if (g_prep.ena) Poses::Stop(actor);
+            if (g_prep.shot.selfie && !g_prep.shot.face.empty()) Poses::ClearFace(actor);
+        }
+        Pictures::Hold(Pictures::kHoldEyes, false);
+    }
+
+    // The lens of a selfie: at the phone in EnaPoser's pose, else at arm's length in front of the face, a little above
+    // and to the right.
+    RE::NiPoint3 SelfieLens(RE::Actor* a_actor, bool a_ena)
+    {
+        const auto head = HeadOf(a_actor);
+        if (a_ena) {   // the slate in place of EnaPoser's phone, else the phone itself
+            auto c = Slate::Where(a_actor);
+            if (!c) c = Poses::PropCenter(a_actor);
+            if (c && c->GetDistance(head) > 15.0f && c->GetDistance(head) < 90.0f) return *c + Unit(head - *c) * 2.0f;
+        }
+        const float yaw = a_actor->GetAngleZ();
+        const RE::NiPoint3 fwd{ std::sin(yaw), std::cos(yaw), 0.0f }, up{ 0.0f, 0.0f, 1.0f };
+        const auto right = Unit(Cross(fwd, up));
+        return head + fwd * 44.0f + right * 9.0f + up * 11.0f;
+    }
+
+    // Game thread, every frame while a pose is struck: the head to the lens, and the shot when the pose has settled.
+    void PrepFrame()
+    {
+        if (!g_prep.on || g_hopOn.load()) return;
+        auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_prep.fid);
+        const auto now = Clock::now();
+        if (!actor || !actor->Is3DLoaded() || actor->IsDead() || actor->IsInCombat() || now - g_prep.started > 8s ||
+            (g_prep.undressed && Pictures::InSightOfPlayer(actor))) {
+            logger::info("{}: {}'s picture is given up (they {})", g_prep.shot.selfie ? "Selfies" : "Eye pictures", g_prep.shot.name,
+                !actor || !actor->Is3DLoaded() ? "are gone" : g_prep.undressed && Pictures::InSightOfPlayer(actor) ? "came into sight" : "were busy");
+            EndPrep();
+            return;
+        }
+        const auto lens = g_prep.shot.selfie ? SelfieLens(actor, g_prep.ena) : RE::NiPoint3{};
+        if (g_prep.shot.selfie) {
+            if (auto* process = actor->GetActorRuntimeData().currentProcess) {
+                auto at = lens;
+                process->SetHeadtrackTarget(actor, at);
+            }
+        }
+        if (now < g_prep.shootAt) return;
+        RE::NiPoint3 eye, fwd;
+        if (g_prep.shot.selfie) {
+            eye = lens;
+            fwd = Unit(HeadOf(actor) - lens);
+            Slate::Show(actor, false);       // the slate is at the lens: out of the picture
+            Poses::HideProps(actor, true);
+            if (!g_prep.ena) {
+                g_snapFid = actor->GetFormID();
+                g_snapPlan = { lens, g_prep.shot.gesture };
+                g_snapOn = true;
+            }
+            g_prep.shot.people = PeopleInView(actor, eye, fwd);
+        } else {   // EnaPoser's photo pose: from the slate held up, looking where they face
+            const auto head = HeadOf(actor);
+            auto c = Slate::Where(actor);
+            if (!c) c = Poses::PropCenter(actor);
+            const float yaw = actor->GetAngleZ();
+            fwd = Unit(RE::NiPoint3{ std::sin(yaw), std::cos(yaw), -0.08f });
+            eye = c && c->GetDistance(head) < 90.0f ? *c + fwd * 3.0f : head + Unit(RE::NiPoint3{ fwd.x, fwd.y, 0.0f }) * 18.0f;
+            Slate::Show(actor, false);
+            Poses::HideProps(actor, true);
+            g_prep.shot.people = PeopleInView(actor, eye, fwd);
+        }
+        g_prep.shot.serial = ++g_serial;
+        if (!StartHop(g_prep.shot, eye, fwd)) {
+            g_snapOn = false;
+            EndPrep();
+        }
+    }
+
+    // Game thread: who takes the next selfie (a free NPC of the channel near the player).
+    RE::Actor* SelfieCandidate(const std::unordered_set<std::string>& a_wanted)
+    {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* lists = RE::ProcessLists::GetSingleton();
+        if (!player || !lists || player->IsInCombat()) return nullptr;
+        static std::mt19937 rng{ std::random_device{}() };
+        std::uniform_real_distribution<float> jitter(0.0f, 600.0f);
+        std::vector<std::pair<float, RE::Actor*>> options;
+        for (auto& handle : lists->highActorHandles) {
+            auto a = handle.get();
+            if (!a || !Slate::Free(a.get(), 3000.0f) || Slate::Holds(a.get())) continue;
+            if (auto* race = a->GetRace(); race && race->IsChildRace()) continue;
+            const char* raw = a->GetDisplayFullName();
+            if (!raw || !*raw) continue;
+            const auto key = Util::Lower(Util::GameText(raw));
+            if (!a_wanted.contains(key)) continue;
+            const float d = player->GetPosition().GetDistance(a->GetPosition());
+            if (d < 250.0f) continue;
+            std::size_t have = 0;
+            {
+                std::scoped_lock lock(g_mx);
+                Load();
+                if (const auto it = g_bank.find(key); it != g_bank.end()) {
+                    for (const auto& p : it->second) have += p.selfie ? 1 : 0;
+                }
+            }
+            options.push_back({ static_cast<float>(have) * 400.0f + d * 0.2f - (a->IsPlayerTeammate() ? 500.0f : 0.0f) + jitter(rng), a.get() });
+        }
+        if (options.empty()) return nullptr;
+        std::sort(options.begin(), options.end(), [](const auto& x, const auto& y) { return x.first < y.first; });
+        return options.front().second;
+    }
+
+    // Game thread: a pose struck for a picture: a selfie, or (a_selfie false) an eye picture in EnaPoser's photo pose.
+    bool BeginPrep(RE::Actor* a_actor, bool a_selfie)
+    {
+        static std::mt19937 rng{ std::random_device{}() };
+        const auto pick = [&](const std::vector<std::string>& a_list) {
+            return a_list.empty() ? std::string{} : a_list[std::uniform_int_distribution<std::size_t>(0, a_list.size() - 1)(rng)];
+        };
+        Prep prep;
+        prep.on = true;
+        prep.fid = a_actor->GetFormID();
+        prep.started = Clock::now();
+        prep.shot.name = Util::GameText(a_actor->GetDisplayFullName());
+        prep.shot.key = Util::Lower(prep.shot.name);
+        prep.shot.place = PlaceOf(a_actor);
+        prep.shot.when = WhenText();
+        prep.shot.selfie = a_selfie;
+        const auto poses = Poses::EnaPoses(a_selfie ? Poses::Use::Selfie : Poses::Use::Photo);
+        if ((a_selfie ? Flag("wcSelfiePoses", true) : Flag("wcEyesPoses", true)) && !poses.empty()) {
+            const auto pose = pick(poses);
+            if (Poses::Play(a_actor, pose)) {
+                prep.ena = true;
+                prep.shot.pose = pose;
+                Slate::Swap(a_actor);   // EnaPoser's phone becomes the slate
+            }
+        }
+        if (!a_selfie && !prep.ena) return false;   // an eye picture without the pose is taken the old way
+        if (a_selfie) {
+            if (!prep.ena && Flag("wcSelfieGestures", true)) prep.shot.gesture = pick({ "vsign", "vsign", "thumbsup", "wave", "", "" });
+            if (Flag("wcSelfieFaces", true)) {
+                prep.shot.face = Poses::PickSelfieFace();
+                if (!prep.shot.face.empty() && !Poses::SetFace(a_actor, prep.shot.face, true)) prep.shot.face.clear();
+            }
+            if (Flag("wcNsfw", false) && Flag("wcNsfwSelfies", true) && Pictures::AdultNpc(a_actor) && !Pictures::InSightOfPlayer(a_actor) &&
+                std::uniform_int_distribution<int>(0, 99)(rng) < 40) {
+                prep.shot.off = Pictures::UndressNpc(a_actor);
+                prep.undressed = !prep.shot.off.empty();
+            }
+        }
+        prep.shootAt = prep.started + (prep.ena ? 1700ms : 800ms) + (prep.undressed ? 700ms : 0ms);
+        Pictures::Hold(Pictures::kHoldEyes, true);
+        g_prep = std::move(prep);
+        logger::debug("{}: {} strikes a pose ({}{}{})", a_selfie ? "Selfies" : "Eye pictures", g_prep.shot.name,
+            g_prep.ena ? "EnaPoser " + g_prep.shot.pose : g_prep.shot.gesture.empty() ? std::string("arm out") : "arm out, " + g_prep.shot.gesture,
+            g_prep.shot.face.empty() ? std::string{} : ", face " + g_prep.shot.face, g_prep.undressed ? ", " + g_prep.shot.off + " off" : std::string{});
+        return true;
     }
 }
 
@@ -424,8 +701,15 @@ namespace Eyes
     void SetWorldReady(bool a_ready)
     {
         g_worldReady = a_ready;
-        if (!a_ready && g_hopOn.load()) Util::RunOnGameThread([]() { Restore(); });
+        if (!a_ready && (g_hopOn.load() || g_prep.on)) {
+            Util::RunOnGameThread([]() {
+                if (g_hopOn.load()) Restore();
+                EndPrep();
+            });
+        }
+        if (a_ready) Util::RunOnGameThread([]() { HookCamera(); });   // the slate's frame runs from the camera's update
         g_next = Clock::now() + 2min;
+        g_nextSelfie = Clock::now() + 3min;
     }
 
     void Tick(const std::unordered_set<std::string>& a_wanted)
@@ -440,7 +724,9 @@ namespace Eyes
             }
             return;
         }
-        if (!g_worldReady.load() || !On() || now < g_next || g_describing.load() || Snap::Aiming() || UIState::IsOpen()) return;
+        if (g_prep.on) return;   // a pose is being struck (its frames handle it)
+        const bool eyes = On(), selfies = Flag("wcSelfies", true) && Flag("wcPictures", true) && Config::Get("worldChat") != json(false);
+        if (!g_worldReady.load() || (!eyes && !selfies) || g_describing.load() || Snap::Aiming() || UIState::IsOpen()) return;
         auto* ui = RE::UI::GetSingleton();
         auto* player = RE::PlayerCharacter::GetSingleton();
         auto* camera = RE::PlayerCamera::GetSingleton();
@@ -451,18 +737,28 @@ namespace Eyes
         }
         if (g_cameraDrift >= 3) {   // three hops in a row the camera would not move: another mod holds it
             g_next = now + 30min;
+            g_nextSelfie = now + 30min;
             g_cameraDrift = 0;
             logger::info("Eye pictures: the camera did not follow three times (another camera mod?); trying again in 30 minutes");
             return;
         }
+        if (selfies && now >= g_nextSelfie) {
+            g_nextSelfie = now + std::chrono::minutes(Num("wcSelfiesMinutes", 8, 1, 120));
+            if (auto* who = SelfieCandidate(a_wanted); who && BeginPrep(who, true)) return;
+            g_nextSelfie = now + 60s;
+        }
+        if (!eyes || now < g_next) return;
         g_next = now + std::chrono::minutes(Num("wcEyesMinutes", 5, 1, 120));
         const auto pick = Candidate(a_wanted);
         if (!pick) {
             g_next = now + 45s;
             return;
         }
-        if (!Screen::Hook()) return;
-        HookCamera();
+        // With EnaPoser, a free NPC holds up the slate in a photo pose first; otherwise from their eyes at once.
+        if (!Poses::EnaPoses(Poses::Use::Photo).empty() && Flag("wcEyesPoses", true) && Slate::Free(pick->actor, 3500.0f) && !Slate::Holds(pick->actor) &&
+            BeginPrep(pick->actor, false)) {
+            return;
+        }
         Shot shot;
         shot.name = pick->name;
         shot.key = Util::Lower(pick->name);
@@ -470,46 +766,26 @@ namespace Eyes
         shot.when = WhenText();
         shot.people = PeopleInView(pick->actor, pick->eye, pick->fwd);
         shot.serial = ++g_serial;
-        g_eye = pick->eye;
-        g_fwd = pick->fwd;
-        g_shot = shot;
-        const bool hold = Flag("wcEyesHold", true);
-        if (!Screen::BeginHop(hold, [shot](std::vector<std::uint8_t> a_rgba, int a_w, int a_h, std::string a_error) {
-                Util::RunOnGameThread([]() { Restore(); });
-                if (!a_error.empty() || a_rgba.empty()) {
-                    logger::info("Eye pictures: {}'s picture failed: {}", shot.name, a_error);
-                    return;
-                }
-                g_cameraDrift = 0;
-                Keep(std::move(a_rgba), a_w, a_h, shot);
-            })) {
-            return;
-        }
-        g_menusShown = ui->IsShowingMenus();
-        if (g_menusShown) ui->ShowMenus(false);
-        if (camera->IsInFirstPerson()) {
-            if (auto* fp = player->Get3D(true); fp && !fp->GetAppCulled()) {
-                fp->SetAppCulled(true);
-                g_firstPerson = fp;
-            }
-        }
-        UIState::HideForSnap(true);
-        Pictures::Hold(Pictures::kHoldEyes, true);
-        g_hopStarted = now;
-        g_hopOn = true;
-        logger::debug("Eye pictures: {} looks ({} in view)", shot.name, shot.people.size());
+        if (StartHop(shot, pick->eye, pick->fwd)) logger::debug("Eye pictures: {} looks ({} in view)", shot.name, shot.people.size());
     }
 
     std::vector<Pictures::Pic> Of(const std::string& a_name)
     {
+        const bool nsfw = Flag("wcNsfw", false);
         std::scoped_lock lock(g_mx);
         Load();
         std::vector<Pictures::Pic> out;
         if (const auto it = g_bank.find(Util::Lower(a_name)); it != g_bank.end()) {
-            int n = 0;
-            for (auto p = it->second.rbegin(); p != it->second.rend(); ++p) {   // newest first: eye1 is the latest
-                out.push_back({ "eye" + std::to_string(++n), p->file,
-                    "a picture they took of what they saw" + (p->place.empty() ? std::string{} : " at " + p->place) + ": " + p->description });
+            int eyes = 0, selfies = 0;
+            for (auto p = it->second.rbegin(); p != it->second.rend(); ++p) {   // newest first: eye1 / selfie1 is the latest
+                const auto where = p->place.empty() ? std::string{} : " at " + p->place;
+                if (p->selfie) {
+                    ++selfies;
+                    if (p->nsfw && !nsfw) continue;   // the undressed ones only while NSFW is on
+                    out.push_back({ "selfie" + std::to_string(selfies) + (p->nsfw ? "_nsfw" : ""), p->file, "a selfie they took" + where + ": " + p->description });
+                } else {
+                    out.push_back({ "eye" + std::to_string(++eyes), p->file, "a picture they took of what they saw" + where + ": " + p->description });
+                }
             }
         }
         return out;
@@ -517,7 +793,7 @@ namespace Eyes
 
     std::string Describe(const std::string& a_file)
     {
-        if (!a_file.starts_with("eye_")) return {};
+        if (!a_file.starts_with("eye_") && !a_file.starts_with("selfie_")) return {};
         std::scoped_lock lock(g_mx);
         Load();
         for (const auto& [key, bank] : g_bank) {
@@ -528,25 +804,36 @@ namespace Eyes
         return {};
     }
 
-    std::size_t Count()
+    std::size_t Count(bool a_selfies)
     {
         std::scoped_lock lock(g_mx);
         Load();
         std::size_t n = 0;
-        for (const auto& [key, bank] : g_bank) n += bank.size();
+        for (const auto& [key, bank] : g_bank) {
+            for (const auto& p : bank) n += p.selfie == a_selfies ? 1 : 0;
+        }
         return n;
     }
 
-    void Forget()
+    void Forget(bool a_selfies)
     {
         std::scoped_lock lock(g_mx);
         Load();
         std::error_code ec;
-        for (const auto& [key, bank] : g_bank) {
-            for (const auto& p : bank) std::filesystem::remove(Pictures::FolderFs() / std::filesystem::path(p.file), ec);
+        for (auto& [key, bank] : g_bank) {
+            std::erase_if(bank, [&](const EyePic& p) {
+                if (p.selfie != a_selfies) return false;
+                std::filesystem::remove(Pictures::FolderFs() / std::filesystem::path(p.file), ec);
+                return true;
+            });
         }
-        g_bank.clear();
         Save();
+    }
+
+    bool Busy(RE::Actor* a_actor)
+    {
+        if (!a_actor) return false;
+        return (g_prep.on && g_prep.fid == a_actor->GetFormID()) || (g_snapOn.load() && g_snapFid == a_actor->GetFormID());
     }
 
     std::string Place(RE::Actor* a_actor) { return PlaceOf(a_actor); }

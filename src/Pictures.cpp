@@ -1173,6 +1173,29 @@ namespace Pictures
         else g_held.fetch_and(~a_who);
     }
 
+    bool AdultNpc(RE::Actor* a_actor) { return Adult(a_actor); }
+    bool InSightOfPlayer(RE::Actor* a_actor) { return InSight(a_actor); }
+
+    // A selfie's undressing (Eyes.cpp, 1.14.0): the same pieces, equip-event stop and journal as an undressed picture.
+    // Game thread. What came off ("cuirass and boots"), or "" when nothing suits or a picture's pieces are off already.
+    std::string UndressNpc(RE::Actor* a_actor)
+    {
+        std::scoped_lock lock(g_mx);
+        if (!a_actor || !g_off.empty() || g_s.stripPhase != 0 || !TakeOff(a_actor)) return {};
+        std::string what;
+        for (std::size_t i = 0; i < g_off.size(); ++i) {
+            what += (i == 0 ? "" : i + 1 == g_off.size() ? " and " : ", ") + g_off[i].name;
+        }
+        logger::info("Selfies: {} has {} off for a selfie (out of sight)", a_actor->GetName(), what);
+        return what;
+    }
+
+    void RedressNpc()
+    {
+        std::scoped_lock lock(g_mx);
+        if (g_s.stripPhase == 0) PutBack();   // a picture's own pieces are its session's to put back
+    }
+
     std::vector<Pic> Of(const std::string& a_name)
     {
         std::vector<Pic> out;

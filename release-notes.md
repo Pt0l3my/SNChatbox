@@ -25,6 +25,19 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - Click a picture in World to see it large and comment on it; rest the pointer on it to read what it shows
 - React to World posts with emojis (👍 ❤️ 😂 🔥 🫡 👏 like, 👎 😡 🤡 🧢 dislike, 😮 😢 🤔 neither)
 
+### New in 1.14.0: selfies, the resonance slate, Photo Mode, EnaPoser and face packs
+
+- **NPCs take selfies.** Now and then a free NPC of the channel near you (standing and idle) strikes a pose, pulls a face, looks into the lens and takes a selfie, which they keep (8 each) and post in World like their other pictures (`[pic:selfie1]`), described by SkyrimNet's vision row with a new prompt, `snchatbox_describe_selfie`.
+  - **The pose:** with EnaPoser installed, one of its phone selfie poses (its phone swapped for the slate). Otherwise the plugin snaps the arm toward the lens for the frames that are drawn, and the other hand makes a V-sign, a thumbs-up or a wave. No animation file is needed.
+  - **The face:** from a Poser Hotkeys Plus face pack you have (Nuance and the like are read from your install), else SNChatbox's own six. The eyes look into the lens.
+  - **The shot:** the camera goes to the lens (the slate held up, or arm's length in front of the face) for a few frames while the screen holds, as for eye pictures; the picture stands upright.
+  - **Undressed selfies (NSFW):** with NSFW on, adults out of your sight may take one with a piece or two off, put back right after.
+- **The resonance slate.** The world chat's device is now something you see: a Dwemer slate with a glowing glass face, made for SNChatbox (mesh, textures and sounds are its own). An NPC near you who writes a post takes it out a few seconds before the post appears, in the game's book-reading pose with the slate in place of the book, and puts it away after. NPCs named in a post read it on theirs. Soft taps play while they write, and a chime when the post goes out. Only free NPCs, two at a time. Nobody carries it as an item, so SkyrimNet sees no equip events. The lore now calls the resonators brass slates with a glowing glass face.
+- **EnaPoser support.** With EnaPoser installed, selfies use its phone selfie poses, and eye pictures are taken from the device held up in its photo poses. Optionally, NPCs writing use its standing phone poses instead of the reading pose.
+- **Smartphone or slate.** With EnaPoser, "Use EnaPoser's smartphone instead of the slate" makes its smartphone everyone's device: NPCs write and read in its phone poses, and its selfie and photo poses keep their phone. Off (the default), its phone is swapped for the Dwemer slate. Poses are played by their animation events, checked against EnaPoser's own pose list in your install; nothing of EnaPoser is copied.
+- **Photo Mode photos to World chat.** When you close powerofthree's Photo Mode, your newest photo from it goes to World chat's picture slot, described, ready to post with your words.
+- New settings: Selfies, Resonance slate and Photo Mode sections in the SKSE menu, and "Hold up the slate first (EnaPoser)" under Eye pictures.
+
 ### New in 1.13.1: the whisper crash fixed
 
 - **Whispering someone in World chat no longer crashes the game.** About two seconds after your whisper, when its turn started, the plugin read a field that only NPC whispers carry from your whisper's empty details, and the error ended the game (1.12.0 and 1.13.0). The whisper now gets its answer.

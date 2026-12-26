@@ -1,0 +1,30 @@
+{# SNC:SN-WORLD-PROMPT SNC:SN-SNAP SNChatbox (1.14.0): a selfie an NPC took, kept for World chat. SNChatbox.dll sends it
+   through PublicSendCustomPromptToLLM on the LLM row set in its menu (SkyrimNet's vision row by default) after drawing a
+   frame from the lens of their resonator (the slate). Variables: imageDataUrl (the picture, a JPEG data URL), npc_name, place,
+   time (as "in the evening, in the rain"), people (who else was in view, left to right, "(close)" or "(far off)" after a
+   name), face (the face they pulled, a word such as "wink" or "pouty", or ""), gesture ("vsign", "thumbsup", "wave" or
+   ""), posed (a pose from a pose pack), undressed (the clothing they had off, or ""), device ("slate", or "phone" with
+   EnaPoser's smartphone), player_name, nsfw. The answer is
+   the description everyone reads as "[picture: <answer>]", so it is plain text, one or two sentences. #}
+[ system ]
+You describe pictures for people who cannot see them. Each picture is a selfie someone in Skyrim just took of themselves with their resonator, {% if default(device, "slate") == "phone" %}{{ "a sleek phone-like Dwemer device" }}{% else %}{{ "the glowing Dwemer slate the world chat runs on" }}{% endif %}, to post in a chat that Skyrim's people read. Say what it shows the way a friend would describe it, as a picture of a real person in a real place.
+[ end system ]
+[ user ]
+This is a selfie {{ npc_name }} took{% if default(place, "") != "" %}{{ " at " }}{{ place }}{% endif %}{% if default(time, "") != "" %}{{ " " }}{{ time }}{% endif %}{{ "." }}
+{% if default(face, "") != "" %}They were pulling a face they would call "{{ face }}"{% if default(gesture, "") == "vsign" %}{{ " and making a V sign with their other hand" }}{% else if default(gesture, "") == "thumbsup" %}{{ " and giving a thumbs-up" }}{% else if default(gesture, "") == "wave" %}{{ " and waving" }}{% endif %}{{ "." }}
+{% else if default(gesture, "") != "" %}{% if gesture == "vsign" %}They were making a V sign.{% else if gesture == "thumbsup" %}They were giving a thumbs-up.{% else %}They were waving.{% endif %}
+{% endif %}{% if length(default(people, [])) > 0 %}Behind or beside them, from left to right: {{ join(people, ", ") }}.
+{% endif %}{% if default(undressed, "") != "" %}They had their {{ undressed }} off for it.
+{% endif %}
+Describe it in one or two sentences, under 60 words:
+- {{ npc_name }}: their face and expression, the pose and the gesture, how they look in it (proud, silly, smug, tired, alluring...);
+- where they are and what is behind them, and anyone listed above by name where you can tell which one is which; never give anyone else a name;
+- anything striking, odd or funny about it;
+- plain words about a real person: never "screenshot", "image", "game", "character", "NPC", "player", "render" or "mod";
+{% if default(nsfw, false) %}- say plainly what they are wearing or showing, nudity included;
+{% else %}- if it shows nudity or anything sexual, say so in a few neutral words without detail;
+{% endif %}- write only the description: no preamble, no quotes, no lists.
+[ image ]
+{{ imageDataUrl }}
+[ end image ]
+[ end user ]

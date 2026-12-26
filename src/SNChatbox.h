@@ -250,6 +250,10 @@ namespace Pictures
     bool Available();                                // Phantasm found and taking pictures
     constexpr unsigned kHoldSnap = 1, kHoldEyes = 2;
     void Hold(unsigned who, bool held);              // no new picture starts while anyone holds (the player's, an eye picture)
+    bool AdultNpc(RE::Actor* actor);
+    bool InSightOfPlayer(RE::Actor* actor);          // game thread: in the camera's view, nothing in between
+    std::string UndressNpc(RE::Actor* actor);        // game thread: a piece or two off for a selfie; what came off, or ""
+    void RedressNpc();                               // game thread: back on
     std::vector<Pic> Of(const std::string& name);    // an NPC's pictures; any thread
     std::string Describe(const std::string& file);   // what a picture shows
     void Forget();                                   // every NPC's pictures are taken again
@@ -324,20 +328,72 @@ namespace Snap
     void Drop(const std::string& file);              // the page took the attachment off
     bool Owns(const std::string& file);              // a picture the player took
     std::string Describe(const std::string& file);   // what it shows ("" not yet or never); any thread
+    // Game thread: a picture from elsewhere (Photo Mode) put in the box's picture slot and described; false when the
+    // picture button is in use.
+    bool Attach(std::vector<std::uint8_t> rgba, int w, int h, const std::string& from);
 }
 
 namespace Eyes
 {
-    // NPCs near the player take pictures of what they see, kept per NPC for World chat (Eyes.cpp).
+    // NPCs near the player take pictures of what they see and selfies, kept per NPC for World chat (Eyes.cpp).
     void SetWorldReady(bool ready);
     void Tick(const std::unordered_set<std::string>& wanted);   // game thread
-    std::vector<Pictures::Pic> Of(const std::string& name);     // their eye pictures, newest first (ids eye1, eye2...)
-    std::string Describe(const std::string& file);              // an eye picture's description, "" if not one
-    std::size_t Count();
-    void Forget();                                              // every eye picture deleted
+    std::vector<Pictures::Pic> Of(const std::string& name);     // newest first (ids eye1, eye2..., selfie1, selfie2...)
+    std::string Describe(const std::string& file);              // an eye picture's or selfie's description, "" if not one
+    std::size_t Count(bool selfies);
+    void Forget(bool selfies);                                  // every eye picture (or selfie) deleted
+    bool Busy(RE::Actor* actor);                                // game thread: striking a pose for a picture, or in one
     std::string Place(RE::Actor* actor);                        // game thread: "Bee and Barb, Riften"
     std::string When();                                         // game thread: "in the evening, in the rain"
     RE::NiPoint3 Head(RE::Actor* actor);                        // the head bone's place (or about it)
+}
+
+namespace Poses
+{
+    // Faces (Poser Hotkeys face packs such as Nuance, else SNChatbox's own), EnaPoser's poses, a pose's props and the
+    // snapped selfie pose (Poses.cpp). Game thread unless noted.
+    enum class Use { Selfie, Photo, Typing };
+    struct SnapPlan
+    {
+        RE::NiPoint3 lens;
+        std::string gesture;   // "vsign", "thumbsup", "wave" or "" (the free hand as it is)
+    };
+    std::string FacePacks();                                    // any thread: the packs found, for the menu
+    std::size_t FaceCount();                                    // any thread
+    std::string PickSelfieFace();                               // any thread: a face's name, "" if none
+    bool SetFace(RE::Actor* actor, const std::string& name, bool toLens);
+    void ClearFace(RE::Actor* actor);
+    bool EnaPoser();                                            // any thread: EnaPoser and its pose list found
+    std::vector<std::string> EnaPoses(Use use);                 // any thread: its poses for that use, in the install
+    bool Play(RE::Actor* actor, const std::string& animEvent);
+    void Stop(RE::Actor* actor);
+    std::vector<RE::NiAVObject*> Props(RE::Actor* actor);       // what the pose holds (under the AnimObject nodes)
+    std::optional<RE::NiPoint3> PropCenter(RE::Actor* actor);
+    void HideProps(RE::Actor* actor, bool hide);
+    void ApplySnap(RE::Actor* actor, const SnapPlan& plan);     // a drawn frame of a snapped selfie
+}
+
+namespace Slate
+{
+    // The resonance slate in NPCs' hands while they write or read in World chat (Slate.cpp).
+    void SetWorldReady(bool ready);
+    void Writes(const std::string& name, std::chrono::steady_clock::time_point at, float seconds);   // any thread: a post at `at`
+    void Posted(const std::string& writer, const std::string& text);   // any thread: a post appeared
+    void Frame();                                               // game thread, every drawn frame
+    bool Holds(RE::Actor* actor);                               // game thread
+    bool Free(RE::Actor* actor, float range);                   // game thread: standing, idle, near enough
+    void Swap(RE::Actor* actor);                                // game thread: a picture's pose prop becomes the slate
+    void Release(RE::Actor* actor);
+    void Show(RE::Actor* actor, bool show);
+    std::optional<RE::NiPoint3> Where(RE::Actor* actor);       // game thread: the slate's middle, if it is held
+    std::string Device();                                       // any thread: "slate", or "phone" (EnaPoser's smartphone)
+}
+
+namespace PhotoMode
+{
+    // powerofthree's Photo Mode: the photos taken in it, offered for World chat when it closes (PhotoMode.cpp).
+    void Tick();                                                // game thread, once a second
+    std::string Status();                                       // for the menu
 }
 
 namespace Screen

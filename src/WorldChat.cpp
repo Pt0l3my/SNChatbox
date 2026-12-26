@@ -322,7 +322,7 @@ namespace
     constexpr auto kLore =
         "The world chat runs on the Dwemer machinery beneath Skyrim, which never stopped when the Dwemer vanished. "
         "Blackreach and the tonal works between the old Dwemer cities still hum with a resonance that carries sound "
-        "across the whole province. Dwemer resonators, small brass devices found in the ruins, catch that hum and "
+        "across the whole province. Dwemer resonators, small brass slates with a glowing glass face, found in the ruins, catch that hum and "
         "send words through it: what is spoken or written into one reaches every other at once, and a resonator can "
         "also be tuned to a single other for a private whisper. Resonators are common now: salvaged from the ruins and "
         "copied by smiths and tinkerers, sold by merchants, and kept in homes, shops, inns and courts all over Skyrim, "
@@ -2327,6 +2327,9 @@ namespace
     // Caller holds g_lock.
     void Enqueue(Pending a_p)
     {
+        if (!a_p.line.who.empty() && a_p.line.type != "system") {   // the writer takes the slate out a few seconds before (1.14.0)
+            Slate::Writes(a_p.line.who, a_p.at, 1.5f + 0.05f * static_cast<float>(a_p.line.text.size()));
+        }
         const auto at = std::upper_bound(g_posting.begin(), g_posting.end(), a_p.at, [](const Clock::time_point& t, const Pending& p) { return t < p.at; });
         g_posting.insert(at, std::move(a_p));
     }
@@ -2588,14 +2591,16 @@ namespace
                 for (const auto& name : speakers) {
                     auto pics = Pictures::Of(name);
                     if (pics.empty()) continue;
-                    // Their meme pictures, shuffled, then up to three of the newest pictures of what they saw (1.13.0).
-                    std::vector<Pictures::Pic> memes, eyes;
-                    for (auto& p : pics) (p.id.starts_with("eye") ? eyes : memes).push_back(std::move(p));
+                    // Their meme pictures, shuffled, then up to three of the newest pictures of what they saw (1.13.0)
+                    // and two of their newest selfies (1.14.0).
+                    std::vector<Pictures::Pic> memes, eyes, selfies;
+                    for (auto& p : pics) (p.id.starts_with("eye") ? eyes : p.id.starts_with("selfie") ? selfies : memes).push_back(std::move(p));
                     std::shuffle(memes.begin(), memes.end(), rng);
                     const bool follower = party.contains(Util::Lower(name));
                     json items = json::array();
                     for (std::size_t i = 0; i < memes.size() && i < (follower ? 12u : 8u); ++i) items.push_back({ { "id", memes[i].id }, { "description", memes[i].description } });
                     for (std::size_t i = 0; i < eyes.size() && i < 3u; ++i) items.push_back({ { "id", eyes[i].id }, { "description", eyes[i].description } });
+                    for (std::size_t i = 0; i < selfies.size() && i < 2u; ++i) items.push_back({ { "id", selfies[i].id }, { "description", selfies[i].description } });
                     offer.push_back({ { "who", name }, { "items", items }, { "follower", follower } });
                 }
             }
@@ -4750,6 +4755,7 @@ namespace
         }
         if (On()) Pictures::Tick(s_pictureWanted);
         if (On()) Eyes::Tick(s_pictureWanted);
+        PhotoMode::Tick();
         if (On() && g_worldReady.load()) {
             FlushKills();
             FlushSeen();
@@ -4822,6 +4828,7 @@ namespace
         }
         for (const auto& p : due) {
             Post(p.line);
+            if (!p.line.who.empty() && p.line.type != "system") Slate::Posted(p.line.who, p.line.text);
             NoteSeen(p.line, p.kind);
             MaybeTalkAbout(p.line);
             AfterPosted(p, now);

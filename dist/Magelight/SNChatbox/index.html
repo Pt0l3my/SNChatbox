@@ -2820,6 +2820,12 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     }
     else if (d.state === 'saving') { if (snap.state !== 'describing' && snap.state !== 'ready') { snap.state = 'saving'; snap.file = ''; } }
     else if (d.state === 'describing') { snap.state = 'describing'; snap.file = d.file || ''; }
+    else if (d.state === 'attach') {   // a picture from elsewhere (Photo Mode, 1.14.0) takes the slot, unless one is being taken
+      if (snap.state === 'aim' || snap.state === 'grab' || snap.state === 'pick' || snap.state === 'saving') return;
+      if (snap.file && snap.file !== d.file && state.role !== 'feed') send('snapdrop', snap.file);
+      resetSnap();
+      snap.state = 'describing'; snap.file = d.file || '';
+    }
     else if (d.state === 'ready') {
       if (d.file !== snap.file) return;
       snap.state = 'ready'; snap.desc = d.desc || '';

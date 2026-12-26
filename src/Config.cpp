@@ -62,6 +62,20 @@ namespace
             { "wcEyesCount", 12 },            // eye pictures kept per NPC (the oldest go)
             { "wcEyesHold", true },           // the screen holds its last frame while the camera is at the NPC's eyes
             { "wcNsfwPictures", true },       // with NSFW on: some of the NPCs' pictures with clothes off (adults only)
+            { "wcEyesPoses", true },          // with EnaPoser: a free NPC holds up the slate in a photo pose for an eye picture
+            { "wcSelfies", true },            // NPCs near you take selfies
+            { "wcSelfiesMinutes", 8 },        // at most one selfie every this many minutes
+            { "wcSelfiesCount", 8 },          // selfies kept per NPC (the oldest go)
+            { "wcSelfiePoses", true },        // with EnaPoser: its phone selfie poses; else the arm and hand are snapped
+            { "wcSelfieGestures", true },     // the free hand makes a V-sign, a thumbs-up or a wave (snapped selfies)
+            { "wcSelfieFaces", true },        // a face from a Poser Hotkeys face pack (Nuance and the like) or SNChatbox's own
+            { "wcNsfwSelfies", true },        // with NSFW on: some selfies with a piece of clothing off (adults, out of your sight)
+            { "wcSlate", true },              // NPCs near you hold the resonance slate while they write or read in World
+            { "wcSlateSound", true },         // typing taps and the sent chime at the NPC
+            { "wcSlateRange", 2000 },         // how far from you (game units) NPCs take the slate out
+            { "wcSlatePoses", false },        // with EnaPoser: its phone poses for writing instead of the book-reading pose
+            { "wcDevicePhone", false },       // with EnaPoser: its smartphone is the device instead of the Dwemer slate
+            { "wcPhotoMode", true },          // Photo Mode's photos go to World chat's picture slot when it closes
             { "wcWow", true },
             { "wcBrainrot", false },
             { "wcEmoji", true },

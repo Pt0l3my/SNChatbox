@@ -35,6 +35,21 @@
       "name": "SKSE Menu Framework",
       "version": "3 (header from SKSE-Menu-Framework-3-Example aa8effa)",
       "where": "The SKSE Menu Framework example repository (include/SKSEMenuFramework.h); SKSE/Plugins/SKSEMenuFramework.dll in the mod (Nexus 120352)."
+    },
+    "enaposer": {
+      "name": "EnaPoser",
+      "version": "4.0.0 (Nexus 123007)",
+      "where": "The EnaPoser SE archive (EnaPoser.esp, skse/plugins/poserhotkeys/poserdata/EnaPoser.json, meshes/actors/character/animations/EnaPoser/FNIS_EnaPoser_List.txt, meshes/AnimObjects/EnaPoser)."
+    },
+    "php-faces": {
+      "name": "Poser Hotkeys Plus face packs",
+      "version": "Nuance 2.0 (Nexus 101948)",
+      "where": "A face pack archive (SKSE/Plugins/PoserHotKeys/FaceData/*.json), such as Nuance."
+    },
+    "photomode": {
+      "name": "Photo Mode",
+      "version": "3.0.4 (source bf50c35)",
+      "where": "powerofthree's Photo Mode source (github.com/powerof3/PhotoMode): src/PhotoMode/Manager.cpp, src/Screenshots/Manager.cpp."
     }
   },
   "touchpoints": [
@@ -393,6 +408,90 @@
           "symbols": [
             "constexpr std::uint32_t kPageMessage = 0x53585047;   // 'SXPG'",
             "messaging->Dispatch(kPageMessage, &open, sizeof(open), nullptr);"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "ENAPOSER-POSES",
+      "upstream": "enaposer",
+      "kind": "reads",
+      "summary": "EnaPoser's phone poses played by animation event (ObjPose 58, 59, 94 selfies; 61, 62 photos; 65, 98 reading), checked against its Poser Hotkeys list; its phone is an animation object under AnimObjectL/R",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/poserdata/EnaPoser.json",
+          "symbols": [
+            "\"ena_objpose_\"",
+            "Ena_ObjPose_58",
+            "Ena_ObjPose_59",
+            "Ena_ObjPose_61",
+            "Ena_ObjPose_62",
+            "Ena_ObjPose_65",
+            "Ena_ObjPose_94",
+            "Ena_ObjPose_98"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/FNIS_EnaPoser_List.txt",
+          "symbols": [
+            "Ena_ObjPose_58.hkx EnaDovaPhoneCameraL",
+            "Ena_ObjPose_61.hkx EnaDovaPhoneCamera",
+            "Ena_ObjPose_65.hkx EnaDovaPhoneLine",
+            "Ena_ObjPose_94.hkx EnaDovaPhoneCameraL",
+            "Ena_ObjPose_98.hkx EnaDovaPhoneLine2"
+          ]
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/AnimObjects/EnaPoser/DovaPhoneCameraL.nif",
+          "symbols": [
+            "AnimObjectL"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "PHP-FACEDATA",
+      "upstream": "php-faces",
+      "kind": "reads",
+      "summary": "Poser Hotkeys Plus face packs: intList name -> 32 numbers (expression, strength, 14 modifiers, 16 phonemes), the pack's name in string.name",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/PoserHotKeys/FaceData/*.json",
+          "symbols": [
+            "\"intList\"",
+            "\"stringList\"",
+            "\"facenames\"",
+            "\"name\"",
+            "\"smile\"",
+            "\"wink\""
+          ]
+        }
+      ]
+    },
+    {
+      "label": "PHOTOMODE",
+      "upstream": "photomode",
+      "kind": "reads",
+      "summary": "Photo Mode's state global PhotoMode_IsActive and where it saves photos (Documents\\My Games\\Skyrim Special Edition\\Photos\\Screenshot_N.png, or the game's screenshot base name)",
+      "checks": [
+        {
+          "type": "text-symbols",
+          "glob": "**/src/PhotoMode/Manager.cpp",
+          "symbols": [
+            "PhotoMode_IsActive"
+          ]
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/src/Screenshots/Manager.cpp",
+          "symbols": [
+            "GetDocumentsFolder(\"Photos\"sv)",
+            "Screenshot_{}.png",
+            "sScreenShotBaseName:Display"
           ]
         }
       ]

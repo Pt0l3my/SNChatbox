@@ -170,7 +170,7 @@ check("npc whisper answer", ctx(trigger={"kind": "npcwhisper", "text": "", "to":
 check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug", "description": "Nazeem with a smug little grin, close up (gloating)"},
                                                                       {"id": "slow_clap", "description": "Nazeem slow-clapping (sarcastic approval)"}]},
                                        {"who": "Lydia", "follower": True, "items": [{"id": "rage_closeup", "description": "Lydia's face twisted in pure rage (rage)"}]}]),
-      want=["\nPictures they could post: meme pictures of themselves, and pictures they took of what they saw ([pic:eyeN]: real moments from their day, good for news, a warning, a brag or a laugh about where they are). What each shows, and in brackets when it fits:\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\n",
+      want=["\nPictures they could post: meme pictures of themselves, pictures they took of what they saw ([pic:eyeN]: real moments from their day, good for news, a warning, a brag or a laugh about where they are), and selfies they took on their slate ([pic:selfieN]: themselves, good for showing off, a mood, an outfit, where they are or who they are with). What each shows, and in brackets when it fits:\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\n",
             "- Lydia (travels with Dragonborn and loves posting these): [pic:rage_closeup] Lydia's face twisted in pure rage (rage)\nOne of them posts a picture this turn when one matches",
             "pick the one whose face and pose show the very feeling of the message", "if none of theirs matches, they post words only",
             "the writer's message starts with [pic:id|caption]: the caption goes on the picture in meme letters, under 10 words (or [pic:id] for none), and anything after it is a chat message shown beside the picture"],
@@ -345,6 +345,25 @@ check_d("describe eye", ECTX,
 check_d("describe eye, nobody, no place", dict(ECTX, people=[], place="", time=""),
         want=["This is what Lydia saw.", "Nobody they know is in front of them."], absent=["{{", "{%", " at ."])
 check_d("describe eye nsfw", dict(ECTX, nsfw=True), want=["say plainly if it shows nudity"])
+
+# 1.14.0: the selfie prompt (snchatbox_describe_selfie.prompt)
+TPL_D = os.path.join(PROMPTS, "snchatbox_describe_selfie.prompt")
+SCTX = {"imageDataUrl": "data:image/jpeg;base64,QUJD", "npc_name": "Lydia", "place": "Breezehome, Whiterun", "time": "in the morning",
+        "people": ["Dragonborn (close)"], "face": "wink", "gesture": "vsign", "posed": False, "undressed": "", "player_name": "Dragonborn", "nsfw": False}
+check_d("describe selfie", SCTX,
+        want=["This is a selfie Lydia took at Breezehome, Whiterun in the morning.", 'They were pulling a face they would call "wink" and making a V sign with their other hand.',
+              "Behind or beside them, from left to right: Dragonborn (close).", "their resonator, the glowing Dwemer slate the world chat runs on",
+              "[ image ]\ndata:image/jpeg;base64,QUJD\n[ end image ]\n[ end user ]", "neutral words without detail"],
+        absent=["{{", "{%", "off for it", "say plainly what they are wearing"])
+check_d("describe selfie, gesture only", dict(SCTX, face="", gesture="thumbsup", people=[]),
+        want=["They were giving a thumbs-up."], absent=["pulling a face", "Behind or beside", "{{"])
+check_d("describe selfie, wave with face", dict(SCTX, gesture="wave"), want=['would call "wink" and waving.'])
+check_d("describe selfie, nothing", dict(SCTX, face="", gesture="", people=[], place="", time=""),
+        want=["This is a selfie Lydia took.\n"], absent=["They were", " at .", "{{"])
+check_d("describe selfie, phone", dict(SCTX, device="phone"), want=["their resonator, a sleek phone-like Dwemer device, to post"], absent=["glowing Dwemer slate"])
+check_d("describe selfie nsfw undressed", dict(SCTX, nsfw=True, undressed="cuirass and boots"),
+        want=["They had their cuirass and boots off for it.", "say plainly what they are wearing or showing, nudity included"],
+        absent=["neutral words without detail"])
 TPL_D = TPL_D_SAVE
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -700,6 +700,39 @@ namespace Snap
         });
     }
 
+    bool Attach(std::vector<std::uint8_t> a_rgba, int a_w, int a_h, const std::string& a_from)
+    {
+        {
+            std::scoped_lock lock(g_mx);
+            Load();
+            if (g_step != Step::Idle) return false;   // the player is taking one with the button
+        }
+        if (a_rgba.size() < static_cast<std::size_t>(a_w) * a_h * 4 || a_w < 16 || a_h < 16) return false;
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        const auto place = player ? Eyes::Place(player) : std::string{};
+        const auto when = Eyes::When();
+        const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+        const std::string file = std::format("player_snap_{}.jpg", stamp);
+        Util::Spawn("Attached picture", [rgba = std::move(a_rgba), a_w, a_h, file, place, when, a_from]() {
+            int ow = 0, oh = 0;
+            const auto pic = Scaled(rgba, a_w, 0, 0, a_w, a_h, 1280, ow, oh);
+            const auto jpg = Pictures::Jpeg(pic.data(), ow, oh, 88);
+            if (!WriteFile(Pictures::FolderFs() / std::filesystem::path(file), jpg)) {
+                logger::warn("Picture button: the {} picture could not be saved", a_from);
+                return;
+            }
+            {
+                std::scoped_lock lock(g_mx);
+                g_busy.insert(file);
+                g_desc[file] = "";
+            }
+            logger::info("Picture button: a {} picture is attached as {} ({}x{})", a_from, file, ow, oh);
+            Push({ { "state", "attach" }, { "file", file }, { "from", a_from } });
+            AskDescription(file, jpg, {}, place, when);
+        });
+        return true;
+    }
+
     void Drop(const std::string& a_file)
     {
         if (a_file.empty() || !a_file.starts_with("player_snap_") || a_file.find_first_of("/\\") != std::string::npos) return;

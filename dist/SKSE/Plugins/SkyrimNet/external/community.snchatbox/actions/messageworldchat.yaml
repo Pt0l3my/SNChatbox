@@ -40,4 +40,4 @@ parameterMapping:
     open: true
     optional: true
     infer: true
-    description: "Which of {{ decnpc(npc.UUID).name }}'s own pictures goes with a post in World, when they post a picture (asked for a picture, a selfie, a photo or an image, or one fits what they write): a selfie whose face and pose match the feeling of the message, or a picture of what they saw (eye1 is their latest) for a place, a moment or the people there. None for no picture."
+    description: "Which of {{ decnpc(npc.UUID).name }}'s own pictures goes with a post in World, when they post a picture (asked for a picture, a selfie, a photo or an image, or one fits what they write): a picture of themselves whose face and pose match the feeling of the message (a meme picture, or a selfie they took on their slate: selfie1 is their latest), or a picture of what they saw (eye1 is their latest) for a place, a moment or the people there. None for no picture."

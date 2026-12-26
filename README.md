@@ -10,6 +10,7 @@ With Magelight, the box you see while playing is a click-through HUD view that h
 - SkyrimNet (built against 1.5.0-rc1's plugin API, v22, and works with 1.4.2; its lines need API v5 or later, World chat API v8 or later, quest givers v19)
 - Magelight UI 0.30.1 or later (the only UI host since 1.10.0; PrismaUI is no longer used)
 - Optional: SKSE Menu Framework (Nexus 120352), for the settings in its in-game menu
+- Optional: EnaPoser (Nexus 123007) for selfie, photo and phone poses; a Poser Hotkeys Plus face pack such as Nuance (Nexus 101948) for selfie faces; powerofthree's Photo Mode (Nexus 91701) to post its photos
 
 Disable the old **ChatBox** mod. It also opens on Enter, and both would try to take the key.
 
@@ -50,6 +51,7 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | Shift+click a name | Whisper to that person (names in World chat, whispers and NPC lines) |
 | Right-click a name | WoW's name menu: Whisper, Who Is, Mention (`@Name ` into your line), Ignore / Unignore |
 | 📷 by the input, or Ctrl on its own with the box open | Post a picture to World: the box steps aside, aim the camera, press Enter (the open key) to take the screen, then drag to cut a part out (a click takes it all, Esc gives up). It waits by the input, pulsing while SkyrimNet describes it, then shows a green tick; type something or press Enter to post it |
+| Close Photo Mode | Your newest Photo Mode photo goes to the picture slot by the input, described; open the box to post it |
 | Rest the pointer on a picture in World | Shows what it shows (its description) |
 | Click a picture in World | Opens it large with who posted it, its description, its reactions and a box to comment on it; Enter posts the comment to World, tied to the picture |
 | Hover a World post, click the face | React with an emoji (👍 ❤️ 😂 🔥 🫡 👏 count as likes, 👎 😡 🤡 🧢 as dislikes, 😮 😢 🤔 neither) or hype it |
@@ -313,6 +315,46 @@ first in the game's event source, so SkyrimNet writes no "unequipped" event into
 react. A journal (`Data/SKSE/Plugins/SNChatbox/redress.json`) puts the pieces back if a load or a crash comes in
 between. Children never, and the pictures are only offered and posted while NSFW is on. Their description says what is
 off ("Serana has Vampire Armor off").
+
+**Selfies (1.14.0).** With **NPCs take selfies** on (the default), now and then (**At most one every**, 8 minutes) a free
+NPC of the channel near you takes a selfie and keeps it (**Kept per NPC**, 8; `[pic:selfie1]` is the latest). Free means
+standing and idle: not walking, sitting, on a horse, swimming, fighting, holding a weapon, talking to you or in a scene's
+animation, and no child. First they strike the pose:
+
+- With **EnaPoser** (Nexus 123007) installed and **EnaPoser's selfie poses** on, one of its phone selfies (ObjPose 58, 59
+  or 94), played by its animation event as Poser Hotkeys does; its phone is swapped for the resonance slate.
+- Otherwise the plugin snaps the pose itself for the frames that are drawn: the right arm reaches for the lens (two-bone
+  IK on the NPC's own skeleton, so any body or race fits), and with **Hand gestures** the other hand makes a V-sign, a
+  thumbs-up or a wave (finger bones bent toward the palm), or stays as it is. No animation file is used.
+
+With **Faces** on, a face goes on: one from a Poser Hotkeys Plus face pack you have (`SKSE/Plugins/PoserHotKeys/FaceData`,
+such as **Nuance**, Nexus 101948: its smile, grin, wink, smug, pouty, puckered and the like are picked), else SNChatbox's
+own six. Faces are set the way MFG and Photo Mode set them and cleared after; the pack's own eye directions are replaced
+by a look toward the lens. The head turns to the lens; then the camera goes to the lens (at the slate held up, or at arm's
+length in front of the face, a little above and to the right), looking back at them, the same way as an eye picture, and
+the picture is kept upright (4:5). SkyrimNet's vision row describes it through `snchatbox_describe_selfie`, told who took
+it, where, when, the face and gesture, and who else is in view. **Undressed selfies (NSFW)**: with NSFW on, an adult NPC
+out of your sight may take one with a piece or two off (the same undressing as the undressed pictures, put back right
+after; in sight, the selfie is given up). Kept as `pictures/selfie_<name>_<time>.jpg` in `pictures/eyes.json`; **Delete
+the selfies** clears them.
+
+**The resonance slate (1.14.0).** The device the world chat runs on, a Dwemer slate with a glowing glass face. Nobody
+carries it as an item: with **NPCs hold the slate while they write and read** on (the default), an NPC near you (within
+**Within**, 2000 units) who writes a post takes it out a few seconds before the post appears and puts it away after, and
+NPCs named in a post (and now and then someone else near) read it on theirs. Only free NPCs (as for selfies), two at a
+time, each at most once a minute. The pose is the game's standing book-reading idle with the slate in place of the book
+(where the book's middle is, its screen to the face, its size); with EnaPoser and **EnaPoser's phone poses for writing**
+on, its standing phone poses instead. If no prop shows within a second and a half, the slate goes in the right hand. With
+**Typing sounds**, soft taps play at the NPC while they write and a short chime when the post goes out. SkyrimNet sees
+no equip events: the slate is only drawn. The mesh, textures and sounds are SNChatbox's own (made by the scripts in
+`tools/slate`). With EnaPoser and **Use EnaPoser's smartphone instead of the slate**, its smartphone is the device
+instead: NPCs write and read in its phone poses, and its selfie and photo poses keep their phone. With EnaPoser and **Hold up the slate first (EnaPoser)**, a free NPC taking an eye picture holds up the
+slate in one of its photo poses first, and the picture is taken from it.
+
+**Photo Mode (1.14.0).** With powerofthree's **Photo Mode** (Nexus 91701) and **Your Photo Mode photos go to World chat**
+on, when you close Photo Mode your newest photo from it (its `Photos` folder in `Documents\My Games\Skyrim Special
+Edition`, or the game's screenshot folder) is put in World chat's picture slot and described; open the box, add words
+and post it as with the picture button. Nothing of Photo Mode is called; only its photos are read.
 
 **NPCs recall the world chat in a talk (1.13.0).** With **NPCs recall the world chat in a talk** on (the default), the
 character bio of whoever is speaking in a SkyrimNet talk gets a part, `character_bio/7150_snchatbox_world_recall`, from
@@ -610,6 +652,13 @@ switched off.
 | `wcRecall`, `wcRecallOwn`, `wcRecallChannel` | true, 20, 15 | NPCs recall the world chat in a talk: how many of their own last posts (up to 50 kept) and of the channel's latest lines |
 | `wcEyes`, `wcEyesMinutes`, `wcEyesCount`, `wcEyesHold` | true, 5, 12, true | Eye pictures: on, at most one every so many minutes, kept per NPC, the screen held while the camera is at their eyes |
 | `wcNsfwPictures` | true | With `wcNsfw` on: up to three undressed pictures per adult NPC |
+| `wcEyesPoses` | true | With EnaPoser: a free NPC holds up the slate in a photo pose for an eye picture |
+| `wcSelfies`, `wcSelfiesMinutes`, `wcSelfiesCount` | true, 8, 8 | Selfies: on, at most one every so many minutes, kept per NPC |
+| `wcSelfiePoses`, `wcSelfieGestures`, `wcSelfieFaces` | true, true, true | EnaPoser's selfie poses (else the snapped pose), the free hand's gesture, a face |
+| `wcNsfwSelfies` | true | With `wcNsfw` on: some selfies with a piece of clothing off (adults, out of your sight) |
+| `wcSlate`, `wcSlateSound`, `wcSlateRange`, `wcSlatePoses` | true, true, 2000, false | The resonance slate while NPCs write and read: on, typing sounds, how far from you, EnaPoser's phone poses instead of the reading pose |
+| `wcDevicePhone` | false | With EnaPoser: its smartphone is the device instead of the Dwemer slate (its phone poses for writing and reading, its phone kept in selfies) |
+| `wcPhotoMode` | true | Photo Mode's newest photo goes to World chat's picture slot when it closes |
 
 The chat, recent events, the NPCs you have met and who has died are kept in your save (SKSE co-save).
 
@@ -744,7 +793,7 @@ cmake --build build
 
 ## Licences
 
-MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), SKSE Menu Framework API (MIT, `include/smf`), Phantasm API by Severause (MIT, `include/phantasm`), stb_image_write by Sean Barrett (public domain or MIT, `include/stb`).
+MIT for this mod. Vendored headers: Magelight UI API (MIT, `include/magelight`), SkyrimNet plugin API (MIT, `include/skyrimnet`), SKSE Menu Framework API (MIT, `include/smf`), Phantasm API by Severause (MIT, `include/phantasm`), stb_image and stb_image_write by Sean Barrett (public domain or MIT, `include/stb`).
 
 ## Maintenance
 
