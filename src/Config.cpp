@@ -48,6 +48,7 @@ namespace
             { "wcMaxLines", 3 },
             { "wcAds", true },                // merchants and trainers advertise in World
             { "wcAdMinutes", 6.0 },           // about every so many minutes (0 = never)
+            { "wcAdFlare", 2.0 },             // the flare an ad needs to go out as a blue broadcast (with wcFlare on)
             { "wcAdsTrade", true },           // merchants (an item from their stock) and trainers
             { "wcAdsServices", true },        // bards, innkeepers, carriages, horses, the ferry, hirelings, houses, weddings, fences, odd jobs
             { "wcAdsQuests", true },          // quest givers (SkyrimNet's quest leads)              // messages per turn, at most

@@ -566,6 +566,12 @@ namespace
         BeginDisabled(!v.value("wcAds", true));
         Slider(v, "wcAdMinutes", "One about every", 0.0f, 30.0f, "%.1f min", false,
             "About this often someone advertises or asks for help (0 = never). Waits while the game is paused.", true);
+        BeginDisabled(!v.value("wcFlare", true));
+        Slider(v, "wcAdFlare", "Blue broadcasts from flare", 0.0f, 10.0f, "%.0f", true,
+            "An ad rings out in the announcement blue only from someone whose flare is at least this (2 = Burnished); below "
+            "it the same post goes out as an ordinary one. Network news is not affected. Each ad adds to its writer's "
+            "renown, so a merchant who keeps advertising earns the blue in time. 0 = every ad is blue.");
+        EndDisabled();
         Toggle(v, "wcAdsTrade", "Merchants and trainers",
             "WTS ads for an item from a merchant's actual stock at its value; trainers offer their skill and level "
             "(Faendal: Adept level Archery in Riverwood).");

@@ -247,22 +247,30 @@ In the lore, each order tunes its sigil into its members' resonators, so a badge
 Thieves Guild and the Dark Brotherhood show theirs only to fellow members: you see them once you are one. Yours come from
 the factions you are in (up to three; the first shows). Hover a badge for its name; Who Is names it. Switch: **Badges**.
 
-**Flare.** Discord's Nitro name effects, earned instead of bought, in ten tiers, each with a title and its own effect on
-the name. The lore: the Dwemer lattice under Skyrim tunes itself to the voices it carries, so each time a name is spoken
-in the hum or a deed is told of it, it resonates a little more and the name burns brighter in every resonator.
+**Flare.** Ten tiers, each with a title, set apart the way Discord's Nitro display name styles are: by an effect, not
+by the name's colour (that stays the person's own). Each tier has its own mark before the name, evolving like the Nitro
+badge, its own effect on the letters, and from Aetherium on a nameplate behind the name; the higher, the livelier. The
+lore: the Dwemer lattice under Skyrim tunes itself to the voices it carries, so each time a name is spoken in the hum or
+a deed is told of it, it resonates a little more and the name burns brighter in every resonator.
 
-| Tier | Title | Score | Effect | Who starts there |
-| --- | --- | --- | --- | --- |
-| 1 | Kindled | 20 | a faint warm glow | |
-| 2 | Burnished | 50 | a brass-edged glow | notable townsfolk talked about |
-| 3 | Resonant | 100 | a pulsing glow; the Dwemer glyphs wake | guild members of note |
-| 4 | Harmonic | 180 | a two-tone pulse | courts, guild masters, the great families' heads |
-| 5 | Crowned | 300 | a pulsing gold glow | jarls, generals, the King in Rags |
-| 6 | Aetherium | 480 | an Aetherium-blue halo and a spark | Ulfric, Elisif, Tullius, Elenwen, Serana |
-| 7 | Heartsung | 750 | a heartbeat of ember light and an ember | the Emperor, Paarthurnax, Miraak, Ysgramor, Harkon, the Night Mother |
-| 8 | Mythic | 1100 | a gradient of rose, violet and gold and a star (the mortal limit) | demigods: Alduin, Tsun, Barbas |
-| 9 | Ascendant | 1600 | a radiant white-gold aura and a sun | the Divines and the Princes |
-| 10 | Et'Ada | 2200 | a prismatic gradient, an aura and a spark each side | Akatosh, Hermaeus Mora, Molag Bal, Mehrunes Dagon, Sheogorath |
+| Tier | Title | Score | Mark | Effect | Who starts there |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Kindled | 20 | an ember | a warm under-glow | |
+| 2 | Burnished | 50 | a bronze disc | a bronze toon edge | notable townsfolk talked about |
+| 3 | Resonant | 100 | a tuning fork | silver neon, pulsing; the Dwemer glyphs wake | guild members of note |
+| 4 | Harmonic | 180 | twin rings | embossed gold | courts, guild masters, the great families' heads |
+| 5 | Crowned | 300 | a crown | gold neon, spaced letters | jarls, generals, the King in Rags |
+| 6 | Aetherium | 480 | an Aetherium crystal | cyan neon on an Aetherium nameplate | Ulfric, Elisif, Tullius, Elenwen, Serana |
+| 7 | Heartsung | 750 | a heart-gem | an ember heartbeat on an ember nameplate | the Emperor, Paarthurnax, Miraak, Ysgramor, Harkon, the Night Mother |
+| 8 | Mythic | 1100 | a star-gem | a violet-gold glow on a starry nameplate, small capitals (the mortal limit) | demigods: Alduin, Tsun, Barbas |
+| 9 | Ascendant | 1600 | a winged sun | a white-gold aura on a nameplate of moving rays | the Divines and the Princes |
+| 10 | Et'Ada | 2200 | a prismatic star at each side | a prism aura on a moving prism nameplate | Akatosh, Hermaeus Mora, Molag Bal, Mehrunes Dagon, Sheogorath |
+
+**Blue broadcasts take a flare.** An ad from a merchant, trainer, service or quest giver rings out in the announcement
+blue only if its writer's flare is at least **Blue broadcasts from flare** (2, Burnished, by default; 0 makes every ad
+blue); below it the same post goes out as an ordinary [Trade] or [LFM] line. In the lore, a resonator must burn at
+least Burnished to ring the hum's broadcast tone. Network news is not affected. Each ad adds to its writer's renown,
+so a merchant who keeps advertising earns the blue in time.
 
 A score is renown plus standing (the score of the tier one starts at). Renown comes from what happens in the hum: a post
 (+1), being named in one (+2), news about you (+3), a Prince or a Divine speaking of you (+5), and for you also a quest
@@ -404,6 +412,7 @@ switched off.
 | `wcTitles` | true | A title in front of a name in World: Jarl Balgruuf the Greater |
 | `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 25 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
 | `wcBadges`, `wcFlare`, `wcFlareNotices` | true | Badges beside names; flare tiers; a Network line when a flare rises |
+| `wcAdFlare` | 2 | The flare an ad needs to go out as a blue broadcast (0 = every ad) |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |

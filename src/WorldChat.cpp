@@ -338,7 +338,8 @@ namespace
         "Crowned from the day they take the throne, the Emperor and living legends Heartsung, demigods such as Alduin "
         "Mythic, and no mortal voice has ever burned brighter; the Divines and the Princes burn Ascendant, and the "
         "mightiest of them, Akatosh, Hermaeus Mora, Molag Bal, Mehrunes Dagon and Sheogorath, Et'Ada, as the spirits that "
-        "were before the world. From Resonant on, old Dwemer glyphs wake in a resonator that only its owner can send. "
+        "were before the world. A resonator must burn at least Burnished to ring an announcement in the hum's blue "
+        "broadcast tone, and from Resonant on old Dwemer glyphs wake in it that only its owner can send. "
         "Flare cannot be bought, though many have tried: only renown raises it.";
     // wcAware: that the network exists, in every NPC's prompts (SkyrimNet world knowledge, always injected), so it is
     // kept short; the lore (wcLore) is a second entry that only comes up when a talk touches on it.
@@ -1533,7 +1534,7 @@ namespace
     {
         if (a_name.empty() || Util::Lower(a_name) == Util::Lower(Util::PlayerName())) return PlayerTier();
         const auto* m = MemberOf(a_name);
-        return m ? TierOfMember(*m) : 0;
+        return m ? TierOfMember(*m) : std::min(Flare::Tier(Flare::Renown(a_name)), Flare::kMortalCap);   // a trader: renown alone
     }
 
     // A posted World line's renown: +1 for its writer, +2 for each person it names, +3 for the one news is about,
@@ -1547,8 +1548,9 @@ namespace
         const bool news = a_line.type == "news", divine = a_line.group == "divine";
         if (a_line.type == "system" || a_line.type == "hardcore") return;
         if (a_line.player) Flare::AddRenown("", 1, PlayerStanding());
-        else if (!a_line.who.empty() && !divine && !news) {
+        else if (!a_line.who.empty() && !divine && !news) {   // a trader out of the channel's list too: their ads build renown
             if (const auto* m = MemberOf(a_line.who)) Flare::AddRenown(m->name, 1, StandingOf(*m));
+            else Flare::AddRenown(a_line.who, 1, 0);
         }
         const int named = news ? 3 : divine ? 5 : 2;
         if (!a_line.player && Names(low, player)) Flare::AddRenown("", named, PlayerStanding());
@@ -2219,7 +2221,15 @@ namespace
                         const auto chosen = lines.empty() ? std::string{} : lines.front().type;
                         if (adType == "quest" && (chosen == "lfm" || chosen == "guild" || chosen == "defense")) type = chosen;
                         lines.clear();
-                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, "ad", "", type });   // "ad": shown in the ads colour
+                        // "ad": a broadcast, shown in the announcement blue. It takes a flare (Burnished by default) to
+                        // ring across the whole hum; below it the same post goes out as an ordinary one.
+                        bool boosted = true;
+                        if (Flag("wcFlare")) {
+                            std::scoped_lock lock(g_lock);
+                            boosted = FlareTierOf(to) >= static_cast<int>(Num("wcAdFlare"));
+                        }
+                        if (!boosted) logger::debug("World chat: {}'s ad goes out as an ordinary post (flare below {})", to, Num("wcAdFlare"));
+                        if (!checked.empty()) lines.push_back(Line{ to, checked, false, boosted ? "ad" : "", "", type });
                     }
                     std::size_t repeats = 0;
                     if (!whisper && !npcWhisper) {
