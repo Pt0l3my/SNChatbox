@@ -329,7 +329,13 @@ namespace
         "so anyone who wants one can join. Scholars such as Calcelmo of Markarth and the mages of the College of "
         "Winterhold study them without fully understanding them. The Daedric Princes and the Divines can speak into "
         "the hum when they please, as they reach mortals through shrines and dreams. Few have ever seen Blackreach "
-        "itself.";
+        "itself. Guilds, courts and orders tune their sigil into their members' resonators, so a badge shows beside a "
+        "member's name: the Companions, the College, a jarl's court, the Legion or the Stormcloaks, the Bards, even the "
+        "Thieves Guild for those who know how to read it; a badge cannot be claimed, only given. Renown makes a voice "
+        "burn brighter in the hum: the much spoken of and the high born gain flare, in three degrees the tinkerers call "
+        "Kindled, Resonant and Aetherium, the last said to ring with the same tones as the lost Aetherium forge. A "
+        "Resonant or Aetherium flare wakes old Dwemer glyphs in the resonator that only its owner can send. Flare cannot "
+        "be bought, though many have tried.";
     // wcAware: that the network exists, in every NPC's prompts (SkyrimNet world knowledge, always injected), so it is
     // kept short; the lore (wcLore) is a second entry that only comes up when a talk touches on it.
     constexpr auto kAware =
@@ -1151,38 +1157,403 @@ namespace
         return t;
     }
 
-    // Models end message after message with a pair of emojis. Two messages in a row never both end in emojis (the
-    // second loses them), and a run of different emojis at the end keeps only its first. A message of emojis alone,
-    // or of a few words and emojis, stays. g_lock held.
-    void ThinEmojis(std::vector<Line>& a_lines, const std::deque<Line>& a_log, const std::vector<Line>& a_queued)
+    // Flare emojis: Dwemer glyphs only a Resonant or Aetherium flare carries (the page draws them; others lose them).
+    constexpr const char* kFlareEmojis[] = { "aetherium", "resonator", "cog", "tonal", "centurion", "lexicon", "aetherflame",
+        "blackreach", "glyph", "flaregem" };
+    constexpr const char* kFlareMeanings[] = { "an Aetherium shard: pride, triumph", "a resonator: listen up, broadcasting",
+        "a Dwemer cog: work, cleverness", "a tonal wave: loud, it rings out", "a Dwemer centurion: unstoppable, power",
+        "a Dwemer lexicon: knowledge, a secret", "Aetherium fire: rage or glory", "a Blackreach mushroom glow: eerie, deep",
+        "a Dwemer glyph: mystery, a sign", "a flaring gem: shine, showing off" };
+    // ---- Where emojis go --------------------------------------------------------------------------------------------
+    // Models hang one or two emojis on the end of most messages however they are asked. People use one in a minority of
+    // messages, where the feeling or the thing is: before a reaction, right after the word it stresses, now and then at
+    // the end of a punchline. So the model's emojis are only taken as a hint of which emoji and where the feeling is,
+    // and placed here.
+    struct Emo
+    {
+        std::size_t at = 0, end = 0;   // bytes
+        std::string text;
+    };
+    // Every emoji in a text (with its joiners, variation selectors and skin tones), and :codes: of the box's drawings.
+    std::vector<Emo> FindEmojis(const std::string& a_text)
+    {
+        std::vector<std::pair<std::size_t, std::uint32_t>> cps;
+        for (std::size_t i = 0; i < a_text.size();) {
+            const auto c = static_cast<unsigned char>(a_text[i]);
+            const int n = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 1;
+            std::uint32_t cp = n == 1 ? c : n == 2 ? (c & 0x1F) : n == 3 ? (c & 0x0F) : (c & 0x07);
+            for (int k = 1; k < n && i + k < a_text.size(); ++k) cp = (cp << 6) | (static_cast<unsigned char>(a_text[i + k]) & 0x3F);
+            cps.emplace_back(i, cp);
+            i += n;
+        }
+        const auto offset = [&](std::size_t k) { return k < cps.size() ? cps[k].first : a_text.size(); };
+        const auto modifier = [](std::uint32_t cp) { return cp == 0xFE0F || cp == 0x20E3 || (cp >= 0x1F3FB && cp <= 0x1F3FF); };
+        std::vector<Emo> out;
+        for (std::size_t k = 0; k < cps.size();) {
+            const auto cp = cps[k].second;
+            if (cp == ':') {   // :code: of a Skyrim emoji or a flare glyph
+                std::size_t e = k + 1;
+                while (e < cps.size() && e - k <= 21 && cps[e].second < 0x80 && (std::isalpha(static_cast<int>(cps[e].second)) || cps[e].second == '_' || cps[e].second == '-')) ++e;
+                if (e < cps.size() && cps[e].second == ':' && e - k >= 4) {
+                    auto code = Util::Lower(a_text.substr(offset(k + 1), offset(e) - offset(k + 1)));
+                    std::erase_if(code, [](char c) { return c == '_' || c == '-'; });
+                    bool known = false;
+                    for (const auto& [c, meaning] : kSkyrimEmojis) known = known || code == c;
+                    for (const char* c : kFlareEmojis) known = known || code == c;
+                    if (known) {
+                        out.push_back({ offset(k), offset(e + 1), a_text.substr(offset(k), offset(e + 1) - offset(k)) });
+                        k = e + 1;
+                        continue;
+                    }
+                }
+                ++k;
+                continue;
+            }
+            if (!EmojiPoint(cp) || (cp >= 0x2300 && cp <= 0x23FF && cp != 0x231B && cp != 0x23F3)) { ++k; continue; }
+            std::size_t e = k + 1;
+            while (e < cps.size()) {
+                if (modifier(cps[e].second)) { ++e; continue; }
+                if (cps[e].second == 0x200D && e + 1 < cps.size()) { e += 2; continue; }
+                break;
+            }
+            out.push_back({ offset(k), offset(e), a_text.substr(offset(k), offset(e) - offset(k)) });
+            k = e;
+        }
+        return out;
+    }
+    std::string StripEmojis(std::string a_text)
+    {
+        const auto emos = FindEmojis(a_text);
+        for (auto it = emos.rbegin(); it != emos.rend(); ++it) a_text.erase(it->at, it->end - it->at);
+        return a_text;
+    }
+    std::vector<std::string> Words(const char* a_list)
+    {
+        std::vector<std::string> out;
+        std::string cur;
+        for (const char* c = a_list; *c; ++c) {
+            if (*c == ' ') { if (!cur.empty()) out.push_back(std::move(cur)); cur.clear(); }
+            else cur += *c;
+        }
+        if (!cur.empty()) out.push_back(std::move(cur));
+        return out;
+    }
+    std::string Squeeze(std::string a_text)   // no double spaces, none before , . ! ?
+    {
+        std::string out;
+        for (std::size_t i = 0; i < a_text.size(); ++i) {
+            const char c = a_text[i];
+            if (c == ' ' && (out.empty() || out.back() == ' ')) continue;
+            if ((c == ',' || c == '.' || c == '!' || c == '?') && !out.empty() && out.back() == ' ') out.pop_back();
+            out += c;
+        }
+        return Util::Trim(out);
+    }
+
+    // What an emoji stands for, to put it beside the word: the words start with these (lower case).
+    struct EmojiWords
+    {
+        const char* emojis;   // space separated
+        const char* words;    // space separated word starts
+    };
+    constexpr EmojiWords kEmojiWords[] = {
+        { "\xF0\x9F\x92\xB0 :septim: \xF0\x9F\xAA\x99", "gold coin septim price premium fee reward money purse" },
+        { "\xF0\x9F\x9B\xA1\xEF\xB8\x8F \xF0\x9F\x9B\xA1", "shield block armor armour guard" },
+        { "\xE2\x9A\x94\xEF\xB8\x8F \xE2\x9A\x94 \xF0\x9F\x97\xA1\xEF\xB8\x8F \xF0\x9F\x97\xA1 :sword:", "steel sword blade war battle duel dagger axe" },
+        { "\xF0\x9F\x94\xA5", "fire forge flame fury" },
+        { "\xE2\x9D\x84\xEF\xB8\x8F \xE2\x9D\x84", "cold snow frost winter ice" },
+        { "\xF0\x9F\x8D\xBA \xF0\x9F\x8D\xBB :mead:", "drink mead ale beer tavern inn round" },
+        { "\xF0\x9F\x8D\xB7", "wine vintage bloodwine drink" },
+        { "\xF0\x9F\x94\xAE \xE2\x9C\xA8", "enchant magic spell conjur mage arcane residue rune" },
+        { "\xF0\x9F\x8C\x91 \xF0\x9F\x8C\x99", "shadow dark night moon" },
+        { "\xF0\x9F\x92\x80 \xE2\x98\xA0\xEF\xB8\x8F", "dead death skeever corpse grave doom" },
+        { "\xF0\x9F\x8E\xB5 \xF0\x9F\x8E\xB6 :lute:", "lute song music bard" },
+        { "\xF0\x9F\x93\x9C :elderscroll:", "scroll treaty letter history book ink" },
+        { "\xF0\x9F\x8F\x94\xEF\xB8\x8F \xF0\x9F\x8F\x94 \xE2\x9B\xB0\xEF\xB8\x8F", "mountain stone peak reach rock" },
+        { "\xF0\x9F\x92\x8E", "ebony gem jewel diamond ruby sapphire rare" },
+        { "\xE2\x9A\x92\xEF\xB8\x8F \xE2\x9A\x92 \xF0\x9F\x94\xA8", "smith hammer whetstone anvil forge" },
+        { "\xF0\x9F\x90\x89 :dragon:", "dragon" },
+        { "\xF0\x9F\xA7\x80 :cheese:", "cheese" },
+        { ":sweetroll:", "sweetroll" },
+        { ":skooma:", "skooma moon sugar" },
+        { "\xF0\x9F\x90\xBA :wolf:", "wolf wolves werewolf" },
+        { "\xF0\x9F\x91\x91 :crown:", "jarl king queen throne crown high king" },
+        { "\xF0\x9F\x8C\xBE", "farm wheat crop harvest field" },
+        { "\xF0\x9F\xAA\xB5", "wood lumber log timber" },
+        { "\xF0\x9F\xA7\xAA :potion:", "potion vial alchem brew" },
+        { "\xF0\x9F\x90\x8E", "horse carriage" },
+        { ":nordhelm:", "nord skyrim" },
+        { ":dwemer: :cog:", "dwemer dwarven machine" },
+        { ":soulgem:", "soul gem soulgem" },
+        { "\xF0\x9F\xA4\x9D", "deal bargain" },
+    };
+    // A face or a gesture: a reaction, which goes before what it reacts to or after the sentence it is about.
+    bool Reaction(const std::string& a_emoji)
+    {
+        static const std::set<std::string> kFaces = {
+            "\xF0\x9F\x98\x82", "\xF0\x9F\xA4\xA3", "\xF0\x9F\x98\xAD", "\xF0\x9F\x99\x84", "\xF0\x9F\x98\xA4", "\xF0\x9F\xA4\x94",
+            "\xF0\x9F\x98\xB3", "\xF0\x9F\xA5\xBA", "\xF0\x9F\x98\x88", "\xF0\x9F\xA4\xA1", "\xF0\x9F\x98\x8E", "\xF0\x9F\x98\x8F",
+            "\xF0\x9F\x98\x92", "\xF0\x9F\x98\x85", "\xF0\x9F\x98\xAC", "\xF0\x9F\xAB\xA1", "\xF0\x9F\x91\x80", "\xF0\x9F\x99\x8F",
+            "\xF0\x9F\x91\x8D", "\xF0\x9F\x91\x8E", "\xF0\x9F\x91\x8F", "\xF0\x9F\x92\xAF", "\xF0\x9F\x98\xA1", "\xF0\x9F\x98\xA0",
+            "\xF0\x9F\xA4\xAC", "\xF0\x9F\x98\xB1", "\xF0\x9F\x98\xA2", "\xF0\x9F\x98\x8A", "\xF0\x9F\x98\x89", "\xF0\x9F\x98\x8D",
+            "\xF0\x9F\x92\xAA", "\xF0\x9F\x92\x94", "\xE2\x9D\xA4\xEF\xB8\x8F", "\xF0\x9F\xA4\xB7", "\xF0\x9F\xA4\xA6", "\xF0\x9F\x99\x83",
+            "\xF0\x9F\x98\x90", "\xF0\x9F\x98\x91", "\xF0\x9F\xA5\xB1", "\xF0\x9F\x98\xB4", "\xF0\x9F\xA4\xAE", "\xF0\x9F\xA4\xA2" };
+        std::string base = a_emoji;
+        for (const std::string_view mark : { std::string_view("\xEF\xB8\x8F") }) {
+            if (base.size() > mark.size() && std::string_view(base).ends_with(mark) && !kFaces.contains(base)) base.resize(base.size() - mark.size());
+        }
+        return kFaces.contains(base) || kFaces.contains(a_emoji);
+    }
+    // Where the word the emoji stands for ends, if the message has it and it is not already its last word.
+    std::optional<std::size_t> WordFor(const std::string& a_emoji, const std::string& a_words)
+    {
+        const auto low = Util::Lower(a_words);
+        for (const auto& ew : kEmojiWords) {
+            bool mine = false;
+            for (const auto& e : Words(ew.emojis)) mine = mine || e == a_emoji;
+            if (!mine) continue;
+            std::optional<std::size_t> best, bestStart;
+            for (const auto& w : Words(ew.words)) {
+                for (auto at = low.find(w); at != std::string::npos; at = low.find(w, at + 1)) {
+                    if (at > 0 && (std::isalnum(static_cast<unsigned char>(low[at - 1])) || low[at - 1] == '@' || low[at - 1] == '#')) continue;
+                    auto end = at + w.size();
+                    while (end < low.size() && (std::isalnum(static_cast<unsigned char>(low[end])) || low[end] == '\'' || low[end] == '-')) ++end;
+                    if (!bestStart || at < *bestStart) { bestStart = at; best = end; }   // the first time it comes up
+                    break;
+                }
+            }
+            if (!best) return std::nullopt;
+            auto rest = low.substr(*best);
+            std::erase_if(rest, [](char c) { return !std::isalnum(static_cast<unsigned char>(c)); });
+            if (rest.empty()) return std::nullopt;   // already the last word: the end is beside it
+            return best;
+        }
+        return std::nullopt;
+    }
+    std::size_t AfterMentions(const std::string& a_text)   // past the leading "@Name " (names can have spaces)
+    {
+        if (!a_text.starts_with("@")) return 0;
+        const auto low = Util::Lower(a_text);
+        std::size_t best = 0;
+        for (const auto& m : g_roster) {
+            const auto n = "@" + Util::Lower(m.name);
+            if (n.size() > best && low.starts_with(n) && (low.size() == n.size() || !std::isalnum(static_cast<unsigned char>(low[n.size()])))) best = n.size();
+        }
+        if (const auto me = "@" + Util::Lower(Util::PlayerName());
+            me.size() > best && low.starts_with(me) && (low.size() == me.size() || !std::isalnum(static_cast<unsigned char>(low[me.size()]))))
+            best = me.size();
+        if (!best) return 0;   // a name the channel does not know: before the @, not inside the name
+        while (best < a_text.size() && (a_text[best] == ',' || a_text[best] == ':')) ++best;
+        return best;
+    }
+    std::string InsertAt(const std::string& a_text, std::size_t a_at, const std::string& a_emoji)
+    {
+        return Squeeze(a_text.substr(0, a_at) + " " + a_emoji + " " + a_text.substr(a_at));
+    }
+
+    // g_lock held. About one message in three of a turn keeps one emoji (or three of the same for a big moment, once
+    // a turn); a model's run of emojis is cut to its first. Placed by what it is: beside the word it stands for, a
+    // reaction before the message or after its first sentence, and at the end only now and then and never at the end
+    // of two posts in a row. Short messages ("bring :sweetroll:", "lmao 💀") keep theirs where it is.
+    void PlaceEmojis(std::vector<Line>& a_lines, const std::deque<Line>& a_log, const std::vector<Line>& a_queued)
     {
         const Line* last = !a_queued.empty() ? &a_queued.back() : !a_log.empty() ? &a_log.back() : nullptr;
         bool prevEnds = last && EmojiTail(last->text).count > 0;
-        for (auto& l : a_lines) {
+        // Which lines keep one: those whose emoji is inside the text or that are short, then the rest at random.
+        struct Cand { std::size_t i; int priority; };
+        std::vector<Cand> cands;
+        std::size_t talk = 0;
+        for (std::size_t i = 0; i < a_lines.size(); ++i) {
+            auto& l = a_lines[i];
+            if (l.type == "news" || l.type == "system" || l.type == "hardcore") {   // the Network writes plainly
+                l.text = Squeeze(StripEmojis(l.text));
+                continue;
+            }
+            ++talk;
+            const auto emos = FindEmojis(l.text);
+            if (emos.empty()) continue;
             const auto t = EmojiTail(l.text);
-            if (t.count == 0 || t.at == 0) { prevEnds = t.count > 0; continue; }
-            auto words = Util::Trim(l.text.substr(0, t.at));
-            if (words.empty() || std::count(words.begin(), words.end(), ' ') < 3) { prevEnds = true; continue; }   // "bring :sweetroll:": the emoji is the point
-            if (prevEnds) {
-                l.text = words;
+            const auto words = std::count(l.text.begin(), l.text.end(), ' ');
+            const bool inside = static_cast<int>(emos.size()) > t.count;
+            cands.push_back({ i, (words < 4 ? 2 : 0) + (inside ? 1 : 0) });
+        }
+        static std::mt19937 rng{ std::random_device{}() };
+        std::shuffle(cands.begin(), cands.end(), rng);
+        std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.priority > b.priority; });
+        const auto budget = static_cast<std::size_t>(static_cast<float>(talk) * 0.34f + Rand(0.0f, 1.0f));
+        std::set<std::size_t> keep;
+        for (std::size_t k = 0; k < cands.size() && keep.size() < budget; ++k) keep.insert(cands[k].i);
+        bool bigMoment = false;
+        for (std::size_t i = 0; i < a_lines.size(); ++i) {
+            auto& l = a_lines[i];
+            if (l.type == "news" || l.type == "system" || l.type == "hardcore") continue;
+            auto emos = FindEmojis(l.text);
+            if (emos.empty() || !keep.contains(i)) {
+                if (!emos.empty()) l.text = Squeeze(StripEmojis(l.text));
                 prevEnds = false;
                 continue;
             }
-            if (t.mixed) {   // "...Very rare. 💎✨" -> "...Very rare. 💎"
-                std::size_t start = t.at, end = t.firstEnd;
-                while (start < l.text.size() && l.text[start] == ' ') ++start;
-                for (bool more = true; more;) {   // with its variation selector or skin tone
-                    more = false;
-                    for (const std::string_view mark : { std::string_view("\xEF\xB8\x8F"), std::string_view("\xE2\x83\xA3"),
-                             std::string_view("\xF0\x9F\x8F\xBB"), std::string_view("\xF0\x9F\x8F\xBC"), std::string_view("\xF0\x9F\x8F\xBD"),
-                             std::string_view("\xF0\x9F\x8F\xBE"), std::string_view("\xF0\x9F\x8F\xBF") }) {
-                        if (std::string_view(l.text).substr(end).starts_with(mark)) { end += mark.size(); more = true; }
-                    }
-                }
-                l.text = words + " " + l.text.substr(start, end > start ? end - start : 0);
+            // One emoji: the first the model wrote (three of the same stay, once a turn, for a laugh in a short message).
+            const auto first = emos.front().text;
+            const bool same = std::all_of(emos.begin(), emos.end(), [&](const Emo& e) { return e.text == first; });
+            const auto words = static_cast<int>(std::count(l.text.begin(), l.text.end(), ' '));
+            const bool triple = same && emos.size() >= 2 && words <= 8 && !bigMoment && Reaction(first);
+            const auto plain = Squeeze(StripEmojis(l.text));
+            const auto emoji = triple ? first + first + first : first;
+            if (triple) bigMoment = true;
+            const auto plainWords = std::count(plain.begin(), plain.end(), ' ') + (plain.empty() ? 0 : 1);
+            const auto tailAt = EmojiTail(l.text).at;
+            if (plainWords <= 3 || emos.front().end < tailAt) {
+                // A short message (the emoji is the point), or one the model put inside the text, beside something:
+                // it stays where it is, the others go.
+                l.text = Squeeze(l.text.substr(0, emos.front().at) + " " + emoji + " " + StripEmojis(l.text.substr(emos.front().end)));
+                prevEnds = EmojiTail(l.text).count > 0;
+                continue;
             }
-            prevEnds = true;
+            // A tail: beside the word it stands for, else a reaction before the message or after its first sentence,
+            // else at the end (now and then, never twice in a row), else before the message.
+            if (const auto at = WordFor(first, plain); at) {
+                // At the end of the sentence that names it ("WTS Block training 🛡️ 500 gold."), right after the word
+                // when punctuation follows it ("keep your gold 💰, I'll..."); the last sentence's end only if the
+                // last post did not end with one.
+                std::size_t k = *at;
+                if (k < plain.size() && std::string_view(",.!?;:").find(plain[k]) != std::string_view::npos) {
+                    l.text = InsertAt(plain, k, emoji);
+                    if (k + 1 < plain.size() && plain[k] == '.' && plain[k + 1] == ' ') l.text = Squeeze(plain.substr(0, k) + " " + emoji + plain.substr(k + 1));
+                    prevEnds = false;
+                    continue;
+                }
+                std::size_t end = std::string::npos;
+                for (std::size_t q = k; q + 1 < plain.size(); ++q) {
+                    if ((plain[q] == '.' || plain[q] == '!' || plain[q] == '?') && plain[q + 1] == ' ') { end = q; break; }
+                }
+                const auto wordsAfter = std::count(plain.begin() + static_cast<std::ptrdiff_t>(k), plain.end(), ' ');
+                if (end != std::string::npos) {   // "...training 🛡️ 500 gold" (the stop gives way), "...cheap! 💰 Next"
+                    l.text = plain[end] == '.' ? Squeeze(plain.substr(0, end) + " " + emoji + plain.substr(end + 1)) : InsertAt(plain, end + 1, emoji);
+                    prevEnds = false;
+                } else if (!prevEnds && wordsAfter <= 3) {   // the word is near the end anyway
+                    l.text = Squeeze(plain + " " + emoji);
+                    prevEnds = true;
+                } else {   // "I'll pay a premium 💰 for ebony in this condition."
+                    l.text = InsertAt(plain, k, emoji);
+                    prevEnds = false;
+                }
+                continue;
+            }
+            const auto lead = AfterMentions(plain);
+            std::size_t sentence = std::string::npos;
+            for (std::size_t k = lead; k + 2 < plain.size(); ++k) {
+                if ((plain[k] == '.' || plain[k] == '!' || plain[k] == '?') && plain[k + 1] == ' ') { sentence = k + 1; break; }
+            }
+            if (!Reaction(first)) {   // a thing the message never names: decoration, so none
+                l.text = plain;
+                prevEnds = false;
+                continue;
+            }
+            const float roll = Rand(0.0f, 1.0f);
+            if (roll < 0.45f) {
+                l.text = lead ? InsertAt(plain, lead, emoji) : Squeeze(emoji + " " + plain);
+                prevEnds = false;
+            } else if (sentence != std::string::npos && roll < 0.75f) {
+                // after the sentence it reacts to: "keep your apron on 🙄 You're scaring..." / "...on! 😂 You're..."
+                l.text = plain[sentence - 1] == '.' ? Squeeze(plain.substr(0, sentence - 1) + " " + emoji + plain.substr(sentence))
+                                                    : InsertAt(plain, sentence, emoji);
+                prevEnds = false;
+            } else if (!prevEnds) {   // the end of the punchline
+                l.text = Squeeze(plain + " " + emoji);
+                prevEnds = true;
+            } else {
+                l.text = lead ? InsertAt(plain, lead, emoji) : Squeeze(emoji + " " + plain);
+                prevEnds = false;
+            }
         }
+    }
+
+    // ---- Flare: standing and renown ------------------------------------------------------------------------------
+    bool Names(const std::string& a_lowerText, const std::string& a_name);
+    std::unordered_map<std::string, std::string> g_badgeOf;   // lower-case name -> badge id ("" none), found once
+    std::vector<std::string> g_playerBadges;                  // the player's, refreshed from the clock
+    std::string BadgeFor(const Member& a_m)   // g_lock held
+    {
+        const auto key = Util::Lower(a_m.name);
+        if (const auto it = g_badgeOf.find(key); it != g_badgeOf.end()) return it->second;
+        auto b = Flare::BadgeOf(a_m.name, a_m.role, a_m.group, a_m.base);
+        g_badgeOf.emplace(key, b);
+        return b;
+    }
+
+    // Standing: what a person brings to the hum before any renown (a jarl's word carries from the start). g_lock held.
+    int StandingOf(const Member& a_m)
+    {
+        const auto title = TitleFor(a_m.name, a_m.role);
+        if (title == "Jarl" || title == "King") return 40;
+        if (!title.empty() && title != "Steward" && title != "Housecarl" && title != "Court Wizard" && title != "Thane") return 30;
+        if (a_m.name.starts_with("General ") || a_m.name.starts_with("Legate ")) return 30;
+        if (a_m.group == "legend") return 20;
+        if (a_m.group == "court") return 15;
+        if (a_m.group == "faction" || a_m.group == "notable") return 10;
+        return 0;
+    }
+    int PlayerStanding()
+    {
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        return player ? static_cast<int>(player->GetLevel()) * 2 : 0;
+    }
+    const Member* MemberOf(const std::string& a_name)   // g_lock held
+    {
+        const auto key = Util::Lower(a_name);
+        for (const auto& m : g_roster) {
+            if (Util::Lower(m.name) == key) return &m;
+        }
+        return nullptr;
+    }
+    int FlareTierOf(const std::string& a_name)   // g_lock held; "" or the player's name = the player
+    {
+        if (a_name.empty() || Util::Lower(a_name) == Util::Lower(Util::PlayerName())) return Flare::Tier(Flare::Renown("") + PlayerStanding());
+        const auto* m = MemberOf(a_name);
+        if (!m || m->group == "divine") return 0;
+        return Flare::Tier(Flare::Renown(m->name) + StandingOf(*m));
+    }
+
+    // A posted World line's renown: +1 for its writer, +2 for each person it names, +3 for the one news is about,
+    // +5 for a mortal a Prince or a Divine speaks of. The player is "" in the renown.
+    void CreditLine(const Line& a_line)
+    {
+        if (!Flag("wcFlare") || !a_line.with.empty()) return;
+        std::scoped_lock lock(g_lock);
+        const auto low = Util::Lower(a_line.text);
+        const auto player = Util::PlayerName();
+        const bool news = a_line.type == "news", divine = a_line.group == "divine";
+        if (a_line.type == "system" || a_line.type == "hardcore") return;
+        if (a_line.player) Flare::AddRenown("", 1, PlayerStanding());
+        else if (!a_line.who.empty() && !divine && !news) {
+            if (const auto* m = MemberOf(a_line.who)) Flare::AddRenown(m->name, 1, StandingOf(*m));
+        }
+        const int named = news ? 3 : divine ? 5 : 2;
+        if (!a_line.player && Names(low, player)) Flare::AddRenown("", named, PlayerStanding());
+        int credited = 0;
+        for (const auto& m : g_roster) {
+            if (credited >= 4) break;
+            if (m.group == "divine" || Util::Lower(m.name) == Util::Lower(a_line.who)) continue;
+            if (Names(low, m.name)) {
+                Flare::AddRenown(m.name, named, StandingOf(m));
+                ++credited;
+            }
+        }
+    }
+
+    // g_lock held: takes flare emojis out of the messages of writers whose flare is below Resonant.
+    void StripFlareEmojis(std::vector<Line>& a_lines)
+    {
+        for (auto& l : a_lines) {
+            if (Flag("wcFlare") && FlareTierOf(l.who) >= 2) continue;
+            for (const char* code : kFlareEmojis) {
+                const std::string tag = std::string(":") + code + ":";
+                for (auto at = l.text.find(tag); at != std::string::npos; at = l.text.find(tag)) l.text.erase(at, tag.size());
+            }
+            l.text = Util::Trim(l.text);
+        }
+        std::erase_if(a_lines, [](const Line& l) { return l.text.empty() && l.pic.empty(); });
     }
 
     // "[pic:id] caption" in a message: the writer's own picture of that id becomes the line's picture (one a turn, and
@@ -1536,6 +1907,30 @@ namespace
                 }
             }
             ctx["pictures"] = offer;
+            // Flare: whose names burn in the hum this turn (writers, and the player), and who of them have the glyphs.
+            json flare = json::array(), flared = json::array(), codes = json::array();
+            if (Flag("wcFlare")) {
+                std::set<std::string> done;
+                const auto me = Util::PlayerName();
+                std::vector<std::string> names(speakers.begin(), speakers.end());
+                names.push_back(me);
+                for (const auto& name : names) {
+                    if (name.empty() || !done.insert(Util::Lower(name)).second) continue;
+                    const int tier = FlareTierOf(name);
+                    if (tier <= 0) continue;
+                    flare.push_back({ { "name", name }, { "tier", Flare::TierName(tier) } });
+                    if (tier >= 2 && Util::Lower(name) != Util::Lower(me)) flared.push_back(name);
+                }
+                if (!flared.empty() && Flag("wcEmoji")) {
+                    for (std::size_t i = 0; i < std::size(kFlareEmojis); ++i)
+                        codes.push_back({ { "code", kFlareEmojis[i] }, { "meaning", kFlareMeanings[i] } });
+                } else {
+                    flared = json::array();
+                }
+            }
+            ctx["flare"] = flare;
+            ctx["flared"] = flared;
+            ctx["flare_emojis"] = codes;
         }
         for (const auto& m : g_roster) {
             const auto key = Util::Lower(m.name);
@@ -1812,8 +2207,9 @@ namespace
                         for (const auto& p : g_posting) queued.push_back(p.line);
                         repeats = DropRepeats(lines, g_log, queued);
                         TrimMentions(lines, g_log, queued);
-                        ThinEmojis(lines, g_log, queued);
+                        PlaceEmojis(lines, g_log, queued);
                         ResolvePictures(lines, g_log);
+                        StripFlareEmojis(lines);
                     }
                     logger::info("World chat: {} turn answered, {} message(s){}", kind, lines.size(),
                         repeats ? std::format(" ({} repeat(s) dropped)", repeats) : std::string{});
@@ -2117,6 +2513,7 @@ namespace
             const auto now = Clock::now();
             if (auto it = g_questSeen.find(quest); it != g_questSeen.end() && now - it->second < 10min && type == "quest_stage") return;
             g_questSeen[quest] = now;
+            if (Flag("wcFlare")) Flare::AddRenown("", type == "quest_stage" ? 2 : 5, PlayerStanding());
             if (type == "quest_stage") {
                 AddEvent("The quest \"" + quest + "\" moved on for " + player + ".");
             } else {
@@ -2126,6 +2523,7 @@ namespace
             return;
         }
         if (type == "dragon_soul") {
+            if (Flag("wcFlare")) Flare::AddRenown("", 8, PlayerStanding());
             if (!Flag("wcEventDragonSouls")) return;
             auto dragon = Str(data, "dragon_name");
             AddEvent(player + " absorbed the soul of " + (dragon.empty() ? std::string("a dragon") : dragon) + ".");
@@ -2143,7 +2541,9 @@ namespace
                              R"("message":{"type":"string","description":"What to write, in your own voice, as short as a chat message."},)"
                              R"("to":{"type":"string","description":"The one person to whisper it to privately (a name), or empty to post it in World for everyone."}},)"
                              R"("required":["message"]})";
-        const bool ok = PublicRegisterCPPAction("SNChatbox_WorldChat",
+        // Named as SkyrimNet's own CPP actions are (DeliverMessage -> "deliver message" on the dialogue model's list),
+        // and offered on dialogue as theirs are: "SNChatbox_WorldChat" with no event types never reached the list.
+        const bool ok = PublicRegisterCPPAction("MessageWorldChat",
             "Send a message through the world chat right now: post it in World for everyone, or whisper it privately to one "
             "person, wherever they are (even far away). Use it when asked to message someone, or when you want to tell "
             "someone who is not here.",
@@ -2178,8 +2578,8 @@ namespace
                 }
                 return true;
             },
-            "", "CPP", 50, schema, "", "", "world_chat");
-        logger::info("World chat: the '{}' action {}", "SNChatbox_WorldChat", ok ? "is registered (NPCs can message the world chat when asked)" : "was not registered");
+            "dialogue", "CPP", 50, schema, "", "", "world_chat");
+        logger::info("World chat: the '{}' action {}", "MessageWorldChat", ok ? "is registered (NPCs can message the world chat when asked)" : "was not registered");
     }
 
     void RegisterCallbacks()
@@ -2895,6 +3295,29 @@ namespace
             }
         }
         if (On()) Pictures::Tick(s_pictureWanted);
+        static Clock::time_point s_badgesAt{}, s_flareNoticeAt{};
+        if (now >= s_badgesAt) {   // the player's own factions, as they join them
+            s_badgesAt = now + 30s;
+            Flare::SaveColorsIfDue(false);
+            auto badges = Flare::PlayerBadges();
+            bool changed = false;
+            {
+                std::scoped_lock lock(g_lock);
+                changed = badges != g_playerBadges;
+                g_playerBadges = std::move(badges);
+            }
+            if (changed) WorldChat::PushPage();
+        }
+        if (Flag("wcFlare") && Flag("wcFlareNotices") && now >= s_flareNoticeAt && g_worldReady.load()) {
+            if (const auto up = Flare::TakeTierUp()) {   // as Discord says someone boosted: the Network says whose voice flares now
+                s_flareNoticeAt = now + 90s;
+                const auto who = up->first.empty() ? Util::PlayerName() : up->first;
+                static constexpr const char* kSay[] = { "", "now burns with a Kindled flare", "now carries a Resonant flare",
+                    "now blazes with an Aetherium flare" };
+                Post(Line{ "", who + "'s resonator " + kSay[std::clamp(up->second, 1, 3)] + ".", false, "", "", "system" });
+                WorldChat::PushPage();
+            }
+        }
 
         // Due lines. While the game is paused a new topic's lines wait (they would all come at once after).
         std::vector<Pending> due;
@@ -2915,6 +3338,7 @@ namespace
         }
         for (const auto& p : due) {
             Post(p.line);
+            CreditLine(p.line);
             AfterPosted(p, now);
             if (p.kind == "asked" && !p.line.with.empty()) RememberNpcWhisper({ p.line });
         }
@@ -3051,25 +3475,40 @@ namespace
         {
             std::scoped_lock lock(g_lock);
             std::set<std::string> seen;
-            const bool titles = Flag("wcTitles");
+            const bool titles = Flag("wcTitles"), flare = Flag("wcFlare");
             for (const auto& m : g_roster) {
-                json r = { { "name", m.name }, { "role", m.role }, { "group", m.group } };
+                json r = { { "name", m.name }, { "role", m.role }, { "group", m.group }, { "color", Flare::ColorOf(m.name) } };
                 if (titles && m.group != "divine") {
                     if (const auto title = TitleFor(m.name, m.role); !title.empty()) r["title"] = title;
+                }
+                if (const auto b = BadgeFor(m); !b.empty()) r["badge"] = b;
+                if (flare && m.group != "divine") {
+                    const int tier = Flare::Tier(Flare::Renown(m.name) + StandingOf(m));
+                    Flare::Know(m.name, tier);
+                    if (tier) r["flare"] = tier;
                 }
                 roster.push_back(std::move(r));
                 seen.insert(Util::Lower(m.name));
             }
             for (const auto& t : g_traders) {
-                if (seen.insert(Util::Lower(t.name)).second) roster.push_back({ { "name", t.name }, { "role", t.role }, { "group", "trader" } });
+                if (seen.insert(Util::Lower(t.name)).second)
+                    roster.push_back({ { "name", t.name }, { "role", t.role }, { "group", "trader" }, { "color", Flare::ColorOf(t.name) } });
             }
             for (const auto& d : g_dead) dead.push_back(d);
         }
         auto ignored = Config::Get("wcRemoved");
         if (!ignored.is_array()) ignored = json::array();
         if (auto* host = Hosts::Get()) {
+            json you = { { "flare", 0 }, { "badges", json::array() } };
+            {
+                std::scoped_lock lock(g_lock);
+                if (Flag("wcFlare")) you["flare"] = Flare::Tier(Flare::Renown("") + PlayerStanding());
+                for (const auto& b : g_playerBadges) you["badges"].push_back(b);
+            }
             host->Call("cbWorld", Util::Dump(json{ { "enabled", On() }, { "roster", roster }, { "ignored", ignored }, { "dead", dead },
-                                                    { "npcWhispers", Flag("wcNpcWhispersBetween") } }));
+                                                    { "npcWhispers", Flag("wcNpcWhispersBetween") }, { "badges", Flare::BadgeCatalog() },
+                                                    { "showBadges", Flag("wcBadges") }, { "you", you } }));
+            Flare::SaveColorsIfDue(false);
         }
     }
 
@@ -3216,6 +3655,36 @@ namespace WorldChat
 
     void PushPage() { PushPageNow(); }
 
+    json FlareStatus()
+    {
+        json out;
+        std::scoped_lock lock(g_lock);
+        const int renown = Flare::Renown(""), standing = PlayerStanding(), tier = Flare::Tier(renown + standing);
+        out["renown"] = renown;
+        out["standing"] = standing;
+        out["tier"] = tier;
+        out["next"] = Flare::NextNeed(renown + standing);
+        const auto catalog = Flare::BadgeCatalog();
+        json badges = json::array();
+        for (const auto& b : g_playerBadges) badges.push_back(catalog.contains(b) ? catalog[b].value("label", b) : b);
+        out["badges"] = badges;
+        json top = json::array();
+        for (const auto& [name, points] : Flare::Top(12)) {
+            if (name.empty()) continue;
+            const auto* m = MemberOf(name);
+            const int st = m ? StandingOf(*m) : 0;
+            std::string badge;
+            if (m) {
+                const auto id = BadgeFor(*m);
+                badge = id.empty() ? "" : catalog.contains(id) ? catalog[id].value("label", id) : id;
+            }
+            top.push_back({ { "name", m ? m->name : name }, { "renown", points }, { "standing", st }, { "tier", Flare::TierName(Flare::Tier(points + st)) },
+                { "badge", badge } });
+        }
+        out["top"] = top;
+        return out;
+    }
+
     // ---- whispers ------------------------------------------------------------------------------------------------
     void PlayerWhispers(const std::string& a_to, const std::string& a_text)
     {
@@ -3323,7 +3792,7 @@ namespace WorldChat
     void OnSetting(const std::string& a_key)
     {
         if (a_key == "worldChat" || a_key == "wcAware" || a_key == "wcLore") EnsureKnowledge();
-        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween") PushPage();
+        if (a_key == "worldChat" || a_key == "wcTitles" || a_key == "wcNpcWhispersBetween" || a_key == "wcBadges" || a_key == "wcFlare") PushPage();
         // A new timer, but never later than the one already running (only switching one off puts it off): turning the
         // news down to 2 minutes should not wait out what was left of the old 8.
         const auto sooner = [](Clock::time_point& a_next, void (*a_schedule)()) {
@@ -3479,7 +3948,7 @@ namespace WorldChat
             json questAds = json::array();
             for (const auto& [id, qa] : g_questAds) questAds.push_back({ { "quest", id }, { "count", qa.count } });
             j = { { "log", log }, { "events", events }, { "met", met }, { "dead", json(g_dead) }, { "whispers", whispers },
-                { "lastWhisperFrom", g_lastWhisperFrom }, { "questAds", questAds } };
+                { "lastWhisperFrom", g_lastWhisperFrom }, { "questAds", questAds }, { "renown", Flare::Save() } };
         }
         const auto text = Util::Dump(j);
         if (!a_intfc->OpenRecord(kRecord, kRecordVersion)) return;
@@ -3526,6 +3995,7 @@ namespace WorldChat
                     if (!l.with.empty()) g_whispers.push_back(std::move(l));
                 }
                 g_lastWhisperFrom = j.value("lastWhisperFrom", std::string{});
+                Flare::Load(j.value("renown", json::object()));
                 g_questAds.clear();
                 for (const auto& q : j.value("questAds", json::array())) {
                     RE::FormID id = q.value("quest", 0u), resolved = 0;
@@ -3552,5 +4022,6 @@ namespace WorldChat
         g_whisperQueue.clear();
         g_lastWhisperFrom.clear();
         g_questAds.clear();
+        Flare::Clear();
     }
 }

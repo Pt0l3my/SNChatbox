@@ -80,6 +80,8 @@ namespace
         std::uint32_t request = 0;
         int saved = 0;
         int queries = 0;
+        json bestIdles;                 // the longest idle list answered so far
+        Clock::time_point requery{};    // when to ask for the idles again (they fill in as Phantasm reads them)
     };
     Session g_s;
     Clock::time_point g_nextLook{};
@@ -92,6 +94,12 @@ namespace
         return std::filesystem::path(buf).parent_path();
     }
     std::filesystem::path Folder() { return GameFolder() / L"Data" / L"PrismaUI" / L"views" / L"SNChatbox" / L"pictures"; }
+    // The menu's previews: a small PNG of each picture (the menu's texture loader is sure of PNG).
+    std::filesystem::path ThumbOf(const std::string& a_file)
+    {
+        auto name = std::filesystem::path(a_file).stem().string() + ".png";
+        return Folder() / L"thumbs" / std::filesystem::path(name);
+    }
     std::filesystem::path IndexPath() { return Folder() / L"index.json"; }
 
     float Num(const char* a_key, float a_default)
@@ -255,6 +263,29 @@ namespace
                     written = static_cast<bool>(out);
                 } catch (...) {}
             }
+            if (written) {   // and its preview for the menu: a quarter the size, each pixel the mean of a block
+                const int f = std::max(1, std::min(a_w, a_h) / 160), tw = a_w / f, th = a_h / f;
+                std::vector<std::uint8_t> thumbPx(static_cast<std::size_t>(tw) * th * 4);
+                for (int y = 0; y < th; ++y) {
+                    for (int x = 0; x < tw; ++x) {
+                        for (int c = 0; c < 4; ++c) {
+                            unsigned sum = 0;
+                            for (int dy = 0; dy < f; ++dy) {
+                                for (int dx = 0; dx < f; ++dx) sum += rgba[(static_cast<std::size_t>(y * f + dy) * a_w + (x * f + dx)) * 4 + c];
+                            }
+                            thumbPx[(static_cast<std::size_t>(y) * tw + x) * 4 + c] = static_cast<std::uint8_t>(sum / (f * f));
+                        }
+                    }
+                }
+                std::vector<std::uint8_t> png;
+                if (stbi_write_png_to_func(put, &png, tw, th, 4, thumbPx.data(), tw * 4)) {
+                    try {
+                        std::filesystem::create_directories(ThumbOf(file).parent_path());
+                        std::ofstream out(ThumbOf(file), std::ios::binary | std::ios::trunc);
+                        out.write(reinterpret_cast<const char*>(png.data()), static_cast<std::streamsize>(png.size()));
+                    } catch (...) {}
+                }
+            }
             if (written) {
                 std::scoped_lock lock(g_mx);
                 auto& p = g_index[key];
@@ -365,8 +396,8 @@ namespace
             }
             if (g_s.step == Step::Opening) {
                 g_s.step = Step::Querying;
-                g_s.deadline = Clock::now() + 10s;
-                g_api->QueryHint(g_s.view, "idles");
+                g_s.deadline = Clock::now() + 14s;
+                g_s.requery = Clock::now() + 1500ms;   // the view's first frames read the NPC's animations
             }
             break;
         case K::Reply:
@@ -377,7 +408,15 @@ namespace
                     g_api->QueryHint(g_s.view, "idles");
                     return;
                 }
-                Plan(reply);
+                // The list fills in as Phantasm reads the NPC's animations: ask again a few times, a second apart,
+                // while it is short, and plan with the longest one.
+                const auto count = reply.value("idles", json::array()).size();
+                if (!g_s.bestIdles.is_object() || count > g_s.bestIdles.value("idles", json::array()).size()) g_s.bestIdles = reply;
+                if (count < 8 && ++g_s.queries < 6) {
+                    g_s.requery = Clock::now() + 1s;
+                    return;
+                }
+                Plan(g_s.bestIdles);
             }
             break;
         case K::Ended:
@@ -467,6 +506,10 @@ namespace Pictures
             Abort("switched off");
             return;
         }
+        if (g_s.step == Step::Querying && g_s.requery != Clock::time_point{} && now >= g_s.requery) {
+            g_s.requery = {};
+            g_api->QueryHint(g_s.view, "idles");
+        }
         switch (g_s.step) {
         case Step::Idle:
             if (!On() || g_catalog.empty() || now < g_nextLook || g_writing.load() > 2) return;
@@ -515,6 +558,10 @@ namespace Pictures
         default:
             break;
         }
+        if (g_s.step == Step::Querying && now > g_s.deadline && g_s.bestIdles.is_object()) {
+            Plan(g_s.bestIdles);   // as many idles as were found
+            return;
+        }
         if (g_s.step != Step::Idle && g_s.step != Step::Closing && now > g_s.deadline) Abort("timed out");
     }
 
@@ -539,6 +586,61 @@ namespace Pictures
             }
         }
         return {};
+    }
+
+    std::vector<std::pair<std::string, std::vector<Pic>>> All()
+    {
+        std::scoped_lock lock(g_mx);
+        std::vector<std::pair<std::string, std::vector<Pic>>> out;
+        for (const auto& [key, p] : g_index) {
+            if (p.pictures.empty()) continue;
+            std::vector<Pic> pics;
+            for (const auto& e : p.pictures) pics.push_back({ e.id, e.file, e.description });
+            out.emplace_back(p.name, std::move(pics));
+        }
+        std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        return out;
+    }
+
+    // A picture's preview for the menu, as the game folder sees it ("Data\\PrismaUI\\...\\thumbs\\x.png"), or the
+    // picture itself for those taken before previews were made; "" when neither is on disk.
+    std::string PathOf(const std::string& a_file)
+    {
+        std::error_code ec;
+        const auto thumb = ThumbOf(a_file), full = Folder() / std::filesystem::path(a_file);
+        auto use = std::filesystem::exists(thumb, ec) ? thumb : full;
+        if (!std::filesystem::exists(use, ec)) return {};
+        auto rel = std::filesystem::relative(use, GameFolder(), ec);
+        return (ec ? use : rel).make_preferred().string();
+    }
+    std::string FolderPath() { return Folder().string(); }
+
+    void ForgetPerson(const std::string& a_name)
+    {
+        std::scoped_lock lock(g_mx);
+        const auto key = Util::Lower(a_name);
+        g_index.erase(key);
+        g_retryAt.erase(key);
+        SaveIndex();
+        logger::info("Pictures: {}'s pictures are forgotten; they are taken again", a_name);
+    }
+
+    void Remove(const std::string& a_name, const std::string& a_id)
+    {
+        std::scoped_lock lock(g_mx);
+        const auto key = Util::Lower(a_name);
+        if (auto it = g_index.find(key); it != g_index.end()) {
+            for (const auto& e : it->second.pictures) {
+                if (e.id != a_id) continue;
+                std::error_code ec;
+                std::filesystem::remove(Folder() / std::filesystem::path(e.file), ec);
+                std::filesystem::remove(ThumbOf(e.file), ec);
+                logger::info("Pictures: {}'s '{}' deleted", a_name, a_id);
+            }
+            std::erase_if(it->second.pictures, [&](const Entry& e) { return e.id == a_id; });
+            g_retryAt[key] = Clock::now() + std::chrono::hours(1);   // not straight back
+            SaveIndex();
+        }
     }
 
     void Forget()

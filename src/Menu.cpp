@@ -55,6 +55,106 @@ namespace
     // label ("One about every") would otherwise be one widget and move together.
     std::string Id(const char* a_label, const char* a_key) { return std::string(a_label) + "###" + a_key; }
 
+    // Each NPC's meme pictures: pick someone, see the pictures with their descriptions, delete one or have them all
+    // taken again.
+    void PictureChecker()
+    {
+        static std::string who;
+        const auto all = Pictures::All();
+        if (all.empty()) {
+            TextDisabled("No pictures yet. They are taken of people of the channel near you, one at a time.");
+            return;
+        }
+        if (!TreeNode("Pictures of each NPC###wcPicChecker")) return;
+        std::size_t count = 0;
+        for (const auto& [name, pics] : all) count += pics.size();
+        TextDisabled("%zu pictures of %zu people, in Data/PrismaUI/views/SNChatbox/pictures (under MO2: overwrite).", count, all.size());
+        const auto* chosen = &all.front();
+        for (const auto& row : all) {
+            if (row.first == who) chosen = &row;
+        }
+        const auto preview = chosen->first + " (" + std::to_string(chosen->second.size()) + ")";
+        SetNextItemWidth(260.0f);
+        if (BeginCombo("Whose###wcPicWho", preview.c_str())) {
+            for (const auto& row : all) {
+                const auto label = row.first + " (" + std::to_string(row.second.size()) + ")";
+                if (Selectable(label.c_str(), &row == chosen)) who = row.first;
+            }
+            EndCombo();
+        }
+        who = chosen->first;
+        SameLine();
+        if (Button("Take theirs again###wcPicRetake")) {
+            Pictures::ForgetPerson(who);
+            TreePop();
+            return;
+        }
+        const float size = 128.0f, avail = GetContentRegionAvail().x;
+        const int perRow = std::max(1, static_cast<int>(avail / (size + 12.0f)));
+        std::string removeId;
+        int col = 0;
+        for (const auto& p : chosen->second) {
+            PushID(p.id.c_str());
+            if (col > 0) SameLine();
+            BeginGroup();
+            const auto path = Pictures::PathOf(p.file);
+            const auto tex = path.empty() ? ImTextureID{} : SKSEMenuFramework::LoadTexture(path, { size, size });
+            if (tex) Image(tex, ImVec2(size, size));
+            else Button(path.empty() ? "missing" : "no preview", ImVec2(size, size));
+            if (IsItemHovered()) SetTooltip("%s\n%s", p.description.c_str(), p.file.c_str());
+            if (SmallButton("Delete")) removeId = p.id;
+            SameLine();
+            TextDisabled("%s", p.id.c_str());
+            EndGroup();
+            PopID();
+            if (++col >= perRow) col = 0;
+        }
+        if (!removeId.empty()) {
+            for (const auto& p : chosen->second) {
+                if (p.id == removeId) SKSEMenuFramework::DisposeTexture(Pictures::PathOf(p.file));
+            }
+            Pictures::Remove(who, removeId);
+        }
+        TreePop();
+    }
+
+    // The player's flare and badges, and who burns brightest in the hum.
+    void FlarePanel()
+    {
+        const auto s = WorldChat::FlareStatus();
+        static constexpr const char* kTier[] = { "none yet", "Kindled", "Resonant", "Aetherium" };
+        const int tier = std::clamp(s.value("tier", 0), 0, 3);
+        Text("Your flare: %s", kTier[tier]);
+        SameLine();
+        TextDisabled("(renown %d + standing %d%s)", s.value("renown", 0), s.value("standing", 0),
+            s.value("next", 0) > 0 ? (", next tier at " + std::to_string(s.value("next", 0))).c_str() : ", the highest");
+        std::string badges;
+        for (const auto& b : s.value("badges", json::array())) badges += (badges.empty() ? "" : ", ") + b.get<std::string>();
+        Text("Your badges: %s", badges.empty() ? "none (join a guild, a court or an order)" : badges.c_str());
+        const auto top = s.value("top", json::array());
+        if (top.empty() || !TreeNode("Most renowned###wcFlareTop")) return;
+        if (BeginTable("##wcFlareTable", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp)) {
+            TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch, 1.6f);
+            TableSetupColumn("Flare", ImGuiTableColumnFlags_WidthStretch, 0.8f);
+            TableSetupColumn("Renown", ImGuiTableColumnFlags_WidthStretch, 0.6f);
+            TableSetupColumn("Badge", ImGuiTableColumnFlags_WidthStretch, 1.2f);
+            TableHeadersRow();
+            for (const auto& r : top) {
+                TableNextRow();
+                TableNextColumn();
+                TextUnformatted(r.value("name", std::string{}).c_str());
+                TableNextColumn();
+                TextUnformatted(r.value("tier", std::string{}).c_str());
+                TableNextColumn();
+                Text("%d", r.value("renown", 0) + r.value("standing", 0));
+                TableNextColumn();
+                TextUnformatted(r.value("badge", std::string{}).c_str());
+            }
+            EndTable();
+        }
+        TreePop();
+    }
+
     void Toggle(const json& a_v, const char* a_key, const char* a_label, const char* a_tip)
     {
         bool on = a_v.value(a_key, false);
@@ -431,6 +531,22 @@ namespace
         Slider(v, "wcPictureChance", "Offered in", 0.0f, 100.0f, "%.0f%% of turns", true,
             "How often the writers of a turn are offered their pictures; they post one only if it fits, at most one a turn.");
         if (Button("Take them all again")) Pictures::Forget();
+        EndDisabled();
+        PictureChecker();
+
+        SeparatorText("Flare and badges");
+        Toggle(v, "wcBadges", "Badges",
+            "A guild's, court's or order's sigil beside its members' names, as a Discord server tag: COMP for the "
+            "Companions, CoW for the College, WHRN for Whiterun's court, SONS for the Stormcloaks... Secret guilds (the "
+            "Thieves Guild, the Dark Brotherhood) show theirs only to a fellow member. Yours come from the factions you join.");
+        Toggle(v, "wcFlare", "Flare",
+            "Renown in the hum makes a name burn brighter, like Discord's Nitro name effects, but earned, never bought: "
+            "Kindled glows, Resonant pulses and wakes ten Dwemer glyphs only its owner can send, Aetherium blazes in "
+            "Aetherium blue with a spark. Renown comes from posting, being named, news about you, a Prince or a Divine "
+            "speaking of you, quests and dragon souls; jarls, leaders and legends start higher. Kept with each save.");
+        BeginDisabled(!v.value("wcFlare", true));
+        Toggle(v, "wcFlareNotices", "Say when a flare rises", "A yellow Network line: \"Lydia's resonator now burns with a Kindled flare.\" At most one every 90 seconds.");
+        FlarePanel();
         EndDisabled();
 
         SeparatorText("The network in the world");

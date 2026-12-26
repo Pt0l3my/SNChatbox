@@ -51,6 +51,7 @@ namespace
             SkyNet::Init();
             WorldChat::Init();
             Pictures::Init();
+            Flare::Init();
             FMR::Init();
             FMR::ApplySettings();
             Immersion::Init();

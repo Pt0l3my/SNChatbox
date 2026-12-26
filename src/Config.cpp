@@ -69,6 +69,9 @@ namespace
             { "wcLocals", 1 },                // merchants, trainers, services: 0 none, 1 of the player's hold, 2 all Skyrim
             { "wcAscii", true },
             { "wcTitles", true },
+            { "wcFlare", true },              // renown tiers: names flare in the hum (Kindled, Resonant, Aetherium)
+            { "wcFlareNotices", true },       // the Network says when someone's flare rises
+            { "wcBadges", true },             // faction badges beside names
             { "wcPictures", true },           // meme pictures (taken with Phantasm), posted now and then
             { "wcPictureCount", 12 },         // pictures each NPC gets
             { "wcPictureChance", 25 },        // % of turns whose writers are offered their pictures             // a title in front of a name in the box: Jarl Balgruuf the Greater

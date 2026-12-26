@@ -984,8 +984,7 @@
    "expression": "neutral",
    "lighting": "studio",
    "idle": [
-    "bored",
-    "idle"
+    "bored"
    ],
    "say": "{name} looking bored out of their mind",
    "use": "nothing happens, a dull talk"

@@ -143,7 +143,7 @@ check("no picked writers in a whisper", ctx(speakers=["Klimmek"], trigger={"kind
       absent=["This time the messages come from"])
 check("hashtags", ctx(styles={"hashtags": True}), want=["\n## Hashtags\nNow and then, not in every message, a hashtag meme", "#ulfricsucks"])
 check("no hashtags", ctx(styles={"hashtags": False}), absent=["## Hashtags"])
-check("emojis: emphasis only", ctx(), want=["\n## Emojis\nAn emoji is for emphasis, never decoration: it stands next to the word or the feeling it stresses, wherever that is in the message",
+check("emojis: emphasis only", ctx(), want=["\n## Emojis\nAn emoji is for emphasis, never decoration: it stands right after the word or the feeling it stresses, wherever that is in the message",
       "no two messages in a row end with one, and no pair of emojis tacked on at the end. The proud, the stiff and the old rarely use them. Ordinary ones (", ":sweetroll: ("])
 check("party and nearby", ctx(party=["Lydia", "Mjoll the Lioness"], nearby=["Hulda", "Ysolda"]),
       want=["Travelling with Dragonborn right now, together in the same place: Lydia, Mjoll the Lioness. They are side by side on the road",
@@ -168,6 +168,14 @@ check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug
       want=["\nMeme pictures of themselves that they could post:\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\nAt most one of them posts a picture this turn",
             "the writer's message is [pic:id] followed by a short meme caption"])
 check("no pictures offered", ctx(), absent=["Meme pictures of themselves"])
+FLARE_EMO = [{"code": "aetherium", "meaning": "an Aetherium shard: pride, triumph"}, {"code": "cog", "meaning": "a Dwemer cog: work, cleverness"}]
+check("flare with glyphs", ctx(flare=[{"name": "Balgruuf the Greater", "tier": "Aetherium"}, {"name": "Dragonborn", "tier": "Kindled"}],
+      flared=["Balgruuf the Greater"], flare_emojis=FLARE_EMO),
+      want=["\nFlare (renown that makes a name burn in the hum, Kindled, Resonant or Aetherium): Balgruuf the Greater (Aetherium), Dragonborn (Kindled). It is earned",
+            "\nOnly Balgruuf the Greater can send the Dwemer glyphs, written exactly as the code between colons: :aetherium: (an Aetherium shard: pride, triumph), :cog: (a Dwemer cog: work, cleverness). They are rare"])
+check("flare without glyphs", ctx(flare=[{"name": "Dragonborn", "tier": "Kindled"}], flared=[], flare_emojis=[]),
+      want=["Flare (renown that makes a name burn in the hum", "Dragonborn (Kindled)"], absent=["can send the Dwemer glyphs"])
+check("no flare", ctx(), absent=["Flare (renown", "can send the Dwemer glyphs"])
 check("mentions", ctx(), want=["- @Name means \"I am talking to you\". To answer someone in particular, in public, a message can start with @ and the name of the one it answers, as in the list (@Ulfric Stormcloak ...), or @Dragonborn for Dragonborn. Answering what someone said about another person, @ the one who said it, not the one it is about: talk about others by name, without @. Most messages need no @ at all, and several in a row never start with the same @Name."])
 check("text faces", ctx(styles={"ascii": True}), want=["\n## Text faces\n", "¯\\_(ツ)_/¯ (shrug)", "(╯°□°)╯︵ ┻━┻", "ಠ_ಠ", ":sweetroll:"])
 check("text faces, no emojis", ctx(styles={"ascii": True, "emoji": False}), want=["No emojis.", "## Text faces"], absent=[":sweetroll:"])
@@ -180,12 +188,28 @@ check("no lore", ctx(network={"aware": True, "lore": False}), absent=["Dwemer re
 check("no profiles, no followers", ctx(profiles=[], followers=[]), absent=["## How some of them speak"], want=["none right now"])
 
 # The Skyrim emojis the prompt offers are the ones the page draws.
-page_codes = set(re.findall(r"^\s+([a-z]+): '<svg", PAGE[PAGE.index("var SKYRIM_EMOJI"):], re.M))
+_sky = PAGE[PAGE.index("var SKYRIM_EMOJI"):]
+page_codes = set(re.findall(r"^\s+([a-z]+): '<svg", _sky[:_sky.index("\n  };")], re.M))
 dll_codes = {c for c, _ in emojis}
 if dll_codes == page_codes and len(dll_codes) >= 12: passed += 1
 else:
     failed += 1
     print("FAIL emoji lists differ: DLL only", sorted(dll_codes - page_codes), "page only", sorted(page_codes - dll_codes))
+# The flare glyphs and the badge sigils: the plugin's lists and the page's drawings agree.
+_src = open(os.path.join(ROOT, "src", "WorldChat.cpp"), encoding="utf-8").read()
+_fl = _src[_src.index("kFlareEmojis[] = {"):]
+dll_flare = set(re.findall(r'"([a-z]+)"', _fl[:_fl.index("};")]))
+_pf = PAGE[PAGE.index("var FLARE_EMOJI"):]
+page_flare = set(re.findall(r"^\s+([a-z]+): '<svg", _pf[:_pf.index("\n  };")], re.M))
+_fsrc = open(os.path.join(ROOT, "src", "Flare.cpp"), encoding="utf-8").read()
+dll_badges = set(re.findall(r'^\s+\{ "([a-z]+)", "[^"]+", "[A-Za-z]+", (?:true|false),', _fsrc, re.M))
+_pb = PAGE[PAGE.index("var BADGE_ICON"):]
+page_badges = set(re.findall(r"^\s+([a-z]+): '<svg", _pb[:_pb.index("\n  };")], re.M))
+for what, a, b in (("flare glyphs", dll_flare, page_flare), ("badge sigils", dll_badges, page_badges)):
+    if a == b and len(a) >= 10: passed += 1
+    else:
+        failed += 1
+        print("FAIL", what, "differ: DLL only", sorted(a - b), "page only", sorted(b - a))
 
 SETTINGS = open(os.path.join(ROOT, "dist", "SKSE", "Plugins", "SkyrimNet", "external", "community.snchatbox", "settings",
                              "SNChatbox.yaml"), encoding="utf-8").read()

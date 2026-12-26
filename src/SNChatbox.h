@@ -190,6 +190,7 @@ namespace WorldChat
         std::string name, role, group;
     };
     std::vector<RosterRow> Roster();                 // as of the last rebuild; any thread
+    json FlareStatus();                              // the player's flare and badges, the most renowned (for the menu)
     std::vector<std::string> Dead();
     std::string MenuNote();
     void Add(const std::string& name);
@@ -217,6 +218,33 @@ namespace Pictures
     std::string Describe(const std::string& file);   // what a picture shows
     void Forget();                                   // every NPC's pictures are taken again
     std::string Status();                            // for the menu
+    std::vector<std::pair<std::string, std::vector<Pic>>> All();   // everyone with pictures, by name
+    std::string PathOf(const std::string& file);     // a picture's full path on disk
+    std::string FolderPath();                        // the pictures folder
+    void ForgetPerson(const std::string& name);      // one NPC's pictures are taken again
+    void Remove(const std::string& name, const std::string& id);   // one picture out
+}
+
+namespace Flare
+{
+    // Standing in the world chat (Flare.cpp): name colours kept for good, faction badges, renown tiers.
+    void Init();                                          // kDataLoaded: the kept colours
+    std::string ColorOf(const std::string& name);         // the name's colour, chosen once and kept
+    void SaveColorsIfDue(bool now);
+    std::string BadgeOf(const std::string& name, const std::string& role, const std::string& group, RE::FormID base);   // game thread
+    std::vector<std::string> PlayerBadges();              // game thread
+    json BadgeCatalog();                                  // id -> {label, color}
+    void AddRenown(const std::string& name, int points, int standing);   // "" = the player
+    int Renown(const std::string& name);
+    int Tier(int points);                                 // 0 none, 1 Kindled, 2 Resonant, 3 Aetherium
+    const char* TierName(int tier);
+    int NextNeed(int points);                             // renown + standing needed for the next tier (0 at the top)
+    std::optional<std::pair<std::string, int>> TakeTierUp();
+    std::vector<std::pair<std::string, int>> Top(std::size_t max);
+    json Save();
+    void Load(const json& renown);
+    void Clear();
+    void Know(const std::string& name, int tier);
 }
 
 namespace Input

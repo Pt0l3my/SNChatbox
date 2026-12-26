@@ -206,8 +206,10 @@ and the answer, shown a little faded. **A whisper about every** (6 minutes) sets
 you. Whispers become memories of those who whispered (with **Memories** on).
 
 **Asking someone to message the chat.** With **They message the chat when asked** on (the default), SkyrimNet's
-action list gets `SNChatbox_WorldChat`: ask someone in a talk to message someone ("tell your mother how you are") or to
-post in World, and they do it, in their own words, through SkyrimNet's action system (needs SkyrimNet's actions on).
+action list gets **message world chat** (`MessageWorldChat`, offered on dialogue like SkyrimNet's own "deliver message"):
+ask someone in a talk to message someone ("tell your mother how you are") or to post in World, and they do it, in their
+own words, through SkyrimNet's action system (needs SkyrimNet's actions on). Before 1.10.0 it was registered as
+`SNChatbox_WorldChat` with no event types, and never reached the dialogue model's action list.
 A whisper to an NPC gets an answer from that NPC a little later. Whispers you asked for always show, even with **See
 NPCs whisper to each other** off.
 
@@ -221,12 +223,51 @@ in**), a turn's writers are told which of their pictures they could post, and on
 a caption of their own: `[Chat] [Nazeem]:` and the picture, caption in meme letters; click it to see it large. They do
 this from anywhere, far away included. Only poses an NPC can play are taken (found by words in their idles' names), a
 picture is not posted twice by its owner within 40 lines, and the model sees a posted picture as what it shows.
-**Take them all again** forgets every picture so they are taken anew (after new outfits, say). Without Phantasm
+**Take them all again** forgets every picture so they are taken anew (after new outfits, say). **Pictures of each NPC**
+in the menu shows everyone with pictures: pick a name to see their pictures (hover one for its description), delete
+one, or have theirs taken again. The menu shows a small PNG copy of each (`pictures/thumbs`); pictures taken before
+1.10.0 have none and show their JPEG, or "no preview". Without Phantasm
 nothing is taken, and pictures already saved are still posted. The catalog can be edited: ids, poses (words in idle
 names, or `file:<animation path>`), expressions (neutral, happy, sad, angry, afraid, surprised, puzzled, disgusted),
 lights (studio, daylight, hearth, torchlight, moonlight, here) and the descriptions.
 
-**The name menu.** Right-click a name for Whisper, Who Is (their role and group), Mention (`@Name ` into your line)
+**Name colours.** Each name keeps one colour for good: the first time a name is seen its colour is chosen and saved in
+`SKSE/Plugins/SNChatbox/people.json`, and the box uses it everywhere (the name, @mentions, the name menu), in every
+save and every version. Edit a `color` there to give someone another.
+
+**Badges.** Like a Discord server tag beside a name, members of a guild, a court or an order carry its badge: a sigil
+and a short tag in its colour (COMP the Companions, CoW the College of Winterhold, TG the Thieves Guild, DB the Dark
+Brotherhood, BARD the Bards College, LGN the Legion, SONS the Stormcloaks, THLM the Thalmor, DAWN the Dawnguard, VOLK
+the Volkihar, GREY the Greybeards, BLDS the Blades, FRSW the Forsworn, VIGL the Vigilants, SLVH the Silver Hand, EEC,
+the Silver-Blood, Black-Briar, Battle-Born and Gray-Mane families, the Skaal, Telvanni, Redoran, the Psijics, the Orc
+strongholds, each hold's court, and the Princes and the Nine). They come from the NPC's factions, their role (a jarl's
+court) and a list of the notable members. In the lore, each order tunes its sigil into its members' resonators, so a
+badge cannot be claimed, only given. The Thieves Guild and the Dark Brotherhood show theirs only to fellow members: you
+see them once you are one. Yours come from the factions you are in (up to three; the first shows). Hover a badge for its
+name; Who Is names it. Switch: **Badges**.
+
+**Flare.** Discord's Nitro name effects, earned instead of bought: renown in the hum makes a name burn brighter, in three
+tiers. **Kindled** glows, **Resonant** pulses and wakes ten Dwemer glyphs (an Aetherium shard, a resonator, a cog, a
+tonal wave, a centurion, a lexicon, Aetherium fire, a Blackreach mushroom, a glyph, a flaring gem) that only a Resonant
+or Aetherium writer can send, and **Aetherium** pulses in Aetherium blue with a spark. Renown comes from what happens in
+the hum: a post (+1), being named in one (+2), news about you (+3), a Prince or a Divine speaking of you (+5), and for
+you also quests (+2 a stage, +5 done) and dragon souls (+8). Standing counts too: jarls and kings start at 40, leaders
+and generals 30, legends 20, courts 15, guild and notable people 10, you twice your level. Tiers at 30, 90 and 250.
+When a flare rises the Network says so in yellow ("Lydia's resonator now burns with a Kindled flare.", at most one in
+90 seconds, switch **Say when a flare rises**). Renown is kept with each save. The prompt tells the model whose flare
+burns and who may send the glyphs (the plugin takes glyphs out of anyone else's message), and the lore entry explains
+it all in Dwemer terms. Your glyphs are in the emoji picker's **Flare** tab, locked until your flare is Resonant. The
+menu's **Flare and badges** section shows your flare, renown and badges, and the most renowned. Switch: **Flare**.
+
+**Emojis where they belong.** Models hang one or two emojis on the end of most messages however they are told. The
+plugin takes the model's emoji as a hint of which one and places it: about one message in three keeps one; an emoji of
+a thing goes right after the sentence or the word that names it ("WTS Block training 🛡️ 500 gold", "I'll pay a premium
+💰 for ebony"), and one the message never names is left out; a face or a gesture goes before the message (after the
+@name) or after the sentence it reacts to, and at the end only now and then, never at the end of two posts in a row. Two
+different emojis become one; three of the same laugh stay once a turn. A short message ("lmao 💀") keeps its emoji where
+it is. News and Network lines have none.
+
+**The name menu.** Right-click a name for Whisper, Who Is (their role, group, badge and flare), Mention (`@Name ` into your line)
 and Ignore or Unignore. Shift+click a name to whisper them. Ignoring takes them out of the channel ("Name is now being ignored.") and puts
 them on the Taken out or ignored list in the in-game menu.
 
@@ -347,6 +388,7 @@ switched off.
 | `wcWow`, `wcBrainrot`, `wcEmoji`, `wcAscii`, `wcHashtags` | true, false, true, true, true | How they write (`wcAscii`: text faces) |
 | `wcTitles` | true | A title in front of a name in World: Jarl Balgruuf the Greater |
 | `wcPictures`, `wcPictureCount`, `wcPictureChance` | true, 12, 25 | Meme pictures (with Phantasm); pictures each NPC gets; % of turns whose writers are offered theirs |
+| `wcBadges`, `wcFlare`, `wcFlareNotices` | true | Badges beside names; flare tiers; a Network line when a flare rises |
 | `wcRemember`, `wcAware`, `wcLore` | true | Memories, world knowledge, the lore reason |
 | `wcCourts`, `wcFactions`, `wcNotables`, `wcLegends`, `wcDivines`, `wcFollowers`, `wcMet`, `wcQuestGivers` | true | Who is in it |
 | `wcLocals` | 1 | Merchants, trainers and services in the channel: 0 none, 1 of your hold, 2 all of Skyrim |

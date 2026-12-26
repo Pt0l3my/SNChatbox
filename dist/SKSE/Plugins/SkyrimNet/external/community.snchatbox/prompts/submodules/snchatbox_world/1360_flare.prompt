@@ -1,0 +1,9 @@
+{# SNChatbox World chat, user block: flare (renown in the hum) of this turn's writers and the player, and the Dwemer
+   glyphs only a Resonant or Aetherium flare can send (wcFlare). The box draws the glyphs from their :code:. #}
+{% if render_mode == "user" and length(default(flare, [])) > 0 %}
+
+Flare (renown that makes a name burn in the hum, Kindled, Resonant or Aetherium): {% for f in flare %}{{ f.name }}{{ " (" }}{{ f.tier }}{{ ")" }}{% if not loop.is_last %}{{ ", " }}{% endif %}{% endfor %}. It is earned by renown and standing, never bought. Nobody keeps talking about it; now and then someone is proud of theirs, envies another's or teases about it.
+{% if length(default(flared, [])) > 0 and length(default(flare_emojis, [])) > 0 %}
+Only {{ join(flared, ", ") }} can send the Dwemer glyphs, written exactly as the code between colons: {% for e in flare_emojis %}:{{ e.code }}: ({{ e.meaning }}){% if not loop.is_last %}{{ ", " }}{% endif %}{% endfor %}. They are rare and count as their emoji: at most one in a message, and only when it stresses something.
+{% endif %}
+{% endif %}
