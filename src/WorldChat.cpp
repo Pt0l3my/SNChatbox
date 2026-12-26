@@ -2216,7 +2216,7 @@ namespace
             }
             const auto name = Util::GameText(loc->GetName());
             logger::info("World chat: deed: {} cleared", name);
-            std::thread([name]() { TellPartyDeed("cleared " + name, 3, 2); }).detach();
+            Util::Spawn("WorldChat.cpp:2219 worker", [name]() { TellPartyDeed("cleared " + name, 3, 2); });
             return RE::BSEventNotifyControl::kContinue;
         }
     };
@@ -2664,8 +2664,9 @@ namespace
         json whispers = json::array();
         if (!a_to.empty()) {
             // Yours with that person; for two NPCs whispering, theirs with each other.
-            const bool between = a_kind == "npcwhisper" && a_ad.value("between", false);
-            const auto other = Util::Lower(a_ad.value("target", std::string{}));
+            // A player's whisper has no ad (its recipient is a_to): reading ad.target on it crashed 1.12.0 and 1.13.0.
+            const bool between = a_kind == "npcwhisper" && Util::JBool(a_ad, "between");
+            const auto other = between ? Util::Lower(Util::JStr(a_ad, "target")) : std::string{};
             std::vector<const Line*> with;
             for (const auto& w : g_whispers) {
                 if (between) {
@@ -2688,9 +2689,9 @@ namespace
         std::vector<std::string> out;
         if (const auto k = a_ctx["trigger"].value("kind", std::string{}); k == "whisper" || k == "ad" || k == "divine") return { a_ctx["trigger"].value("to", std::string{}) };
         if (a_ctx["trigger"].value("kind", std::string{}) == "npcwhisper") {   // the one who whispers, and the one whispered to if an NPC
-            const auto& ad = a_ctx["trigger"]["ad"];
-            std::vector<std::string> both{ a_ctx["trigger"].value("to", std::string{}) };
-            if (ad.value("between", false)) both.push_back(ad.value("target", std::string{}));
+            const json ad = a_ctx["trigger"].contains("ad") ? a_ctx["trigger"]["ad"] : json::object();
+            std::vector<std::string> both{ Util::JStr(a_ctx["trigger"], "to") };
+            if (Util::JBool(ad, "between")) both.push_back(Util::JStr(ad, "target"));
             return both;
         }
         if (const auto speakers = a_ctx.value("speakers", json::array()); !speakers.empty()) {   // those who write, not the Princes
@@ -2737,11 +2738,16 @@ namespace
     std::optional<std::pair<std::uint64_t, std::uint32_t>> FindActor(const std::string& a_name)
     {
         if (!PublicSearchActors) return std::nullopt;
+        // Names compared without case and with typographic apostrophes as plain ones ("Dro’marash" = "Dro'marash").
+        const auto key = [](std::string n) {
+            for (std::size_t p; (p = n.find("\xE2\x80\x99")) != std::string::npos;) n.replace(p, 3, "'");
+            return Util::Lower(n);
+        };
         try {
             const auto res = json::parse(PublicSearchActors(a_name.c_str(), 5));
             for (const auto& a : res) {
-                if (a.value("isPlayer", false)) continue;
-                if (Util::Lower(a.value("name", std::string{})) != Util::Lower(a_name)) continue;
+                if (!a.is_object() || a.value("isPlayer", false)) continue;
+                if (key(Util::JStr(a, "name")) != key(a_name)) continue;
                 return std::make_pair(U64(a, "uuid"), static_cast<std::uint32_t>(U64(a, "formId")));
             }
         } catch (...) {}
@@ -2756,14 +2762,14 @@ namespace
         if (!Flag("wcRemember") || !PublicAddMemory) return;
         std::string answer;
         for (const auto& l : a_lines) answer += (answer.empty() ? "" : " ") + l.text;
-        std::thread([to = a_to, asked = a_asked, answer = std::move(answer)]() {
+        Util::Spawn("WorldChat.cpp:2760 worker", [to = a_to, asked = a_asked, answer = std::move(answer)]() {
             const auto found = FindActor(to);
             if (!found || !found->second) return;
             const auto text = Util::PlayerName() + " whispered to me through the world chat: \"" + asked +
                               "\"\nI whispered back: \"" + answer + "\"";
             const auto id = PublicAddMemory(found->second, text.c_str(), 0.35f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]");
             logger::info("World chat: the whisper with {} {} ({} chars of answer)", to, id > 0 ? "is remembered" : "was not stored", answer.size());
-        }).detach();
+        });
     }
 
     void ScheduleAmbient();
@@ -2806,7 +2812,7 @@ namespace
     void RememberNpcWhisper(const std::vector<Line>& a_lines)
     {
         if (!Flag("wcRemember") || !PublicAddMemory || a_lines.empty()) return;
-        std::thread([lines = a_lines]() {
+        Util::Spawn("WorldChat.cpp:2810 worker", [lines = a_lines]() {
             const auto player = Util::PlayerName();
             std::string text;
             std::set<std::string> owners;
@@ -2820,13 +2826,17 @@ namespace
             std::string who;
             for (const auto& name : owners) {
                 const auto found = FindActor(name);
-                const bool ok = found && found->second &&
-                                PublicAddMemory(found->second, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]") > 0;
+                std::string why;   // why a memory was not stored, for the log
+                bool ok = false;
+                if (!found) why = "SkyrimNet's actor search has no one of that exact name";
+                else if (!found->second) why = "SkyrimNet gave no form id";
+                else if (const int id = PublicAddMemory(found->second, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\",\"whisper\"]", "[]"); id > 0) ok = true;
+                else why = std::format("SkyrimNet refused the memory (answer {})", id);
                 if (ok) ++stored;
-                who += (who.empty() ? "" : ", ") + name + (ok ? "" : " (not stored)");
+                who += (who.empty() ? "" : ", ") + name + (ok ? "" : " (not stored: " + why + ")");
             }
             logger::info("World chat: the whisper is remembered by {} of {}: {}", stored, owners.size(), who);
-        }).detach();
+        });
     }
 
     // Signs that World chat's LLM row runs at temperature 0 (the same ad back word for word, a turn that repeats until
@@ -2864,7 +2874,8 @@ namespace
 
     void Send(json a_ctx, std::string a_kind)
     {
-        std::thread([ctx = std::move(a_ctx), kind = std::move(a_kind)]() mutable {
+        Util::Spawn("World chat turn", [ctx = std::move(a_ctx), kind = std::move(a_kind)]() mutable {
+            try {
             json profiles = json::array();
             for (const auto& name : FocusNames(ctx)) {
                 if (const auto found = FindActor(name); found && found->first) {
@@ -2903,6 +2914,7 @@ namespace
             }
             const bool queued = PublicSendCustomPromptToLLM(kPrompt, variant.c_str(), Util::Dump(ctx).c_str(),
                 [maxLines, kind, whisper, ad, news, divine, npcWhisper, between, answer, adInfo, to, asked, about, writers, chatIds](const char* a_response, int a_success) {
+                    try {   // SkyrimNet's thread: an exception here would end the game, and the turn would never finish
                     const std::string text = a_response ? a_response : "";
                     if (!a_success) {
                         logger::warn("World chat: the {} turn failed: {}", kind, text.substr(0, 300));
@@ -2987,16 +2999,31 @@ namespace
                         if (!whisper && !npcWhisper) g_lastKind = kind;
                     }
                     Finish(true);
+                    } catch (const std::exception& e) {
+                        logger::error("World chat: the {} turn's answer could not be used: {}", kind, e.what());
+                        Finish(false);
+                    } catch (...) {
+                        logger::error("World chat: the {} turn's answer could not be used", kind);
+                        Finish(false);
+                    }
                 });
             if (!queued) {
                 logger::warn("World chat: SkyrimNet did not take the {} turn (is the template '{}' installed?)", kind, kPrompt);
                 Finish(false);
             }
-        }).detach();
+            } catch (const std::exception& e) {   // the turn never reached SkyrimNet: free the channel for the next one
+                logger::error("World chat: the {} turn could not be sent: {}", kind, e.what());
+                Finish(false);
+            } catch (...) {
+                logger::error("World chat: the {} turn could not be sent", kind);
+                Finish(false);
+            }
+        });
     }
 
-    void StartTurn(const std::string& a_kind, const std::string& a_text, const std::string& a_to = {}, const json& a_ad = {})
+    void StartTurn(const std::string& a_kind, const std::string& a_text, const std::string& a_to = {}, const json& a_adIn = json::object())
     {
+        const json a_ad = a_adIn.is_object() ? a_adIn : json::object();   // always an object: the prompt and the code read its fields
         RebuildRoster();
         {
             std::scoped_lock lock(g_lock);
@@ -3005,8 +3032,15 @@ namespace
                 return;
             }
         }
+        json ctx;
+        try {
+            ctx = BuildContext(a_kind, a_text, a_to, a_ad);
+        } catch (const std::exception& ex) {   // 1.12.0 and 1.13.0 ended the game here on a player's whisper
+            logger::error("World chat: the {} turn could not be prepared: {}", a_kind, ex.what());
+            return;
+        }
         g_busy = true;
-        Send(BuildContext(a_kind, a_text, a_to, a_ad), a_kind);
+        Send(std::move(ctx), a_kind);
     }
 
     // ---- memories and world knowledge --------------------------------------------------------------------------
@@ -3022,7 +3056,7 @@ namespace
             for (const auto& f : g_followers) followerRefs.push_back(f.ref);
         }
         if (!Flag("wcRemember") || !PublicAddMemory) return;
-        std::thread([burst = std::move(burst), followerRefs = std::move(followerRefs)]() {
+        Util::Spawn("WorldChat.cpp:3027 worker", [burst = std::move(burst), followerRefs = std::move(followerRefs)]() {
             std::string text = "In the world chat:";
             const auto start = burst.size() > 10 ? burst.size() - 10 : 0;
             std::set<std::string> speakers;
@@ -3039,7 +3073,7 @@ namespace
                 if (id && PublicAddMemory(id, text.c_str(), 0.3f, "EXPERIENCE", "", "", "[\"world_chat\"]", "[]") > 0) ++stored;
             }
             logger::info("World chat: remembered by {} of {} ({} line(s))", stored, owners.size(), burst.size() - start);
-        }).detach();
+        });
     }
 
     // wcAware / wcLore as SkyrimNet world knowledge, found again by display name. Worker thread.
@@ -3048,7 +3082,7 @@ namespace
     void EnsureKnowledge()
     {
         if (!PublicGetWorldKnowledge || !PublicAddWorldKnowledge || !PublicRemoveWorldKnowledge) return;
-        std::thread([]() {
+        Util::Spawn("WorldChat.cpp:3053 worker", []() {
             std::scoped_lock knowledge(g_knowledgeLock);
             for (int i = 0; i < 60 && PublicIsMemorySystemReady && !PublicIsMemorySystemReady(); ++i) std::this_thread::sleep_for(1s);
             const bool on = On() && Available();
@@ -3122,7 +3156,7 @@ namespace
             logger::debug("World chat: SkyrimNet lists {} world knowledge entries, {} of them World chat's", list.size(), ourCount);
             sync(kAwareName, kAware, true, aware, { "Across Skyrim, its notable people", "Skyrim's notable people (jarls", "Skyrim has a world chat" });
             sync(kLoreName, kLore, false, lore, { "The world chat runs" });
-        }).detach();
+        });
     }
 
     // After a load: members already dead in this game (killed before World chat was installed, or while it was off)
@@ -3138,7 +3172,7 @@ namespace
             }
             for (const auto& m : g_met) names.push_back(m.name);
         }
-        std::thread([names = std::move(names)]() {
+        Util::Spawn("WorldChat.cpp:3143 worker", [names = std::move(names)]() {
             for (int i = 0; i < 60 && PublicIsMemorySystemReady && !PublicIsMemorySystemReady(); ++i) std::this_thread::sleep_for(1s);
             std::vector<std::pair<std::string, std::uint32_t>> found;
             for (const auto& name : names) {
@@ -3156,7 +3190,7 @@ namespace
                 if (dead) logger::info("World chat: {} member(s) already dead in this game left the channel", dead);
                 RebuildRoster();
             });
-        }).detach();
+        });
     }
 
     // ---- world events ------------------------------------------------------------------------------------------
@@ -3385,14 +3419,14 @@ namespace
             }
         }
         if (audience.empty() || !PublicRegisterEvent) return;
-        std::thread([data = std::move(data), audience = std::move(audience)]() {
+        Util::Spawn("WorldChat.cpp:3390 worker", [data = std::move(data), audience = std::move(audience)]() {
             const bool own = g_seenType.load();
             const auto content = Util::Dump(json{ { own ? "data" : "line", data } });
             const int id = PublicRegisterEvent(own ? kSeenEvent : "persistent_generic", content.c_str(), 0x14, 0, audience.data(),
                 static_cast<std::uint32_t>(audience.size()));
             logger::info("World chat: {} follower(s) saw the world chat ({} line(s)){}", audience.size(),
                 std::count(data.begin(), data.end(), '\n') + 1, id ? "" : "; SkyrimNet stored nothing");
-        }).detach();
+        });
     }
 
     // ---- Saying it out loud ------------------------------------------------------------------------------------------
@@ -3468,12 +3502,12 @@ namespace
             }
             g_lastCue = now;
         }
-        std::thread([text = std::move(text), speaker, target]() {
+        Util::Spawn("WorldChat.cpp:3473 worker", [text = std::move(text), speaker, target]() {
             const auto content = Util::Dump(json{ { "data", text } });
             const std::uint32_t audience[] = { speaker };
             PublicRegisterEvent(kCueEvent, content.c_str(), speaker, target, audience, 1);
             logger::info("World chat: a post comes up in talk ({:08X}{})", speaker, target ? std::format(" to {:08X}", target) : std::string{});
-        }).detach();
+        });
     }
 
     // ---- The world chat action ---------------------------------------------------------------------------------------
@@ -3652,7 +3686,9 @@ namespace
                     if (!actor || actor->IsPlayerRef()) return false;
                     json p;
                     try { p = json::parse(a_params ? a_params : "{}"); } catch (...) { return false; }
-                    return AskedPost(actor, p);
+                    bool ok = false;
+                    Util::Safely("The MessageWorldChat action", [&] { ok = AskedPost(actor, p); });
+                    return ok;
                 });
             // The speaker's own pictures as the action's picture choices: {{ snchatbox_pictures(npc.UUID) }}.
             const bool pics = PublicRegisterDecoratorArgs && PublicRegisterDecoratorArgs("snchatbox_pictures",
@@ -3690,7 +3726,9 @@ namespace
             [](RE::Actor* a_actor, std::string a_params) {
                 json p;
                 try { p = json::parse(a_params); } catch (...) { return false; }
-                return AskedPost(a_actor, p);
+                bool ok = false;
+                Util::Safely("The MessageWorldChat action", [&] { ok = AskedPost(a_actor, p); });
+                return ok;
             },
             // No tags: SkyrimNet reads a tag as one of its own tag groups, and an unknown one ("world_chat" before 1.11.0)
             // made the action ineligible for everyone ("Tag 'world_chat' not found in ActionLibrary").
@@ -3962,7 +4000,7 @@ namespace
         }
         if (readers.empty()) return;
         g_reacting = true;
-        std::thread([ctx = std::move(ctx), ids = std::move(ids), readers = std::move(readers)]() {
+        Util::Spawn("WorldChat.cpp:3967 worker", [ctx = std::move(ctx), ids = std::move(ids), readers = std::move(readers)]() {
             const auto variantValue = Config::Get("wcVariant");
             auto variant = variantValue.is_string() ? Util::Trim(variantValue.get<std::string>()) : std::string{};
             if (variant.empty()) variant = kVariant;
@@ -4010,7 +4048,7 @@ namespace
                 logger::warn("World chat: SkyrimNet did not take the reactions turn (is the template '{}' installed?)", kReactPrompt);
                 g_reacting = false;
             }
-        }).detach();
+        });
     }
 
     // ---- the clock ---------------------------------------------------------------------------------------------
@@ -5034,12 +5072,12 @@ namespace WorldChat
         } else {
             RegisterCallbacks();
         }
-        std::thread([]() {
+        Util::Spawn("WorldChat.cpp:5039 worker", []() {
             while (true) {
                 std::this_thread::sleep_for(1s);
-                if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(Tick);
+                Util::Task("WorldChat.cpp:5042 task", Tick);
             }
-        }).detach();
+        });
     }
 
     void SetWorldReady(bool a_ready)

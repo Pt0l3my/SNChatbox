@@ -14,6 +14,37 @@ namespace Util
         return j.dump(indent, ' ', false, json::error_handler_t::replace);
     }
     bool OnMainThread();
+    // Runs a task, a worker's body or a callback with every exception caught and logged: an uncaught one in an SKSE task
+    // or a detached thread ends the game (1.12.0's whisper crash was a json type_error thrown in the world chat's tick).
+    template <class F>
+    void Safely(const char* a_what, F&& a_fn) noexcept
+    {
+        try {
+            a_fn();
+        } catch (const std::exception& e) {
+            logger::error("{} failed: {}", a_what, e.what());
+        } catch (...) {
+            logger::error("{} failed: unknown error", a_what);
+        }
+    }
+    // A detached worker thread whose body runs through Safely.
+    template <class F>
+    void Spawn(const char* a_what, F&& a_fn)
+    {
+        std::thread([a_what, fn = std::forward<F>(a_fn)]() mutable { Safely(a_what, fn); }).detach();
+    }
+    // An SKSE task whose body runs through Safely.
+    template <class F>
+    void Task(const char* a_what, F&& a_fn)
+    {
+        if (auto* tasks = SKSE::GetTaskInterface()) {
+            tasks->AddTask([a_what, fn = std::forward<F>(a_fn)]() mutable { Safely(a_what, fn); });
+        }
+    }
+    // Reads a field of a json object without throwing: the fallback when j is not an object (null included), the key
+    // is missing or the value has another type.
+    std::string JStr(const json& j, const char* key, std::string fallback = {});
+    bool JBool(const json& j, const char* key, bool fallback = false);
     // Runs fn on the game thread: inline when already there, else as an SKSE task. Never call from inside a
     // Magelight render-thread callback (use the host's own poster there).
     void RunOnGameThread(std::function<void()> fn);

@@ -282,7 +282,8 @@ namespace UIState
     {
         const auto sep = raw.find('\x1f');
         if (sep == std::string::npos) return;
-        OnPage(raw.substr(0, sep), raw.substr(sep + 1), role);
+        const auto command = raw.substr(0, sep);
+        Util::Safely("A page message", [&] { OnPage(command, raw.substr(sep + 1), role); });
     }
 
     void SetMenuHidden(bool hidden)

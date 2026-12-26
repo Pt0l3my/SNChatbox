@@ -95,13 +95,13 @@ namespace GameCapture
     {
         if (g_pollStarted.exchange(true)) return;
         // A thread of our own posts the poll as an SKSE task, so the read itself runs on the game thread.
-        std::thread([]() {
+        Util::Spawn("GameCapture.cpp:98 worker", []() {
             while (true) {
                 std::this_thread::sleep_for(150ms);
                 if (!g_worldReady.load()) continue;
-                if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(PollSubtitles);
+                Util::Task("GameCapture.cpp:102 task", PollSubtitles);
             }
-        }).detach();
+        });
     }
 
     void SetWorldReady(bool ready)

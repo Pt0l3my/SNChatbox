@@ -25,6 +25,14 @@ Drag `SNChatbox-v*.zip` into Mod Organizer 2 (or install it with any mod manager
 - Click a picture in World to see it large and comment on it; rest the pointer on it to read what it shows
 - React to World posts with emojis (👍 ❤️ 😂 🔥 🫡 👏 like, 👎 😡 🤡 🧢 dislike, 😮 😢 🤔 neither)
 
+### New in 1.13.1: the whisper crash fixed
+
+- **Whispering someone in World chat no longer crashes the game.** About two seconds after your whisper, when its turn started, the plugin read a field that only NPC whispers carry from your whisper's empty details, and the error ended the game (1.12.0 and 1.13.0). The whisper now gets its answer.
+- **No error inside SNChatbox can end the game any more.** Every task on the game thread, every worker thread, the page's messages and the World chat action now catch an error and write it to SNChatbox.log instead. A World chat turn that fails this way frees the channel for the next one instead of blocking it.
+- **The picture index is saved safely.** When Mod Organizer refuses to replace `pictures/index.json` ("Access is denied"), the plugin tries again, then writes the file in place, and logs the Windows error. On load, pictures whose file is gone are dropped from the index and taken again.
+- **NPC whispers that are not remembered say why** in the log (no one of that exact name in SkyrimNet's actor search, no form id, or SkyrimNet refusing the memory). Names with a typographic apostrophe ("Dro’marash") now match.
+- The World chat prompt's notes list every kind of turn and the details each one carries.
+
 ### New in 1.13.0: NPCs who remember what they posted, eye pictures, comments on pictures and emoji reactions
 
 - **Fix: the camera button gave up almost at once.** Any menu opening while you aimed counted as Esc, and Phantasm opens an invisible menu (`PhantasmActorCarrier`) whenever SNChatbox takes an NPC's picture in the background: in the 1.12.0 log 11 of 14 aims were given up about 50 ms after the click. Now only a menu you would open yourself gives it up (one that pauses the game or shows the cursor, a dialogue, the console), and NPC pictures wait while you take yours

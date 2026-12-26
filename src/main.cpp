@@ -88,12 +88,24 @@ namespace Util
     void RunOnGameThread(std::function<void()> fn)
     {
         if (OnMainThread()) {
-            fn();
+            Safely("A game-thread task", fn);
             return;
         }
-        if (auto* tasks = SKSE::GetTaskInterface()) {
-            tasks->AddTask(std::move(fn));
-        }
+        Task("A game-thread task", std::move(fn));
+    }
+
+    std::string JStr(const json& j, const char* key, std::string fallback)
+    {
+        if (!j.is_object()) return fallback;
+        const auto it = j.find(key);
+        return it != j.end() && it->is_string() ? it->get<std::string>() : fallback;
+    }
+
+    bool JBool(const json& j, const char* key, bool fallback)
+    {
+        if (!j.is_object()) return fallback;
+        const auto it = j.find(key);
+        return it != j.end() && it->is_boolean() ? it->get<bool>() : fallback;
     }
 
     std::string Trim(std::string_view s)

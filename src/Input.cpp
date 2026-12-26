@@ -148,12 +148,12 @@ namespace Input
                 menus = true;
                 // SKSE Menu Framework windows and other mods' pages open without a menu event: looked at 5 times a
                 // second too.
-                std::thread([]() {
+                Util::Spawn("Input.cpp:151 worker", []() {
                     while (true) {
                         std::this_thread::sleep_for(std::chrono::milliseconds(200));
-                        if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(UpdateOthers);
+                        Util::Task("Input.cpp:154 task", UpdateOthers);
                     }
-                }).detach();
+                });
             }
         }
     }

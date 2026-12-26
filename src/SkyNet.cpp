@@ -299,7 +299,7 @@ namespace SkyNet
     void Prefill()
     {
         if (!g_available.load() || !Config::PrefillHistory() || !PublicGetRecentEvents) return;
-        std::thread([]() {
+        Util::Spawn("SkyNet.cpp:302 worker", []() {
             for (int i = 0; i < 40; ++i) {
                 if (!PublicIsMemorySystemReady || PublicIsMemorySystemReady()) break;
                 std::this_thread::sleep_for(500ms);
@@ -314,7 +314,7 @@ namespace SkyNet
             } catch (const std::exception& e) {
                 logger::warn("SN history not readable: {}", e.what());
             }
-        }).detach();
+        });
     }
 
     void HandleInput(const std::string& raw)

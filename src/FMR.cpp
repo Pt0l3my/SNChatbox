@@ -331,28 +331,28 @@ namespace FMR
         logger::info("FMR: tracking {}", enabled ? "on" : "off");
         if (!enabled) {
             Publish(BasePayload());
-        } else if (auto* tasks = SKSE::GetTaskInterface()) {
-            tasks->AddTask(Poll);
+        } else {
+            Util::Task("FMR.cpp:335 task", Poll);
         }
     }
 
     void StartPolling()
     {
         if (!g_detected.load() || g_pollStarted.exchange(true)) return;
-        std::thread([]() {
+        Util::Spawn("FMR.cpp:342 worker", []() {
             while (true) {
                 std::this_thread::sleep_for(2s);
                 if (!g_worldReady.load() || !g_enabled.load()) continue;
-                if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(Poll);
+                Util::Task("FMR.cpp:346 task", Poll);
             }
-        }).detach();
+        });
     }
 
     void SetWorldReady(bool ready)
     {
         g_worldReady = ready;
         if (ready && g_detected.load() && g_enabled.load()) {
-            if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(Poll);
+            Util::Task("FMR.cpp:355 task", Poll);
         }
     }
 

@@ -79,13 +79,13 @@ namespace Immersion
     void StartPolling()
     {
         if (!g_detected.load() || g_pollStarted.exchange(true)) return;
-        std::thread([]() {
+        Util::Spawn("Immersion.cpp:82 worker", []() {
             while (true) {
                 std::this_thread::sleep_for(250ms);
                 if (!g_worldReady.load()) continue;
-                if (auto* tasks = SKSE::GetTaskInterface()) tasks->AddTask(Poll);
+                Util::Task("Immersion.cpp:86 task", Poll);
             }
-        }).detach();
+        });
     }
 
     void SetWorldReady(bool ready)

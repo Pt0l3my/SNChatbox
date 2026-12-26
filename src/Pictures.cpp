@@ -205,6 +205,19 @@ namespace
                 }
                 g_index[key] = std::move(person);
             }
+            {   // pictures whose file is gone (deleted by hand, or an index that was not saved after a sweep) are dropped
+                int missing = 0;
+                for (auto& [key, person] : g_index) {
+                    missing += static_cast<int>(std::erase_if(person.pictures, [](const Entry& e) {
+                        std::error_code ec;
+                        return e.file.empty() || !std::filesystem::exists(Folder() / std::filesystem::path(e.file), ec);
+                    }));
+                }
+                if (missing > 0) {
+                    logger::info("Pictures: {} picture(s) in the index have no file; dropped, they are taken again", missing);
+                    if (!sweep) SaveIndex();
+                }
+            }
             if (sweep) {   // once, coming from 1.11.0: its whole-figure pictures with a zoom could miss the NPC; taken again
                 // (1.12.0 deleted every picture under 20 KB instead, and good whole-figure ones are often that small.)
                 std::set<std::string> zoomed;
@@ -246,7 +259,24 @@ namespace
                 std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
                 out << json{ { "version", 1 }, { "cameraFixed", true }, { "npcs", npcs } }.dump(1);
             }
-            std::filesystem::rename(tmp, IndexPath());
+            // Mod Organizer's virtual folders can refuse a rename over the file now and then ("Access is denied"): try
+            // again, then write the file in place.
+            std::error_code ec;
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                std::filesystem::rename(tmp, IndexPath(), ec);
+                if (!ec) {
+                    if (attempt > 0) logger::info("Pictures: pictures/index.json written on try {}", attempt + 1);
+                    return;
+                }
+                std::this_thread::sleep_for(60ms);
+            }
+            logger::warn("Pictures: pictures/index.json could not replace the old one ({}, code {}); writing it in place", ec.message(), ec.value());
+            {
+                std::ofstream out(IndexPath(), std::ios::binary | std::ios::trunc);
+                out << json{ { "version", 1 }, { "cameraFixed", true }, { "npcs", npcs } }.dump(1);
+                if (!out) throw std::runtime_error("writing it in place failed too");
+            }
+            std::filesystem::remove(tmp, ec);
         } catch (const std::exception& e) {
             logger::warn("Pictures: pictures/index.json could not be written: {}", e.what());
         }
@@ -554,7 +584,7 @@ namespace
         std::string a_description)
     {
         ++g_writing;
-        std::thread([rgba = std::move(a_rgba), a_w, a_h, key = std::move(a_key), name = std::move(a_name), id = std::move(a_id),
+        Util::Spawn("Pictures.cpp:557 worker", [rgba = std::move(a_rgba), a_w, a_h, key = std::move(a_key), name = std::move(a_name), id = std::move(a_id),
                         description = std::move(a_description)]() {
             std::vector<std::uint8_t> jpg;
             const auto put = [](void* ctx, void* data, int size) {
@@ -607,7 +637,7 @@ namespace
                 logger::warn("Pictures: {} '{}' could not be saved", name, id);
             }
             --g_writing;
-        }).detach();
+        });
     }
 
     void OnStill(const PHANTASM_API::Still* a_still, void*)
@@ -845,7 +875,7 @@ namespace
             h = static_cast<int>(a_still->height);
             rgba.assign(a_still->rgba, a_still->rgba + static_cast<std::size_t>(w) * h * 4);
         }
-        std::thread([rgba = std::move(rgba), w, h, name]() {
+        Util::Spawn("Pictures.cpp:848 worker", [rgba = std::move(rgba), w, h, name]() {
             // Half the size, averaged in linear light (premultiplied, as it comes), then straight alpha in sRGB.
             const int ow = w / 2, oh = h / 2;
             std::vector<std::uint8_t> out(static_cast<std::size_t>(ow) * oh * 4);
@@ -890,7 +920,7 @@ namespace
             } else {
                 logger::warn("Pictures: the avatar of {} could not be saved", name);
             }
-        }).detach();
+        });
     }
     // g_mx held, game thread: one portrait at a time, the player's first, then the nearest of the channel's people.
     void AvatarTick(const std::unordered_set<std::string>& a_wanted)

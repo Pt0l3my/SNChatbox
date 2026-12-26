@@ -272,7 +272,7 @@ namespace
     // Worker: the grabbed rows to the frame and its preview, then the box opens over it.
     void AfterGrab(std::vector<std::uint8_t> a_raw, int a_w, int a_h, W::DXGI_FORMAT a_fmt, std::uint32_t a_serial)
     {
-        std::thread([raw = std::move(a_raw), a_w, a_h, a_fmt, a_serial]() {
+        Util::Spawn("Snap.cpp:275 worker", [raw = std::move(a_raw), a_w, a_h, a_fmt, a_serial]() {
             std::vector<std::uint8_t> rgba;
             if (!ToRgba(raw, a_w, a_h, a_fmt, rgba)) {
                 Fail(std::format("the screen is in a format SNChatbox can't read ({})", static_cast<int>(a_fmt)));
@@ -308,7 +308,7 @@ namespace
                     Chat::System("Couldn't open the box to cut the picture out; try again.");
                 }
             });
-        }).detach();
+        });
     }
 
     // Present, on the thread that renders: the back buffer's rows (tightly packed) and format, or why not.
@@ -387,7 +387,7 @@ namespace
             serial = g_serial;
         }
         if (!why.empty()) {
-            std::thread([why]() { Fail(why); }).detach();
+            Util::Spawn("Snap.cpp:390 worker", [why]() { Fail(why); });
             return;
         }
         AfterGrab(std::move(raw), static_cast<int>(d.width), static_cast<int>(d.height), d.format, serial);
@@ -423,7 +423,7 @@ namespace
         g_hopActive = false;
         if (g_hopHold.load()) g_holdAfter = 2;
         if (!done) return;
-        std::thread([raw = std::move(raw), d, why, done = std::move(done)]() mutable {
+        Util::Spawn("Snap.cpp:426 worker", [raw = std::move(raw), d, why, done = std::move(done)]() mutable {
             if (!why.empty()) {
                 done({}, 0, 0, why);
                 return;
@@ -434,7 +434,7 @@ namespace
                 return;
             }
             done(std::move(rgba), static_cast<int>(d.width), static_cast<int>(d.height), {});
-        }).detach();
+        });
     }
 
     W::HRESULT PresentHook(W::IDXGISwapChain* a_this, std::uint32_t a_sync, std::uint32_t a_flags)
@@ -453,7 +453,7 @@ namespace
                 try {
                     Grab(a_this);
                 } catch (...) {
-                    std::thread([]() { Fail("reading the screen threw an error"); }).detach();
+                    Util::Spawn("Snap.cpp:456 worker", []() { Fail("reading the screen threw an error"); });
                 }
             }
         }
@@ -483,14 +483,14 @@ namespace
     // A timer that gives up a step left too long (an aim nobody finished, a grab that never came).
     void Watch(std::uint32_t a_serial, Step a_step, std::chrono::seconds a_after, const char* a_why)
     {
-        std::thread([a_serial, a_step, a_after, a_why]() {
+        Util::Spawn("Snap.cpp:486 worker", [a_serial, a_step, a_after, a_why]() {
             std::this_thread::sleep_for(a_after);
             {
                 std::scoped_lock lock(g_mx);
                 if (g_serial != a_serial || g_step != a_step) return;
             }
             Fail(a_why);
-        }).detach();
+        });
     }
 
     void AskDescription(const std::string& a_file, const std::vector<std::uint8_t>& a_jpg, const std::vector<std::string>& a_people,
@@ -642,7 +642,7 @@ namespace Snap
         Pictures::Hold(Pictures::kHoldSnap, false);
         UIState::HideForSnap(false);
         Push({ { "state", "cancel" } });
-        std::thread(ClearFrames).detach();
+        Util::Spawn("Snap.cpp:645 worker", ClearFrames);
         logger::debug("Picture button: given up ({})", a_why);
     }
 
@@ -680,7 +680,7 @@ namespace Snap
         const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         const std::string file = std::format("player_snap_{}.jpg", stamp);
         Push({ { "state", "saving" } });
-        std::thread([frame = std::move(frame), fw, px, py, pw, ph, file, people = std::move(people), place, when]() {
+        Util::Spawn("Snap.cpp:683 worker", [frame = std::move(frame), fw, px, py, pw, ph, file, people = std::move(people), place, when]() {
             ClearFrames();
             int ow = 0, oh = 0;
             const auto pic = Scaled(frame, fw, px, py, pw, ph, 1280, ow, oh);
@@ -697,7 +697,7 @@ namespace Snap
             logger::info("Picture button: cut {}x{} at {},{} -> {} ({}x{})", pw, ph, px, py, file, ow, oh);
             Push({ { "state", "describing" }, { "file", file } });
             AskDescription(file, jpg, people, place, when);
-        }).detach();
+        });
     }
 
     void Drop(const std::string& a_file)
