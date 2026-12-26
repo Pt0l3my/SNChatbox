@@ -1,7 +1,8 @@
 // Renders a SkyrimNet template with Inja (the engine SkyrimNet's templates are based on) and the variables in a JSON
 // file. argv: template file, variables json file, [trim] [nl]  ("trim" turns on trim_blocks + lstrip_blocks; "nl" joins
 // the files of a subcomponent with a line break instead of nothing).
-// Mocked SkyrimNet functions: render_character_profile(part, uuid) -> "<part profile of uuid>";
+// Mocked SkyrimNet functions: render_character_profile(part, uuid) -> "<part profile of uuid>"; decnpc(uuid) -> {name:
+// npc_name}; SNChatbox's snchatbox_world_recall(uuid, mode) -> the variable "recall";
 // render_subcomponent(folder, mode) renders every .prompt file in <template dir>/submodules/<folder>/, in name order,
 // with the same variables plus render_mode, as SkyrimNet does.
 #include <inja/inja.hpp>
@@ -32,6 +33,11 @@ static inja::Environment Env() {
     if (g_trim) { env.set_trim_blocks(true); env.set_lstrip_blocks(true); }
     env.add_callback("render_character_profile", 2, [](inja::Arguments& a) -> json {
         return "<" + a.at(0)->get<std::string>() + " profile of " + a.at(1)->dump() + ">"; });
+    // SNChatbox's own decorator and SkyrimNet's decnpc, for the character bio part (variables "recall" and "npc_name").
+    env.add_callback("snchatbox_world_recall", 2, [](inja::Arguments& a) -> json {
+        return g_data.value("recall", std::string{}); });
+    env.add_callback("decnpc", 1, [](inja::Arguments&) -> json {
+        return json{ { "name", g_data.value("npc_name", std::string("Someone")) } }; });
     env.add_callback("render_subcomponent", 2, [](inja::Arguments& a) -> json {
         const auto folder = g_dir / "submodules" / a.at(0)->get<std::string>();
         std::vector<fs::path> files;

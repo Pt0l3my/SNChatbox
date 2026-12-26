@@ -1,0 +1,26 @@
+{# SNC:SN-WORLD-PROMPT SNC:SN-SNAP SNChatbox (1.13.0): what an NPC saw, for an eye picture they keep and may post in World
+   chat. SNChatbox.dll sends it through PublicSendCustomPromptToLLM on the LLM row set in its menu (SkyrimNet's vision row by
+   default) after drawing a frame from that NPC's eyes. Variables: imageDataUrl (the picture, a JPEG data URL), npc_name,
+   place, time (as "in the evening, in the rain"), people (who was in front of them, left to right, "(close)" or
+   "(far off)" after a name), player_name, nsfw. The answer is the description everyone reads as
+   "[picture: <answer>]", so it is plain text, one or two sentences. #}
+[ system ]
+You describe pictures for people who cannot see them. Each picture shows what someone in Skyrim saw with their own eyes a moment ago, and they may post it in a chat that Skyrim's people read. Say what it shows the way that person would tell a friend, as a picture of a real place and real people.
+[ end system ]
+[ user ]
+This is what {{ npc_name }} saw{% if default(place, "") != "" %}{{ " at " }}{{ place }}{% endif %}{% if default(time, "") != "" %}{{ " " }}{{ time }}{% endif %}{{ "." }}
+{% if length(default(people, [])) > 0 %}In front of them, from left to right: {{ join(people, ", ") }}.
+{% else %}Nobody they know is in front of them.
+{% endif %}
+Describe it in one or two sentences, under 60 words, from {{ npc_name }}'s side:
+- what is in front of them: the place and what is going on there, and anyone in it and what they are doing;
+- call the people listed above by their names where you can tell which one is which, and never give anyone else a name;
+- anything striking, odd or funny about the moment;
+- plain words about a real place: never "screenshot", "image", "game", "character", "NPC", "player" or "mod";
+{% if default(nsfw, false) %}- say plainly if it shows nudity, gore or anything adult;
+{% else %}- if it shows nudity or anything sexual, say so in a few neutral words without detail;
+{% endif %}- write only the description: no preamble, no quotes, no lists.
+[ image ]
+{{ imageDataUrl }}
+[ end image ]
+[ end user ]

@@ -40,6 +40,16 @@ namespace
     std::vector<std::uint8_t> g_frame;
     int g_fw = 0, g_fh = 0;
 
+    // Who was on screen when the picture was taken (names, and where on the screen, 0..1 from the top left), and where
+    // and when: given to the description with those inside the cut (1.13.0).
+    struct OnScreen
+    {
+        std::string name;
+        float x = 0.0f, y = 0.0f;
+    };
+    std::vector<OnScreen> g_onScreen;
+    std::string g_place, g_when;
+
     // file -> description ("" while it is described or when that failed); kept in snaps.json.
     std::map<std::string, std::string> g_desc;
     std::set<std::string> g_busy;
@@ -250,6 +260,7 @@ namespace
             g_frame.clear();
         }
         g_armed = false;
+        Pictures::Hold(Pictures::kHoldSnap, false);
         logger::warn("Picture button: {}", a_why);
         Util::RunOnGameThread([a_why]() {
             UIState::HideForSnap(false);
@@ -283,6 +294,7 @@ namespace
                 Fail("its preview could not be written to the pictures folder");
                 return;
             }
+            Pictures::Hold(Pictures::kHoldSnap, false);   // the frame is frozen: NPC pictures may go on
             logger::info("Picture button: took the screen ({}x{}); waiting for the cut", a_w, a_h);
             Util::RunOnGameThread([a_serial]() {
                 UIState::HideForSnap(false);
@@ -299,8 +311,8 @@ namespace
         }).detach();
     }
 
-    // Present, on the thread that renders. Copies the back buffer once when armed; otherwise only passes through.
-    void Grab(W::IDXGISwapChain* a_sc)
+    // Present, on the thread that renders: the back buffer's rows (tightly packed) and format, or why not.
+    std::string ReadBack(W::IDXGISwapChain* a_sc, std::vector<std::uint8_t>& raw, W::D3D11_TEXTURE2D_DESC& d)
     {
         W::ID3D11Texture2D* back = nullptr;
         W::ID3D11Device* dev = nullptr;
@@ -308,8 +320,6 @@ namespace
         W::ID3D11Texture2D* resolved = nullptr;
         W::ID3D11Texture2D* staging = nullptr;
         std::string why;
-        std::vector<std::uint8_t> raw;
-        W::D3D11_TEXTURE2D_DESC d{};
         if (a_sc->GetBuffer(0, W::IID_ID3D11Texture2D, reinterpret_cast<void**>(&back)) < 0 || !back) {
             why = "the game's screen buffer could not be read";
         } else {
@@ -362,6 +372,15 @@ namespace
         if (ctx) ctx->Release();
         if (dev) dev->Release();
         if (back) back->Release();
+        return why;
+    }
+
+    // The player's picture: the armed frame's back buffer to AfterGrab.
+    void Grab(W::IDXGISwapChain* a_sc)
+    {
+        std::vector<std::uint8_t> raw;
+        W::D3D11_TEXTURE2D_DESC d{};
+        const auto why = ReadBack(a_sc, raw, d);
         std::uint32_t serial;
         {
             std::scoped_lock lock(g_mx);
@@ -374,14 +393,68 @@ namespace
         AfterGrab(std::move(raw), static_cast<int>(d.width), static_cast<int>(d.height), d.format, serial);
     }
 
+    // An NPC's eye picture (Eyes.cpp): the frames the camera hook marks as moved to the NPC's eyes. The last of them is
+    // read; while g_hopHold, none of them is shown (the screen keeps its last frame), nor are the two after it, while the
+    // HUD comes back.
+    constexpr int kHopFrames = 3;   // the third: temporal anti-aliasing has settled on the new view
+    std::atomic<bool> g_hopActive{ false }, g_hopHold{ false }, g_hopMarked{ false };
+    std::atomic<int> g_hopSeen{ 0 }, g_holdAfter{ 0 };
+    std::mutex g_hopMx;
+    Screen::Pixels g_hopDone;
+
+    void HopFrame(W::IDXGISwapChain* a_sc)
+    {
+        const int n = ++g_hopSeen;
+        if (n < kHopFrames) return;
+        std::vector<std::uint8_t> raw;
+        W::D3D11_TEXTURE2D_DESC d{};
+        std::string why;
+        try {
+            why = ReadBack(a_sc, raw, d);
+        } catch (...) {
+            why = "reading the screen threw an error";
+        }
+        Screen::Pixels done;
+        {
+            std::scoped_lock lock(g_hopMx);
+            done = std::move(g_hopDone);
+            g_hopDone = nullptr;
+        }
+        g_hopActive = false;
+        if (g_hopHold.load()) g_holdAfter = 2;
+        if (!done) return;
+        std::thread([raw = std::move(raw), d, why, done = std::move(done)]() mutable {
+            if (!why.empty()) {
+                done({}, 0, 0, why);
+                return;
+            }
+            std::vector<std::uint8_t> rgba;
+            if (!ToRgba(raw, static_cast<int>(d.width), static_cast<int>(d.height), d.format, rgba)) {
+                done({}, 0, 0, std::format("the screen is in a format SNChatbox can't read ({})", static_cast<int>(d.format)));
+                return;
+            }
+            done(std::move(rgba), static_cast<int>(d.width), static_cast<int>(d.height), {});
+        }).detach();
+    }
+
     W::HRESULT PresentHook(W::IDXGISwapChain* a_this, std::uint32_t a_sync, std::uint32_t a_flags)
     {
-        if (g_armed.load() && a_this == g_swap && Clock::now().time_since_epoch().count() >= g_armAt.load()) {
-            g_armed = false;
-            try {
-                Grab(a_this);
-            } catch (...) {
-                std::thread([]() { Fail("reading the screen threw an error"); }).detach();
+        if (a_this == g_swap) {
+            if (g_hopActive.load() && g_hopMarked.exchange(false)) {
+                const bool hold = g_hopHold.load();
+                HopFrame(a_this);
+                if (hold) return 0;   // S_OK: not shown
+            } else if (g_holdAfter.load() > 0) {
+                --g_holdAfter;
+                return 0;
+            }
+            if (g_armed.load() && Clock::now().time_since_epoch().count() >= g_armAt.load()) {
+                g_armed = false;
+                try {
+                    Grab(a_this);
+                } catch (...) {
+                    std::thread([]() { Fail("reading the screen threw an error"); }).detach();
+                }
             }
         }
         return g_present(a_this, a_sync, a_flags);
@@ -403,7 +476,7 @@ namespace
         *slot = reinterpret_cast<void*>(&PresentHook);
         ::VirtualProtect(slot, sizeof(void*), old, &old);
         g_swap = sc;
-        logger::info("Picture button: the swap chain's Present is hooked");
+        logger::info("Pictures: the swap chain's Present is hooked (the picture button, eye pictures)");
         return true;
     }
 
@@ -420,7 +493,8 @@ namespace
         }).detach();
     }
 
-    void AskDescription(const std::string& a_file, const std::vector<std::uint8_t>& a_jpg)
+    void AskDescription(const std::string& a_file, const std::vector<std::uint8_t>& a_jpg, const std::vector<std::string>& a_people,
+        const std::string& a_place, const std::string& a_when)
     {
         const bool canAsk = SkyNet::Available() && PublicSendCustomPromptToLLM && PublicGetVersion && PublicGetVersion() >= 8;
         if (!canAsk) {
@@ -436,7 +510,7 @@ namespace
         if (row.empty()) row = "vision";
         const auto nsfw = Config::Get("wcNsfw");
         const json ctx = { { "imageDataUrl", "data:image/jpeg;base64," + Base64(a_jpg) }, { "player_name", Util::PlayerName() },
-            { "nsfw", nsfw.is_boolean() && nsfw.get<bool>() } };
+            { "nsfw", nsfw.is_boolean() && nsfw.get<bool>() }, { "people", a_people }, { "place", a_place }, { "time", a_when } };
         logger::info("Picture button: asking SkyrimNet's '{}' row to describe {} ({} KB)", row, a_file, a_jpg.size() / 1024);
         const bool queued = PublicSendCustomPromptToLLM(kPrompt, row.c_str(), Util::Dump(ctx).c_str(), [a_file](const char* a_response, int a_success) {
             auto text = Util::Trim(a_response ? a_response : "");
@@ -498,6 +572,7 @@ namespace Snap
             return;
         }
         UIState::Close();
+        Pictures::Hold(Pictures::kHoldSnap, true);   // no NPC picture session meanwhile (its carrier menus, the GPU)
         Push({ { "state", "aim" }, { "key", Menu::KeyName(static_cast<std::uint32_t>(Config::OpenKey())) } });
         logger::debug("Picture button: aiming");
         Watch(serial, Step::Aim, 180s, "nothing was taken for three minutes");
@@ -518,6 +593,34 @@ namespace Snap
             g_step = Step::Grab;
             serial = g_serial;
         }
+        // Who is on screen now, and where (the head's place projected through the game's camera, in sight of it).
+        std::vector<OnScreen> seen;
+        auto* cam = RE::Main::WorldRootCamera();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        auto* camera = RE::PlayerCamera::GetSingleton();
+        const auto look = [&](RE::Actor* a, const std::string& name) {
+            if (!a || !cam || name.empty() || a->IsDead() || !a->Is3DLoaded()) return;
+            float x = 0.0f, y = 0.0f, z = 0.0f;
+            if (!cam->WorldPtToScreenPt3(Eyes::Head(a), x, y, z, 1e-5f) || z < 0.0f || x < 0.0f || x > 1.0f || y < 0.0f || y > 1.0f) return;
+            bool unused = false;
+            if (a != player && player && !player->HasLineOfSight(a, unused)) return;
+            seen.push_back({ name, x, 1.0f - y });
+        };
+        if (auto* lists = RE::ProcessLists::GetSingleton()) {
+            for (auto& handle : lists->highActorHandles) {
+                auto a = handle.get();
+                if (!a) continue;
+                const char* raw = a->GetDisplayFullName();
+                look(a.get(), raw && *raw ? Util::GameText(raw) : std::string{});
+            }
+        }
+        if (player && camera && camera->IsInThirdPerson()) look(player, Util::PlayerName());
+        {
+            std::scoped_lock lock(g_mx);
+            g_onScreen = std::move(seen);
+            g_place = player ? Eyes::Place(player) : std::string{};
+            g_when = Eyes::When();
+        }
         UIState::HideForSnap(true);   // our views out of the picture; they come back with the frame
         Push({ { "state", "grab" } });
         g_armAt = (Clock::now() + 150ms).time_since_epoch().count();
@@ -536,6 +639,7 @@ namespace Snap
             g_frame.shrink_to_fit();
         }
         g_armed = false;
+        Pictures::Hold(Pictures::kHoldSnap, false);
         UIState::HideForSnap(false);
         Push({ { "state", "cancel" } });
         std::thread(ClearFrames).detach();
@@ -548,9 +652,14 @@ namespace Snap
         try { a = json::parse(a_arg); } catch (...) { return; }
         std::vector<std::uint8_t> frame;
         int fw = 0, fh = 0;
+        std::vector<OnScreen> onScreen;
+        std::string place, when;
         {
             std::scoped_lock lock(g_mx);
             if (g_step != Step::Pick || g_frame.empty()) return;
+            onScreen = g_onScreen;
+            place = g_place;
+            when = g_when;
             g_step = Step::Idle;
             frame = std::move(g_frame);
             g_frame = {};
@@ -563,10 +672,15 @@ namespace Snap
         if (w * fw < 16 || h * fh < 16) x = 0, y = 0, w = 1, h = 1;   // too small to mean anything: the whole screen
         const int px = static_cast<int>(x * fw), py = static_cast<int>(y * fh);
         const int pw = std::clamp(static_cast<int>(w * fw), 1, fw - px), ph = std::clamp(static_cast<int>(h * fh), 1, fh - py);
+        std::vector<std::string> people;   // those inside the cut, left to right
+        std::sort(onScreen.begin(), onScreen.end(), [](const OnScreen& a, const OnScreen& b) { return a.x < b.x; });
+        for (const auto& o : onScreen) {
+            if (o.x >= x && o.x <= x + w && o.y >= y - 0.05 && o.y <= y + h + 0.05 && people.size() < 6) people.push_back(o.name);
+        }
         const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
         const std::string file = std::format("player_snap_{}.jpg", stamp);
         Push({ { "state", "saving" } });
-        std::thread([frame = std::move(frame), fw, px, py, pw, ph, file]() {
+        std::thread([frame = std::move(frame), fw, px, py, pw, ph, file, people = std::move(people), place, when]() {
             ClearFrames();
             int ow = 0, oh = 0;
             const auto pic = Scaled(frame, fw, px, py, pw, ph, 1280, ow, oh);
@@ -582,7 +696,7 @@ namespace Snap
             }
             logger::info("Picture button: cut {}x{} at {},{} -> {} ({}x{})", pw, ph, px, py, file, ow, oh);
             Push({ { "state", "describing" }, { "file", file } });
-            AskDescription(file, jpg);
+            AskDescription(file, jpg, people, place, when);
         }).detach();
     }
 
@@ -615,4 +729,39 @@ namespace Snap
         const auto it = g_desc.find(a_file);
         return it == g_desc.end() ? std::string{} : it->second;
     }
+}
+
+namespace Screen
+{
+    bool Hook() { return ::Hook(); }
+
+    bool BeginHop(bool a_hold, Pixels a_done)
+    {
+        if (!::Hook() || g_hopActive.load() || g_armed.load()) return false;
+        {
+            std::scoped_lock lock(g_hopMx);
+            g_hopDone = std::move(a_done);
+        }
+        g_hopSeen = 0;
+        g_hopMarked = false;
+        g_hopHold = a_hold;
+        g_hopActive = true;
+        return true;
+    }
+    void MarkHopFrame() { g_hopMarked = true; }
+    bool HopActive() { return g_hopActive.load(); }
+    void EndHop()
+    {
+        g_hopActive = false;
+        g_hopMarked = false;
+        std::scoped_lock lock(g_hopMx);
+        g_hopDone = nullptr;
+    }
+
+    std::vector<std::uint8_t> Fit(const std::vector<std::uint8_t>& a_rgba, int a_w, int a_x, int a_y, int a_cw, int a_ch, int a_max, int& a_ow, int& a_oh)
+    {
+        return Scaled(a_rgba, a_w, a_x, a_y, a_cw, a_ch, a_max, a_ow, a_oh);
+    }
+    std::string Base64Of(const std::vector<std::uint8_t>& a_bytes) { return Base64(a_bytes); }
+    bool Write(const std::filesystem::path& a_path, const std::vector<std::uint8_t>& a_bytes) { return WriteFile(a_path, a_bytes); }
 }

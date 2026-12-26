@@ -9,7 +9,7 @@
 # hold single-line values.
 plugin:
   name: SNChatbox
-  version: "1.12.0"
+  version: "1.13.0"
   description: "SNChatbox: the chatbox and its World chat, where Skyrim's notable people talk like a World of Warcraft world channel. The World chat prompt is on SkyrimNet's Prompts page, in parts under submodules > snchatbox_world (open a part to edit it; deleting your edit restores the default). Its model, temperature and other LLM settings are its own row on the AI > LLMs page, snchatbox_world_chat (a temperature around 0.9 to 1.1 suits chat banter). Everything else is in SKSE Menu Framework > SNChatbox."
   icon: "\U0001F30D"
 

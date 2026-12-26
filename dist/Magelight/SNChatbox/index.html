@@ -467,7 +467,7 @@ body.hide-badges .msg .badge { display: none; }
   border-radius: 0.4em; background: rgba(16, 13, 9, 0.92); border: 1px solid rgba(201, 168, 76, 0.45); cursor: pointer; }
 .msg .rxadd svg { width: 1.05em; height: 1.05em; display: block; }
 body.open.reacting .msg[data-wid]:hover > .rxadd { display: inline-flex; }
-#rxPick { display: none; position: absolute; z-index: 8; width: calc(270px * var(--s)); padding: calc(6px * var(--s));
+#rxPick { display: none; position: absolute; z-index: 12; width: calc(270px * var(--s)); padding: calc(6px * var(--s));
   background: rgba(16, 13, 9, 0.97); border: 1px solid rgba(201, 168, 76, 0.4); border-radius: 4px; font: calc(12px * var(--s))/1.3 var(--font-ui);
   color: #d8cfb8; user-select: none; }
 #rxPick.on { display: block; }
@@ -476,6 +476,14 @@ body.open.reacting .msg[data-wid]:hover > .rxadd { display: inline-flex; }
 #rxPick .row { display: flex; gap: 0.35em; margin-bottom: 0.4em; }
 #rxPick .opt { display: flex; align-items: center; gap: 0.45em; padding: 0.3em 0.45em; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
 #rxPick .row .opt { flex: 1; justify-content: center; background: rgba(255, 255, 255, 0.05); }
+/* The reaction emojis (1.13.0): likes, then neither, then dislikes. */
+#rxPick .row.emos { flex-wrap: wrap; gap: 0.2em; }
+#rxPick .emo { font-size: 1.45em; line-height: 1.25; padding: 0.05em 0.18em; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+#rxPick .emo:hover { border-color: rgba(230, 195, 92, 0.55); background: rgba(201, 168, 76, 0.12); }
+#rxPick .emo.on { border-color: rgba(230, 195, 92, 0.85); background: rgba(201, 168, 76, 0.2); }
+.msg .rx.emo .re, #picView .rx.emo .re { font-size: 1.15em; line-height: 1; }
+.msg .rx.emo.dislike { color: #e0a090; }
+.msg .rx.emo.meh { color: #b8b0a0; }
 #rxPick .opt:hover { border-color: rgba(230, 195, 92, 0.55); background: rgba(201, 168, 76, 0.1); }
 #rxPick .opt.on { border-color: rgba(230, 195, 92, 0.85); }
 #rxPick .opt.off { opacity: 0.35; cursor: default; }
@@ -614,6 +622,32 @@ body.settings #panes, body.settings #inputRow, body.settings #suggest, body.sett
 #picView .memepic.big { position: relative; display: inline-block; }
 #picView .memepic.big img { display: block; max-width: calc(100% - 40px); max-height: calc(100% - 40px); width: auto; height: auto; border-radius: 6px; }
 #picView .memepic.big .cap { font-size: calc(30px * var(--s)); bottom: calc(14px * var(--s)); }
+/* The picture large (1.13.0): the picture, and beside it who posted it, what it shows, reactions and a comment box. */
+#picView .piccard { display: flex; align-items: flex-start; gap: calc(14px * var(--s)); max-width: calc(100% - 30px); max-height: calc(100% - 30px);
+  cursor: default; }
+#picView .piccard .memepic.big img { max-width: calc(100vw * 0.55); max-height: calc(100vh * 0.7); }
+#picView .picside { display: flex; flex-direction: column; gap: calc(8px * var(--s)); width: calc(260px * var(--s)); min-width: 0;
+  font: calc(13px * var(--s))/1.4 var(--font-ui); color: var(--text); position: relative; }
+#picView .picwho { font-weight: 600; color: #ffe9a0; overflow-wrap: anywhere; }
+#picView .picdesc { color: #cfc6b0; font-style: italic; overflow-wrap: anywhere; max-height: calc(160px * var(--s)); overflow-y: auto; }
+#picView .rxrow { display: flex; flex-wrap: wrap; gap: 0.3em; }
+#picView .rx { display: inline-flex; align-items: center; gap: 0.32em; height: 1.6em; padding: 0 0.5em 0 0.38em; border-radius: 0.55em;
+  font: 600 0.85em/1 var(--font-ui); color: #d8cfb8; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); cursor: pointer; }
+#picView .rx.mine { background: rgba(201, 168, 76, 0.16); border-color: rgba(230, 195, 92, 0.8); color: #ffe9a0; }
+#picView .rx svg { display: block; width: 1.2em; height: 1.2em; }
+#picView .rxadd.inview { position: static; display: inline-flex; align-self: flex-start; align-items: center; justify-content: center; width: 1.9em;
+  height: 1.5em; border-radius: 0.4em; background: rgba(16, 13, 9, 0.92); border: 1px solid rgba(201, 168, 76, 0.45); cursor: pointer; }
+#picView .rxadd.inview svg { width: 1.1em; height: 1.1em; display: block; }
+#picView .piccomment { width: 100%; box-sizing: border-box; padding: calc(6px * var(--s)) calc(8px * var(--s)); border-radius: 4px;
+  border: 1px solid rgba(201, 168, 76, 0.5); background: rgba(0, 0, 0, 0.55); color: var(--text); font: inherit; outline: none; }
+#picView .piccomment:focus { border-color: rgba(230, 195, 92, 0.9); }
+/* A comment's quote on its line: "↪ [thumbnail] Nazeem's picture" or "↪ Lydia: words..." (1.13.0). */
+.msg .reply { display: inline-flex; align-items: center; gap: 0.3em; margin: 0 0.35em 0 0.2em; padding: 0 0.4em 0 0.25em; height: 1.45em;
+  vertical-align: middle; border-radius: 0.4em; background: rgba(255, 255, 255, 0.06); border-left: 2px solid rgba(201, 168, 76, 0.6);
+  font: 0.82em/1 var(--font-ui); color: #cfc6b0; cursor: pointer; max-width: 60%; overflow: hidden; white-space: nowrap; }
+.msg .reply .arrow { color: var(--accent); }
+.msg .reply img { height: 1.25em; width: auto; max-width: 2.4em; border-radius: 2px; object-fit: cover; }
+.msg .reply .rtext { overflow: hidden; text-overflow: ellipsis; }
 
 /* The picture button (1.12.0): the camera by the emoji button, the picture waiting to be posted (pulsing while
    SkyrimNet describes it, a green tick when it is ready), the frozen screen to cut it from, and the aim hint. */
@@ -1564,17 +1598,44 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     p.addEventListener('click', function (e) { e.stopPropagation(); onClick(); });
     return p;
   }
-  function react(id, r, b) { send('wcreact', JSON.stringify({ id: Number(id), r: r, b: b || 0 })); }
+  function react(id, r, b, e) { send('wcreact', JSON.stringify({ id: Number(id), r: r, b: b || 0, e: e || '' })); }
+  // The reaction emojis (1.13.0), as the plugin counts them: 1 a like, -1 a dislike, 0 neither.
+  var RX_EMOJIS = [['\uD83D\uDC4D', 1, 'Like'], ['\u2764\uFE0F', 1, 'Love'], ['\uD83D\uDE02', 1, 'Funny'], ['\uD83D\uDD25', 1, 'Impressive'],
+    ['\uD83E\uDEE1', 1, 'Respect'], ['\uD83D\uDC4F', 1, 'Well done'], ['\uD83D\uDE2E', 0, 'Surprised'], ['\uD83D\uDE22', 0, 'Sad'],
+    ['\uD83E\uDD14', 0, 'Doubtful'], ['\uD83D\uDC4E', -1, 'Dislike'], ['\uD83D\uDE21', -1, 'Angry'], ['\uD83E\uDD21', -1, 'Ridiculous'],
+    ['\uD83E\uDDE2', -1, 'Cap (a lie)']];
+  function rxValue(e) { for (var i = 0; i < RX_EMOJIS.length; i++) if (RX_EMOJIS[i][0] === e) return RX_EMOJIS[i][1]; return 0; }
+  function emojiPill(cls, e, count, title, onClick) {
+    var p = span('rx emo ' + cls, '');
+    p.appendChild(span('re', e));
+    p.appendChild(document.createTextNode(String(count)));
+    p.title = title;
+    p.addEventListener('mousedown', function (ev) { ev.stopPropagation(); ev.preventDefault(); });
+    p.addEventListener('click', function (ev) { ev.stopPropagation(); onClick(); });
+    return p;
+  }
+  function fillReactRow(row, id, d) {
+    var emojis = d.emojis;
+    if (!emojis) {   // a state from before 1.13.0
+      emojis = [];
+      if (d.likes && d.likes.length) emojis.push({ e: RX_EMOJIS[0][0], who: d.likes });
+      if (d.dislikes && d.dislikes.length) emojis.push({ e: RX_EMOJIS[9][0], who: d.dislikes });
+    }
+    emojis.forEach(function (x) {
+      if (!x.who || !x.who.length) return;
+      var v = rxValue(x.e), mine = d.myEmoji === x.e;
+      row.appendChild(emojiPill((v > 0 ? 'like' : v < 0 ? 'dislike' : 'meh') + (mine ? ' mine' : ''), x.e, x.who.length,
+        x.e + ' from ' + whoList(x.who) + (v > 0 ? ' (+1 renown each)' : v < 0 ? ' (-1 renown each)' : '') + (d.own ? '' : mine ? '. Click to take yours back.' : '. Click to react the same.'),
+        function () { if (!d.own) react(id, 'emoji', 0, x.e); }));
+    });
+  }
   function renderReacts(el) {
     var id = el.dataset.wid, d = state.reacts[id];
     var old = el.querySelector('.rxrow');
     if (old) old.parentNode.removeChild(old);
     if (!d) return;
     var row = span('rxrow', '');
-    if (d.likes && d.likes.length) row.appendChild(rxPill('like' + (d.mine === 1 ? ' mine' : ''), RX_ICON.like, d.likes.length,
-      'Resonated with (liked) by ' + whoList(d.likes), function () { if (!d.own) react(id, 'like'); }));
-    if (d.dislikes && d.dislikes.length) row.appendChild(rxPill('dislike' + (d.mine === -1 ? ' mine' : ''), RX_ICON.dislike, d.dislikes.length,
-      'Dissonance (disliked) from ' + whoList(d.dislikes), function () { if (!d.own) react(id, 'dislike'); }));
+    fillReactRow(row, id, d);
     (d.boosts || []).forEach(function (n, k) {
       if (!n || !BOOSTS[k]) return;
       var b = BOOSTS[k];
@@ -1596,14 +1657,14 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     h.appendChild(document.createElement('b')).textContent = hype.left + ' / ' + hype.daily;
     rxPick.appendChild(h);
     var row = document.createElement('div');
-    row.className = 'row';
-    [['like', 'Resonate', 1], ['dislike', 'Dissonance', -1]].forEach(function (o) {
-      var opt = document.createElement('div');
-      opt.className = 'opt' + (d.mine === o[2] ? ' on' : '');
-      opt.innerHTML = RX_ICON[o[0]];   // fixed drawing
-      opt.appendChild(document.createTextNode(o[1]));
-      opt.title = o[2] > 0 ? 'Like: +1 renown to the writer (click again to take it back)' : 'Dislike: -1 renown to the writer (click again to take it back)';
-      opt.addEventListener('click', function () { react(rxFor, o[0]); closeRxPick(); });
+    row.className = 'row emos';
+    RX_EMOJIS.forEach(function (o) {
+      var opt = document.createElement('span');
+      opt.className = 'emo' + (d.myEmoji === o[0] ? ' on' : '') + (o[1] > 0 ? ' pos' : o[1] < 0 ? ' neg' : '');
+      opt.textContent = o[0];
+      opt.title = o[2] + (o[1] > 0 ? ': +1 renown to the writer' : o[1] < 0 ? ': -1 renown to the writer' : ': no renown either way') +
+        (d.myEmoji === o[0] ? ' (click again to take it back)' : '');
+      opt.addEventListener('click', function () { react(rxFor, 'emoji', 0, o[0]); closeRxPick(); });
       row.appendChild(opt);
     });
     rxPick.appendChild(row);
@@ -1635,7 +1696,7 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
   function rxAdd(id) {
     var a = span('rxadd', '');
     a.innerHTML = RX_ICON.add;   // fixed drawing
-    a.title = 'React: like, dislike or hype';
+    a.title = 'React (an emoji) or hype';
     a.addEventListener('mousedown', function (e) { e.stopPropagation(); e.preventDefault(); });
     a.addEventListener('click', function (e) { e.stopPropagation(); if (rxFor === id) closeRxPick(); else openRxPick(id, a); });
     return a;
@@ -1653,6 +1714,10 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     if (!d || !d.id) return;
     state.reacts[d.id] = d;
     if (d.hype) state.worldYou.hype = d.hype;
+    if (picFor === String(d.id)) {
+      var prx = $('picRx');
+      if (prx) { prx.innerHTML = ''; fillReactRow(prx, picFor, d); }
+    }
     var el = log.querySelector('.msg[data-wid="' + d.id + '"]');
     if (el) {
       var stick = nearBottom();
@@ -1691,11 +1756,13 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
       appendName(el, nameSpan(who, wt.divine), who, wt.divine);
     }
     el.appendChild(span('wsep', ':'));
+    var quote = commentQuote(m.target);
+    if (quote) el.appendChild(quote);
     if (pic) {   // the picture (its caption on it), the words beside it (before 1.12.0 lines: the text was the caption)
       var cap = capOf(m.target), words = String(m.text || '');
       if (cap === null) { cap = words; words = ''; }
       el.classList.add('haspic');
-      el.appendChild(memePicture(pic, cap));
+      el.appendChild(memePicture(pic, cap, { id: idOf(m.target), who: who, desc: fieldOf(m.target, 'pd'), words: words !== NO_CAPTION ? words : '' }));
       if (words && words !== NO_CAPTION) {
         var beside = span('txt picwords', '');
         appendWorldText(beside, words);
@@ -1725,9 +1792,44 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     var raw = t.slice(at + 5).split('|')[0];
     try { return decodeURIComponent(raw); } catch (e) { return raw.replace(/%7C/gi, '|').replace(/%25/g, '%'); }
   }
-  function memePicture(file, caption) {
+  // Another escaped field of the target ("|pd=" what the picture shows, "|rew=" whom a comment answers...), or ''.
+  function fieldOf(target, key) {
+    var t = String(target || ''), at = t.indexOf('|' + key + '=');
+    if (at < 0) return '';
+    var raw = t.slice(at + key.length + 2).split('|')[0];
+    try { return decodeURIComponent(raw); } catch (e) { return raw.replace(/%7C/gi, '|').replace(/%25/g, '%'); }
+  }
+  // A comment's quote (1.13.0): "↪ Nazeem's picture" with its thumbnail, or "↪ Lydia: words..."; a click opens it.
+  function commentQuote(target) {
+    var re = fieldOf(target, 're');
+    if (!re) return null;
+    var who = fieldOf(target, 'rew') || 'the Network', text = fieldOf(target, 'ret'), pic = fieldOf(target, 'rep');
+    var q = span('reply', '');
+    q.appendChild(span('arrow', '\u21AA'));
+    if (pic) {
+      var img = document.createElement('img');
+      img.alt = '';
+      img.src = 'pictures/' + encodeURIComponent(pic);
+      img.onerror = function () { img.style.display = 'none'; };
+      q.appendChild(img);
+      q.appendChild(span('rwho', who + '\u2019s picture'));
+      q.title = text || 'A picture';
+      q.addEventListener('mousedown', function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault(); e.stopPropagation();
+        openPicture('pictures/' + encodeURIComponent(pic), '', { id: re, who: who, desc: text });
+      });
+    } else {
+      q.appendChild(span('rwho', who + ':'));
+      q.appendChild(span('rtext', text.length > 60 ? text.slice(0, 60) + '\u2026' : text));
+      q.title = text;
+    }
+    return q;
+  }
+  function memePicture(file, caption, info) {
     var fig = document.createElement('span');
     fig.className = 'memepic';
+    if (info && info.desc) fig.title = info.desc;   // what it shows, when the pointer rests on it (1.13.0)
     var img = document.createElement('img');
     img.alt = '';
     img.onerror = function () { fig.classList.add('missing'); };
@@ -1743,13 +1845,20 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
       if (e.button !== 0 || fig.classList.contains('missing')) return;
       e.preventDefault();
       e.stopPropagation();
-      openPicture(img.src, text);
+      openPicture(img.src, text, info);
     });
     return fig;
   }
-  function openPicture(src, text) {
+  // The picture large (1.13.0): the picture with its caption, who posted it and their words, what it shows, its
+  // reactions, and a box to comment on it in World (the comment is tied to the picture, and people see what it answers).
+  var picFor = '';
+  function openPicture(src, text, info) {
+    info = info || {};
     var view = $('picView');
     view.innerHTML = '';
+    picFor = info.id ? String(info.id) : '';
+    var card = document.createElement('div');
+    card.className = 'piccard';
     var frame = document.createElement('span');
     frame.className = 'memepic big';
     var img = document.createElement('img');
@@ -1760,10 +1869,59 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
       appendWorldText(cap, text);
       frame.appendChild(cap);
     }
-    view.appendChild(frame);
+    card.appendChild(frame);
+    var side = document.createElement('div');
+    side.className = 'picside';
+    if (info.who) {
+      var head = document.createElement('div');
+      head.className = 'picwho';
+      head.appendChild(document.createTextNode(info.who));
+      if (info.words) { head.appendChild(document.createTextNode(': ')); appendWorldText(head, info.words); }
+      side.appendChild(head);
+    }
+    if (info.desc) {
+      var d = document.createElement('div');
+      d.className = 'picdesc';
+      d.textContent = info.desc;
+      side.appendChild(d);
+    }
+    if (picFor) {
+      var rx = span('rxrow', '');
+      rx.id = 'picRx';
+      if (state.reacts[picFor]) fillReactRow(rx, picFor, state.reacts[picFor]);
+      side.appendChild(rx);
+      var add = rxAdd(picFor);
+      add.classList.add('inview');
+      side.appendChild(add);
+      if (worldAvailable() && state.role !== 'feed') {
+        var c = document.createElement('input');
+        c.type = 'text';
+        c.id = 'picComment';
+        c.className = 'piccomment';
+        c.autocomplete = 'off';
+        c.spellcheck = false;
+        c.placeholder = 'Comment on this picture in World\u2026';
+        c.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        c.addEventListener('keydown', function (e) {
+          e.stopPropagation();
+          if (e.key === 'Escape') { e.preventDefault(); closePicture(); input.focus(); return; }
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          var t = c.value.trim();
+          if (!t) return;
+          send('world', JSON.stringify({ type: 'chat', text: t, re: Number(picFor) }));
+          c.value = '';
+          closePicture();
+        });
+        side.appendChild(c);
+        setTimeout(function () { c.focus(); }, 0);
+      }
+    }
+    card.appendChild(side);
+    view.appendChild(card);
     view.classList.add('on');
   }
-  function closePicture() { var v = $('picView'); if (v) v.classList.remove('on'); }
+  function closePicture() { var v = $('picView'); if (v) v.classList.remove('on'); picFor = ''; }
   function pictureOpen() { var v = $('picView'); return !!(v && v.classList.contains('on')); }
 
   // Whispers, WoW style: "[Name] whispers: text" (theirs) and "To [Name]: text" (yours), all in whisper pink.
@@ -2521,7 +2679,12 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     input.focus();
   });
   emoPick.addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); });   // the panel redraws under the click
-  $('picView').addEventListener('mousedown', function (ev) { ev.preventDefault(); ev.stopPropagation(); closePicture(); });
+  $('picView').addEventListener('mousedown', function (ev) {
+    ev.stopPropagation();
+    if (ev.target.closest && ev.target.closest('.piccard')) return;   // inside the card: its buttons and its comment box
+    ev.preventDefault();
+    closePicture();
+  });
   document.addEventListener('mousedown', function (ev) {
     if (emoOpen() && !emoPick.contains(ev.target) && ev.target !== emoBtn) closeEmoji();
   }, true);
@@ -2575,16 +2738,34 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
     renderSnap();
     setTimeout(function () { input.focus(); }, 0);
   }
-  snapBtn.addEventListener('mousedown', function (e) {
-    e.preventDefault(); e.stopPropagation();
+  function startSnap() {
     if (!worldAvailable()) { localSystem('Pictures go to World chat, which is off (SKSE Menu Framework: SNChatbox > World chat).'); return; }
+    if (snap.state === 'aim' || snap.state === 'grab' || snap.state === 'pick') return;
     if (snap.file) send('snapdrop', snap.file);   // a new picture takes the old one's place
     resetSnap();
     snap.keep = true; snap.draft = input.value;   // what was typed comes back when the box opens over the screen
     closeEmoji();
     renderSnap();
     send('snap', '');
+  }
+  snapBtn.addEventListener('mousedown', function (e) {
+    e.preventDefault(); e.stopPropagation();
+    startSnap();
   });
+  // Ctrl pressed and let go on its own while the box is open starts the camera too (Ctrl+A, Ctrl+C, Ctrl+V and a
+  // click with Ctrl held still do what they did).
+  var ctrlAlone = false;
+  document.addEventListener('keydown', function (e) {
+    if (state.role === 'feed') return;
+    if (e.key === 'Control') { if (!e.repeat) ctrlAlone = true; }
+    else ctrlAlone = false;
+  }, true);
+  document.addEventListener('mousedown', function () { ctrlAlone = false; }, true);
+  document.addEventListener('keyup', function (e) {
+    if (e.key !== 'Control' || !ctrlAlone) return;
+    ctrlAlone = false;
+    if (state.role !== 'feed' && state.open && snap.state !== 'pick') startSnap();
+  }, true);
   snapChip.querySelector('.x').addEventListener('mousedown', function (e) {
     e.preventDefault(); e.stopPropagation();
     if (snap.file) send('snapdrop', snap.file);
@@ -3245,8 +3426,10 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
              boostedBy: [['Ralof', 'Galmar Stone-Fist'], ['Ralof'], [], ['Galmar Stone-Fist'], [], ['Talos']], mine: 1, myBoosts: [0, 0, 0, 0, 0, 0] },
            { id: 903, likes: ['Bryling', 'Falk Firebeard', 'Erikur'], dislikes: ['Ulfric Stormcloak'], boosts: [0, 0, 1, 0, 1, 0],
              boostedBy: [[], [], ['Falk Firebeard'], [], ['Elenwen'], []], mine: 0, myBoosts: [0, 0, 0, 0, 0, 0] },
-           { id: 906, likes: ['Brynjolf', 'Nazeem', 'Delvin Mallory'], dislikes: [], boosts: [1, 0, 0, 0, 0, 0], boostedBy: [['Brynjolf'], [], [], [], [], []], mine: 0, myBoosts: [0, 0, 0, 0, 0, 0] }
+           { id: 906, likes: ['Brynjolf', 'Nazeem', 'Delvin Mallory'], dislikes: [], boosts: [1, 0, 0, 0, 0, 0], boostedBy: [['Brynjolf'], [], [], [], [], []], mine: 0, myBoosts: [0, 0, 0, 0, 0, 0],
+             emojis: [{ e: '\uD83D\uDE02', who: ['Brynjolf', 'Nazeem'] }, { e: '\u2764\uFE0F', who: ['Delvin Mallory'] }, { e: '\uD83D\uDE2E', who: ['Vex'] }], myEmoji: '' }
           ].forEach(function (d) { window.cbReact(JSON.stringify(d)); });
+          window.demoReacts = {};
         }, 40);
         window.cbInit(JSON.stringify({ player: 'Dragonborn', fmr: withFmr, world: !noWorld, messages: [
           { cat: 'sn_npc', speaker: 'Lydia', text: 'I am sworn to carry your burdens. Though I would rather not carry that cheese wheel.', time: Date.now() - 60000 },
@@ -3277,7 +3460,7 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
           { cat: 'world', speaker: 'Vilkas', target: 'chat', text: 'Jorrvaskr is recruiting. bring a shield, not excuses', time: Date.now() - 2400 },
           { cat: 'world', speaker: 'Brynjolf', target: 'trade', text: 'got a wee opportunity for the right lass or lad :lexicon: ask quietly', time: Date.now() - 2380 },
           { cat: 'world', speaker: '', target: 'system', text: "Brynjolf's resonator now carries a Resonant flare.", time: Date.now() - 2370 },
-          { cat: 'world', speaker: 'Nazeem', target: 'chat|pic=nazeem_smug.jpg|cap=when they ask if I get to the Cloud District', text: 'every single time lmao, some of us have standards', time: Date.now() - 2350 },
+          { cat: 'world', speaker: 'Nazeem', target: 'chat|id=907|pic=nazeem_smug.jpg|cap=when they ask if I get to the Cloud District|pd=Nazeem in his fine red clothes, smirking with his chin up, as smug as a man can look', text: 'every single time lmao, some of us have standards', time: Date.now() - 2350 },
           { cat: 'world', speaker: 'Lucan Valerius', target: 'trade:ad', text: 'WTS Steel Battleaxe for 150 gold! heavier than my debts, sharper than Camilla\'s wit :septim:', time: Date.now() - 2300 },
           { cat: 'world', speaker: 'Faendal', target: 'trade:ad', text: 'Adept level Archery for reasonable fees in Riverwood! hit what u aim at, unlike Sven', time: Date.now() - 2200 },
           { cat: 'world', speaker: 'Sven', target: 'trade', text: 'live music at the Sleeping Giant tonight! Ragnar the Red on request, unlike SOME bards i could name', time: Date.now() - 2150 },
@@ -3314,9 +3497,25 @@ body.panel.tab-general #youPanel, body.panel.tab-world #youPanel { display: flex
         setTimeout(function () { window.cbSnap(JSON.stringify({ state: 'describing', file: 'demo_snap.jpg' })); }, 300);
         setTimeout(function () { window.cbSnap(JSON.stringify({ state: 'ready', file: 'demo_snap.jpg', desc: 'A snowy road past a dry-stone wall, a dragon circling over the pines.' })); }, /demofail/.test(location.search) ? 99999 : 2500);
       }
+      if (cmd === 'wcreact') {
+        var rq = JSON.parse(data), cur = state.reacts[rq.id] || { id: rq.id, likes: [], dislikes: [], boosts: [0, 0, 0, 0, 0, 0], boostedBy: [[], [], [], [], [], []], emojis: [], myEmoji: '' };
+        if (rq.r === 'emoji') {
+          var em = (cur.emojis || []).map(function (x) { return { e: x.e, who: x.who.filter(function (n) { return n !== ''; }) }; });
+          var take = cur.myEmoji === rq.e;
+          if (!take) { var f = em.filter(function (x) { return x.e === rq.e; })[0]; if (f) f.who.push(''); else em.push({ e: rq.e, who: [''] }); }
+          cur.emojis = em.filter(function (x) { return x.who.length; });
+          cur.myEmoji = take ? '' : rq.e;
+        }
+        window.cbReact(JSON.stringify(cur));
+      }
       if (cmd === 'world') {
         var wl = {}; try { wl = JSON.parse(data); } catch (e) { wl = { type: 'chat', text: data }; }
-        window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: (wl.type || 'chat') + ':you' + (wl.pic ? '|pic=' + wl.pic + '|cap=' : ''), text: wl.text || (wl.pic ? '\uD83D\uDCF7' : ''), time: Date.now() }));
+        var reT = '';
+        if (wl.re) {   // a comment on a picture: its quote rides on the line
+          var src = log.querySelector('.msg[data-wid="' + wl.re + '"]');
+          reT = '|re=' + wl.re + '|rew=' + (src ? (src.querySelector('.wname') || {}).textContent || '' : '').replace(/[\[\]]/g, '') + '|ret=a%20smug%20grin|rep=nazeem_smug.jpg';
+        }
+        window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Dragonborn', target: (wl.type || 'chat') + ':you|id=' + (990 + Math.floor(Math.random() * 9)) + (wl.pic ? '|pic=' + wl.pic + '|cap=' : '') + reT, text: wl.text || (wl.pic ? '\uD83D\uDCF7' : ''), time: Date.now() }));
         setTimeout(function () {
           window.cbAdd(JSON.stringify({ cat: 'world', speaker: 'Balgruuf the Greater', text: 'lol gz Dragonborn :mead:', time: Date.now() }));
         }, 1200);

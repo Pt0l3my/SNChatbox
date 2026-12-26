@@ -1,18 +1,21 @@
 {# SNC:SN-WORLD-PROMPT SNC:SN-SNAP SNChatbox: what a picture the player posts to World chat shows. SNChatbox.dll sends it through
    PublicSendCustomPromptToLLM on the LLM row set in its menu (SkyrimNet's vision row by default) when the player cuts
    a part out of the screen with the picture button by the chatbox's input. Variables: imageDataUrl (the picture, a
-   JPEG data URL), player_name, nsfw (the NSFW switch). The answer is the description NPCs read in World chat as
+   JPEG data URL), player_name, place, time (as "in the evening, in the rain"), people (who is in the cut, left to right;
+   since 1.13.0), nsfw (the NSFW switch). The answer is the description NPCs read in World chat as
    "[picture: <answer>]", so it is plain text, one or two sentences. #}
 [ system ]
-You describe pictures for people who cannot see them. The pictures come from the game The Elder Scrolls V: Skyrim: a player took a screenshot (or cut out part of one) and posted it in a chat that Skyrim's people read. They will read your words instead of seeing the picture, so say what it shows the way a person would tell a friend.
+You describe pictures for people who cannot see them. The pictures were taken in Skyrim and posted in a chat that Skyrim's people read. They will read your words instead of seeing the picture, so say what it shows the way a person would tell a friend, as a picture of a real place and real people.
 [ end system ]
 [ user ]
-{{ player_name }} posted this picture in the chat.
-
+{{ player_name }} took this picture{% if default(place, "") != "" %}{{ " at " }}{{ place }}{% endif %}{% if default(time, "") != "" %}{{ " " }}{{ time }}{% endif %}{{ " and posted it in the chat." }}
+{% if length(default(people, [])) > 0 %}People in it, from left to right: {{ join(people, ", ") }}.
+{% endif %}
 Describe what it shows in one or two sentences, under 60 words:
 - who or what is in it, what is happening and where (a tavern, a snowy mountain road, a Dwemer ruin), and anything striking, odd or funny about it;
-- use Skyrim's own names when you can tell them (a Draugr, a Khajiit, Whiterun, a dragon), but do not guess a person's name;
-- leave out the game's interface: the compass, health and stamina bars, the crosshair, menus and any text drawn over the picture;
+- call the people listed above by their names where you can tell which one is which; use Skyrim's own words for anyone or anything else (a Draugr, a Khajiit, a Nord woman, a dragon), and never make up a name;
+- plain words about a real place: never "screenshot", "image", "game", "character", "NPC", "player" or "mod";
+- leave out anything drawn over the picture: a compass, health bars, a crosshair, menus or text;
 {% if default(nsfw, false) %}- say plainly if it shows nudity, gore or anything adult;
 {% else %}- if it shows nudity or anything sexual, say so in a few neutral words without detail;
 {% endif %}- write only the description: no preamble, no quotes, no lists.

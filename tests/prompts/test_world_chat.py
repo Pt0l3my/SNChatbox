@@ -68,6 +68,9 @@ check("player turn", ctx(), want=["[ system ]\n", "\n[ user ]\n", "- Balgruuf th
       "Nobody else in the channel knows where Dragonborn is or what Dragonborn is doing.\n", "one voice among many here, not the centre of the channel", "absorbed the soul", "Write 1 to 3 messages", "followers (Lydia)",
       "<speech_style profile of 12345678901234567>", "Dwemer resonators", "carried by the Dwemer machinery beneath Skyrim", ":sweetroll: (a sweetroll)", "## Chat language: WoW", "lol, lmao"],
       absent=["Dragonborn is at Whiterun", "at Whiterun", "brainrot", "No modern slang", "No emojis.", "## Text faces", "more; those who matter", "Also in the channel", "Talked most lately", "RENDER ERROR"])
+# 1.13.0: comments on a line of the log ("re #N"), only when there is a log
+check("comment instruction", ctx(), want=['it starts with re #N (N that line\'s number above), then the words, as in "re #4 his face lmao".'])
+check("no comment instruction on an empty log", ctx(chat=[]), absent=["re #N"])
 check("whisper", ctx(trigger={"kind": "whisper", "text": "meet me at the Bannered Mare", "to": "Ulfric Stormcloak"},
       whispers=[{"who": "Dragonborn", "text": "psst"}, {"who": "Ulfric Stormcloak", "text": "what do u want"}]),
       want=["This is a whisper, not World", "[Ulfric Stormcloak]: what do u want\n", 'Dragonborn just whispered to Ulfric Stormcloak: "meet me at the Bannered Mare"',
@@ -167,7 +170,7 @@ check("npc whisper answer", ctx(trigger={"kind": "npcwhisper", "text": "", "to":
 check("pictures offered", ctx(pictures=[{"who": "Nazeem", "items": [{"id": "smug", "description": "Nazeem with a smug little grin, close up (gloating)"},
                                                                       {"id": "slow_clap", "description": "Nazeem slow-clapping (sarcastic approval)"}]},
                                        {"who": "Lydia", "follower": True, "items": [{"id": "rage_closeup", "description": "Lydia's face twisted in pure rage (rage)"}]}]),
-      want=["\nMeme pictures of themselves that they could post (what each shows, and in brackets when it fits):\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\n",
+      want=["\nPictures they could post: meme pictures of themselves, and pictures they took of what they saw ([pic:eyeN]: real moments from their day, good for news, a warning, a brag or a laugh about where they are). What each shows, and in brackets when it fits:\n- Nazeem: [pic:smug] Nazeem with a smug little grin, close up (gloating); [pic:slow_clap] Nazeem slow-clapping (sarcastic approval)\n",
             "- Lydia (travels with Dragonborn and loves posting these): [pic:rage_closeup] Lydia's face twisted in pure rage (rage)\nOne of them posts a picture this turn when one matches",
             "pick the one whose face and pose show the very feeling of the message", "if none of theirs matches, they post words only",
             "the writer's message starts with [pic:id|caption]: the caption goes on the picture in meme letters, under 10 words (or [pic:id] for none), and anything after it is a chat message shown beside the picture"],
@@ -279,7 +282,8 @@ check_r("reactions", RCTX,
               "\n#3 [Trade] Belethor: WTS everything\n",
               "\n- Galmar Stone-Fist, Stormcloak housecarl [Stormcloaks]\n", "\n- Nazeem\n", "Readers (Dragonborn is not among them):",
               "Name: like N | reason\nName: love N | reason\nName: dislike N | reason\n", "If nobody would react, answer only: none",
-              "Most posts get no reaction at all.", "New posts in World:", "[ system ]", "[ user ]"],
+              "Most posts get no reaction at all.", "New posts in World:", "[ system ]", "[ user ]",
+              "for a like \U0001F602 (funny)", "Agreeing with a post is never a reason to dislike it"],
         absent=["{{", "{%", "Earlier in World"])
 # 1.12.0: the posts before the new ones, for context only (no numbers, never reacted to)
 check_r("reactions with earlier posts", dict(RCTX, earlier=[{"n": 0, "who": "Lydia", "about": [], "badge": "", "flare": "", "type": "Chat",
@@ -303,11 +307,44 @@ def check_d(name, c, want=(), absent=()):
             print(f"FAIL {name} (trim={trim}, nl={nl}) rc={r.returncode} missing/present: {bad}\n---\n{r.stdout[:2500]}\n---")
 DCTX = {"imageDataUrl": "data:image/jpeg;base64,QUJD", "player_name": "Dragonborn", "nsfw": False}
 check_d("describe picture", DCTX,
-        want=["[ system ]", "[ end system ]", "[ user ]", "Dragonborn posted this picture in the chat.",
+        want=["[ system ]", "[ end system ]", "[ user ]", "Dragonborn took this picture and posted it in the chat.",
               "[ image ]\ndata:image/jpeg;base64,QUJD\n[ end image ]\n[ end user ]", "say so in a few neutral words without detail"],
         absent=["{{", "{%", "say plainly if it shows nudity"])
 check_d("describe picture nsfw", dict(DCTX, nsfw=True), want=["say plainly if it shows nudity, gore or anything adult"],
         absent=["neutral words without detail"])
 check_d("describe picture no nsfw key", {k: v for k, v in DCTX.items() if k != "nsfw"}, want=["neutral words without detail"])
+# 1.13.0: where, when and who is in the cut; in-world words only
+check_d("describe picture with place and people", dict(DCTX, place="Bee and Barb, Riften", time="in the evening, in the rain", people=["Keerava", "Talen-Jei"]),
+        want=["Dragonborn took this picture at Bee and Barb, Riften in the evening, in the rain and posted it in the chat.",
+              "People in it, from left to right: Keerava, Talen-Jei.", 'never "screenshot", "image", "game", "character"'],
+        absent=["{{", "{%"])
+
+# The character bio part (submodules/character_bio/7150_snchatbox_world_recall.prompt): what the speaker recalls of World.
+TPL_D_SAVE = TPL_D
+TPL_D = os.path.join(PROMPTS, "submodules", "character_bio", "7150_snchatbox_world_recall.prompt")
+RECALL = "What Keerava wrote in the world chat themselves, oldest first:\n- [today, LFM] Women are being snatched. Come to Bee and Barb.\n"
+check_d("recall full", {"render_mode": "full", "actorUUID": 7, "npc_name": "Keerava", "recall": RECALL},
+        want=["### Keerava in the World Chat\n", "- [today, LFM] Women are being snatched. Come to Bee and Barb."], absent=["{{", "{%"])
+check_d("recall stable split", {"render_mode": "full", "stable_split": True, "actorUUID": 7, "npc_name": "Keerava", "recall": RECALL},
+        want=["## Keerava in the World Chat\n"], absent=["### "])
+check_d("recall thoughts", {"render_mode": "thoughts", "actorUUID": 7, "npc_name": "Keerava", "recall": RECALL}, want=["### Keerava in the World Chat"])
+check_d("recall other modes", {"render_mode": "dialogue_target", "actorUUID": 7, "npc_name": "Keerava", "recall": RECALL},
+        absent=["World Chat", "snatched"])
+check_d("recall empty", {"render_mode": "full", "actorUUID": 7, "npc_name": "Keerava", "recall": ""}, absent=["World Chat"])
+TPL_D = TPL_D_SAVE
+
+# The eye picture prompt (snchatbox_describe_eye.prompt): what an NPC saw.
+TPL_D_SAVE = TPL_D
+TPL_D = os.path.join(PROMPTS, "snchatbox_describe_eye.prompt")
+ECTX = {"imageDataUrl": "data:image/jpeg;base64,QUJD", "npc_name": "Lydia", "place": "Breezehome, Whiterun", "time": "in the morning",
+        "people": ["Dragonborn (close)", "Belethor (far off)"], "player_name": "Dragonborn", "nsfw": False}
+check_d("describe eye", ECTX,
+        want=["This is what Lydia saw at Breezehome, Whiterun in the morning.", "In front of them, from left to right: Dragonborn (close), Belethor (far off).",
+              "[ image ]\ndata:image/jpeg;base64,QUJD\n[ end image ]\n[ end user ]", "neutral words without detail"],
+        absent=["{{", "{%", "Nobody they know"])
+check_d("describe eye, nobody, no place", dict(ECTX, people=[], place="", time=""),
+        want=["This is what Lydia saw.", "Nobody they know is in front of them."], absent=["{{", "{%", " at ."])
+check_d("describe eye nsfw", dict(ECTX, nsfw=True), want=["say plainly if it shows nudity"])
+TPL_D = TPL_D_SAVE
 print(f"{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

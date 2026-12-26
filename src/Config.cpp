@@ -54,6 +54,14 @@ namespace
             { "wcAdsQuests", true },          // quest givers (SkyrimNet's quest leads)              // messages per turn, at most
             { "wcVariant", "" },              // another SkyrimNet LLM row ("" = World chat's own, snchatbox_world_chat)
             { "wcVisionRow", "vision" },      // the SkyrimNet LLM row that describes the player's pictures (Snap)
+            { "wcRecall", true },             // NPCs recall the world chat in a talk (their own posts, what was said to them)
+            { "wcRecallOwn", 20 },            // how many of their own last posts (up to 50 kept)
+            { "wcRecallChannel", 15 },        // the channel's latest lines in their talk
+            { "wcEyes", true },               // NPCs near you take pictures of what they see (eye pictures)
+            { "wcEyesMinutes", 5 },           // at most one eye picture every this many minutes
+            { "wcEyesCount", 12 },            // eye pictures kept per NPC (the oldest go)
+            { "wcEyesHold", true },           // the screen holds its last frame while the camera is at the NPC's eyes
+            { "wcNsfwPictures", true },       // with NSFW on: some of the NPCs' pictures with clothes off (adults only)
             { "wcWow", true },
             { "wcBrainrot", false },
             { "wcEmoji", true },

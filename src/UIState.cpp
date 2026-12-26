@@ -185,6 +185,7 @@ namespace UIState
             std::string text = arg;
             std::string type = "chat";
             std::string pic;   // a picture the player took (Snap), posted with the words
+            std::uint32_t re = 0;   // the post a comment answers (the picture view, 1.13.0)
             bool world = command == "world";
             if (world && !text.empty() && text.front() == '{') {   // the page: {type, text, pic}
                 try {
@@ -193,6 +194,7 @@ namespace UIState
                     text = j.value("text", std::string{});
                     pic = j.value("pic", std::string{});
                     if (!pic.empty() && !Snap::Owns(pic)) pic.clear();
+                    if (const auto r = j.find("re"); r != j.end() && r->is_number_unsigned()) re = r->get<std::uint32_t>();
                 } catch (...) {
                     logger::warn("page sent a World line that is not JSON");
                 }
@@ -226,7 +228,7 @@ namespace UIState
             }
             if (done) {
             } else if (world) {
-                WorldChat::PlayerSays(text, type, pic);
+                WorldChat::PlayerSays(text, type, pic, re);
             } else {
                 SkyNet::HandleInput(text);
             }

@@ -223,6 +223,36 @@
       ]
     },
     {
+      "label": "SN-WORLD-RECALL",
+      "upstream": "skyrimnet",
+      "kind": "reads",
+      "summary": "what an NPC recalls of the world chat in a talk: prompts/submodules/character_bio/7150_snchatbox_world_recall.prompt beside SkyrimNet's own character bio parts (render_mode full and thoughts, actorUUID, stable_split, decnpc), calling the decorator snchatbox_world_recall registered with PublicRegisterDecoratorArgs",
+      "checks": [
+        {
+          "type": "exists",
+          "glob": "**/prompts/submodules/character_bio/7100_memories.prompt"
+        },
+        {
+          "type": "text-symbols",
+          "glob": "**/prompts/submodules/character_bio/7100_memories.prompt",
+          "symbols": [
+            "render_mode == \"full\"",
+            "actorUUID",
+            "stable_split",
+            "decnpc(actorUUID).name"
+          ]
+        },
+        {
+          "type": "binary-symbols",
+          "glob": "**/SKSE/Plugins/SkyrimNet.dll",
+          "symbols": [
+            "PublicRegisterDecoratorArgs",
+            "render_character_profile"
+          ]
+        }
+      ]
+    },
+    {
       "label": "SN-PUBLICAPI-HEADER",
       "upstream": "skyrimnet-devkit",
       "kind": "vendored",

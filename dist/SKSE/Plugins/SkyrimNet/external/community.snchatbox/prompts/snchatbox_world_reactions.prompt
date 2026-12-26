@@ -3,10 +3,10 @@
    these variables: player_name, posts [{n, who, about [names], badge, flare, type, text, likes, dislikes}] (the posts
    written since the last pass; who "The Network" with about: news of what someone did), earlier [the same, n 0: a few
    posts before them, for context only], readers [{name, role, badge, flare}]. The answer is read as
-   "Name: like N | reason", "Name: love N | reason" or "Name: dislike N | reason" lines (N a new post's number); "none"
-   or any other line is dropped. A like or love gives the post's writer (or whom the news is about) 1 renown, a
-   dislike takes 1 away; a love usually brings a hype boost from that reader. The reactions arrive one by one over
-   the next minutes. #}
+   "Name: <reaction> N | reason" lines (N a new post's number; the reaction a word, like, love or dislike, or since
+   1.13.0 one of the reaction emojis); "none" or any other line is dropped. A like (👍 😂 🔥 🫡 👏) or love (❤️) gives
+   the post's writer (or whom the news is about) 1 renown, a dislike (👎 😡 🤡 🧢) takes 1 away, 😮 😢 🤔 neither; a
+   love usually brings a hype boost from that reader. The reactions arrive one by one over the next minutes. #}
 [ system ]
 You decide how people of Skyrim's world chat react to posts they have just read there. The world chat runs on Dwemer resonators: whoever hears a post can resonate with it (like it) or strike it with dissonance (dislike it), and the writer's renown rises or falls with that. Renown is hard to earn, so a reaction means something.
 
@@ -29,7 +29,7 @@ Worth a dislike, only with a concrete cause for that reader:
 - it is cruel, or brags about something they despise (a Stormcloak and Imperial boasting, the Dawnguard and vampires, a Vigilant and Daedra worship, a Thalmor and Talos);
 - it lies about something they know, or undercuts their own trade;
 - it is obvious spam or pushy begging aimed at the channel again and again.
-A post that is merely dull, plain or not to their taste gets nothing, not a dislike.
+A post that is merely dull, plain or not to their taste gets nothing, not a dislike. Agreeing with a post is never a reason to dislike it, and a warning about a danger or a crime is not disliked for the danger or the crime.
 
 A love is rare: a post that reader would shout about (it saves their town, honors their god, crowns their side's victory, or is the funniest thing they have heard all week). Use it at most once or twice in a whole answer, often not at all.
 
@@ -40,11 +40,12 @@ Rules:
 - the likes and dislikes a post already has are shown: do not follow the crowd, judge the post;
 - the earlier posts are only there so you understand the talk: never react to them.
 
-Answer with one reaction per line, in exactly one of these forms, the reader's name as written, the post's number, then a short reason in a few words after a bar:
+Answer with one reaction per line: the reader's name as written, the reaction, the post's number, then a short reason in a few words after a bar:
 Name: like N | reason
 Name: love N | reason
 Name: dislike N | reason
+In place of the word you may give the emoji that says how they react: for a like 😂 (funny), 🔥 (impressive), 🫡 (respect) or 👏 (well done); ❤️ for a love; for a dislike 😡 (angry), 🤡 (ridiculous) or 🧢 (a lie); and 😮 (surprised), 😢 (sad) or 🤔 (doubtful) for a post that strikes them without being good or bad for them, which counts neither way. For example: Lydia: 😂 4 | the troll story
 If nobody would react, answer only: none
 Nothing else: no headings, no notes.
 [ user ]
-{% if length(default(earlier, [])) > 0 %}Earlier in World (context only, do not react to these):{{ "\n" }}{% for p in earlier %}{% if p.type != "Chat" %}{{ "[" }}{{ p.type }}{{ "] " }}{% endif %}{{ p.who }}{{ ": " }}{{ p.text }}{{ "\n" }}{% endfor %}{{ "\n" }}{% endif %}New posts in World:{{ "\n" }}{% for p in posts %}{{ "#" }}{{ p.n }}{{ " " }}{% if p.type != "Chat" %}{{ "[" }}{{ p.type }}{{ "] " }}{% endif %}{{ p.who }}{% if length(p.about) > 0 %}{{ " (about " }}{{ join(p.about, ", ") }}{{ ")" }}{% endif %}{% if p.badge != "" %}{{ " [" }}{{ p.badge }}{{ "]" }}{% endif %}{{ ": " }}{{ p.text }}{% if p.likes > 0 or p.dislikes > 0 %}{{ " (" }}{{ p.likes }}{{ " likes, " }}{{ p.dislikes }}{{ " dislikes so far)" }}{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}Readers ({{ player_name }} is not among them):{{ "\n" }}{% for r in readers %}{{ "- " }}{{ r.name }}{% if r.role != "" %}{{ ", " }}{{ r.role }}{% endif %}{% if r.badge != "" %}{{ " [" }}{{ r.badge }}{{ "]" }}{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}Which of these readers have a real reason to react to which new posts? One "Name: like N | reason", "Name: love N | reason" or "Name: dislike N | reason" per line, or "none".
+{% if length(default(earlier, [])) > 0 %}Earlier in World (context only, do not react to these):{{ "\n" }}{% for p in earlier %}{% if p.type != "Chat" %}{{ "[" }}{{ p.type }}{{ "] " }}{% endif %}{{ p.who }}{{ ": " }}{{ p.text }}{{ "\n" }}{% endfor %}{{ "\n" }}{% endif %}New posts in World:{{ "\n" }}{% for p in posts %}{{ "#" }}{{ p.n }}{{ " " }}{% if p.type != "Chat" %}{{ "[" }}{{ p.type }}{{ "] " }}{% endif %}{{ p.who }}{% if length(p.about) > 0 %}{{ " (about " }}{{ join(p.about, ", ") }}{{ ")" }}{% endif %}{% if p.badge != "" %}{{ " [" }}{{ p.badge }}{{ "]" }}{% endif %}{{ ": " }}{{ p.text }}{% if p.likes > 0 or p.dislikes > 0 %}{{ " (" }}{{ p.likes }}{{ " likes, " }}{{ p.dislikes }}{{ " dislikes so far)" }}{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}Readers ({{ player_name }} is not among them):{{ "\n" }}{% for r in readers %}{{ "- " }}{{ r.name }}{% if r.role != "" %}{{ ", " }}{{ r.role }}{% endif %}{% if r.badge != "" %}{{ " [" }}{{ r.badge }}{{ "]" }}{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}Which of these readers have a real reason to react to which new posts? One "Name: <reaction> N | reason" per line (like, love, dislike or one of the emojis above), or "none".

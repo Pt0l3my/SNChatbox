@@ -175,7 +175,7 @@ namespace WorldChat
     // prompts. Settings are the wc* keys (and worldChat) in SNChatbox_Settings.json, in SKSE Menu Framework's menu.
     void Init();                                     // kDataLoaded, after SkyNet::Init
     void SetWorldReady(bool ready);                  // load events (game thread)
-    void PlayerSays(const std::string& text, const std::string& type = "chat", const std::string& pic = {});   // a line the player wrote to World, in a chat type
+    void PlayerSays(const std::string& text, const std::string& type = "chat", const std::string& pic = {}, std::uint32_t re = 0);   // a line the player wrote to World, in a chat type
     void PlayerWhispers(const std::string& to, const std::string& text);   // a whisper to one person (WoW's /w)
     void WhisperCommand(const std::string& rest);    // "Name text" after /w: the longest name in the channel first
     void Reply(const std::string& text);             // WoW's /r: to whoever whispered last
@@ -217,6 +217,8 @@ namespace Pictures
     void SetWorldReady(bool ready);
     void Tick(const std::unordered_set<std::string>& wanted);   // game thread; wanted: lower-case names of the channel
     bool Available();                                // Phantasm found and taking pictures
+    constexpr unsigned kHoldSnap = 1, kHoldEyes = 2;
+    void Hold(unsigned who, bool held);              // no new picture starts while anyone holds (the player's, an eye picture)
     std::vector<Pic> Of(const std::string& name);    // an NPC's pictures; any thread
     std::string Describe(const std::string& file);   // what a picture shows
     void Forget();                                   // every NPC's pictures are taken again
@@ -291,6 +293,36 @@ namespace Snap
     void Drop(const std::string& file);              // the page took the attachment off
     bool Owns(const std::string& file);              // a picture the player took
     std::string Describe(const std::string& file);   // what it shows ("" not yet or never); any thread
+}
+
+namespace Eyes
+{
+    // NPCs near the player take pictures of what they see, kept per NPC for World chat (Eyes.cpp).
+    void SetWorldReady(bool ready);
+    void Tick(const std::unordered_set<std::string>& wanted);   // game thread
+    std::vector<Pictures::Pic> Of(const std::string& name);     // their eye pictures, newest first (ids eye1, eye2...)
+    std::string Describe(const std::string& file);              // an eye picture's description, "" if not one
+    std::size_t Count();
+    void Forget();                                              // every eye picture deleted
+    std::string Place(RE::Actor* actor);                        // game thread: "Bee and Barb, Riften"
+    std::string When();                                         // game thread: "in the evening, in the rain"
+    RE::NiPoint3 Head(RE::Actor* actor);                        // the head bone's place (or about it)
+}
+
+namespace Screen
+{
+    // The game's screen, read at its swap chain's Present (Snap.cpp), for the picture button and NPCs' eye pictures.
+    using Pixels = std::function<void(std::vector<std::uint8_t> rgba, int w, int h, std::string error)>;
+    bool Hook();                                     // game thread: Present hooked (once)
+    // An eye picture: the frames the camera hook marks (MarkHopFrame) are counted; the third is read and handed to
+    // a_done on a worker thread (RGBA8, or an error). With a_hold none of them is shown. False if busy or unhooked.
+    bool BeginHop(bool hold, Pixels done);
+    void MarkHopFrame();                             // the camera hook: this frame is drawn from the NPC's eyes
+    bool HopActive();
+    void EndHop();                                   // give up a hop
+    std::vector<std::uint8_t> Fit(const std::vector<std::uint8_t>& rgba, int w, int x, int y, int cw, int ch, int max, int& ow, int& oh);
+    std::string Base64Of(const std::vector<std::uint8_t>& bytes);
+    bool Write(const std::filesystem::path& path, const std::vector<std::uint8_t>& bytes);
 }
 
 namespace Input

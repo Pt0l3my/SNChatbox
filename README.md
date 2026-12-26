@@ -49,7 +49,10 @@ Settings are kept in `SKSE/Plugins/SNChatbox_Settings.json`. The zip does not co
 | Click a name | Puts `@Name ` in your line, to answer that person in public in World (the box switches to World) |
 | Shift+click a name | Whisper to that person (names in World chat, whispers and NPC lines) |
 | Right-click a name | WoW's name menu: Whisper, Who Is, Mention (`@Name ` into your line), Ignore / Unignore |
-| 📷 by the input | Post a picture to World: the box steps aside, aim the camera, press Enter (the open key) to take the screen, then drag to cut a part out (a click takes it all, Esc gives up). It waits by the input, pulsing while SkyrimNet describes it, then shows a green tick; type something or press Enter to post it |
+| 📷 by the input, or Ctrl on its own with the box open | Post a picture to World: the box steps aside, aim the camera, press Enter (the open key) to take the screen, then drag to cut a part out (a click takes it all, Esc gives up). It waits by the input, pulsing while SkyrimNet describes it, then shows a green tick; type something or press Enter to post it |
+| Rest the pointer on a picture in World | Shows what it shows (its description) |
+| Click a picture in World | Opens it large with who posted it, its description, its reactions and a box to comment on it; Enter posts the comment to World, tied to the picture |
+| Hover a World post, click the face | React with an emoji (👍 ❤️ 😂 🔥 🫡 👏 count as likes, 👎 😡 🤡 🧢 as dislikes, 😮 😢 🤔 neither) or hype it |
 
 A plain line goes to the NPC under your crosshair. With nobody there, it goes to the last NPC who spoke to you within the last 3 minutes, if they are still close. Otherwise SkyrimNet picks who answers.
 
@@ -198,22 +201,34 @@ drawings, put in as `:code:`), Faces, Hands and Things (since 1.12.0 with ❤️
 🧢 for cap, 🚩, 🍿, 🗿, 🫠, 🥹, 🤌, 🫶, 🤷, 🤦 and others that were missing). Click one to put it at the caret; Shift+click to pick several
 before the panel closes. Esc or a click elsewhere closes it.
 
-**Picture button (1.12.0).** The camera beside the emoji button posts a picture of your game to World. Click it and the
+**Picture button (1.12.0).** The camera beside the emoji button posts a picture of your game to World (Ctrl pressed and
+let go on its own with the box open does the same, since 1.13.0; Ctrl+A, Ctrl+C and Ctrl+V still work). Click it and the
 box steps aside so the camera moves again; a hint at the top of the screen says what to do. Aim, then press the open key
 (Enter by default) to take the screen: the chat box is left out of it, the game's HUD is in it as you see it. The box
 opens over the frozen screen: drag to cut out a part (as with Windows' Snipping Tool), click once to take it all, or
-press Esc (or open any menu while aiming) to give up. The picture then waits by the input, pulsing while SkyrimNet looks
+press Esc (or open any menu you would open yourself while aiming: one that pauses the game or shows the cursor, a
+dialogue, the console) to give up. In 1.12.0 any menu did, invisible ones included, and Phantasm's (open while an NPC's
+picture is taken) gave up nearly every aim at once; NPC pictures now also wait while you take yours. The picture then waits by the input, pulsing while SkyrimNet looks
 at it, and gets a green tick when it is described; type a few words to go beside it, or just press Enter to post the
 picture alone (Enter before the tick posts it as soon as it is ready). An amber "!" means no description came: it can
 still be posted, but people only read that you posted a picture. Hover the waiting picture for its description, click it
 to see it large, and click its × to take it off. The description is written by SkyrimNet itself, through the prompt
 `snchatbox_describe_picture` with the picture in an `[ image ]` block (as SkyrimNet's OmniSight prompts carry theirs),
 on the LLM row named in **LLM row for your pictures** (`vision` by default, SkyrimNet's own vision row; it needs a model
-that sees images). People in World read that description, answer it, react to it and remember it, as with the NPCs'
+that sees images). Since 1.13.0 the description is told where and when you took it and who is in your cut (the people on
+screen when you pressed the key, by name, left to right), and it is written about a real place: no "screenshot",
+"character" or "mod". People in World read that description, answer it, react to it and remember it, as with the NPCs'
 meme pictures. The cut is saved at up to 1280 px as `player_snap_<time>.jpg` beside the meme pictures, with its
 description in `snaps.json`. The screen is read from the game's swap chain on the next frame after you press the key
 (its Present is hooked the first time you take a picture, and the hook does nothing at other times); HDR and 10-bit
 screens are converted.
+
+**Comments on pictures (1.13.0).** Click a picture in World to see it large: beside it are who posted it and their words,
+what it shows, its reactions (react from there too) and a box to comment on it. Enter posts the comment to World with a
+small quote of the picture in front (↪, its thumbnail, whose picture it was; click it to open the picture), and the
+people of the channel read it as "(on Nazeem's picture: ...) your words". They comment on pictures too: the chat history
+the model reads is numbered, and a message that starts with `re #4` is a comment on line 4 of it (most of all a
+picture), shown with the same quote. Rest the pointer on any picture in World to read what it shows.
 
 **NPC whispers.** With **NPCs whisper to you** on (the default), now and then someone whispers to you unasked: a tip,
 a warning, an offer, gossip, a favour. Only someone with a reason: a follower, someone you whispered to before,
@@ -232,7 +247,8 @@ meme pictures ("post a picture of you on the chat"), and they do it, in their ow
 system (needs SkyrimNet's actions on). Since 1.12.0 it is a SkyrimNet Actions v2 action, `actions/messageworldchat.yaml`
 in SNChatbox's bundle (category world, normal risk, no confidence threshold), carried out by SNChatbox's native handler
 `SNChatbox.MessageWorldChat`, with three slots the model fills: `message`, `to` and `picture` (picked from that
-person's own pictures, listed by the decorator `snchatbox_pictures`). In 1.11.0 it was an old-style action that
+person's own pictures, listed by the decorator `snchatbox_pictures`, their eye pictures included since 1.13.0: "post a
+picture of what you see"). In 1.11.0 it was an old-style action that
 SkyrimNet checked at medium risk: its action judge chose "none" over it nearly every time (0.22 to 0.28 against 0.76),
 even when the NPC answered "I'll do it", and pictures could not be asked for at all. With SkyrimNet before plugin API 22
 the old registration is still used.
@@ -269,6 +285,44 @@ ignore it and draw the expression alone. 21 memes use it, and five of them are t
 scream, a jaw on the floor, a wink, a long-suffering sigh: `needsFace`), taken only with Phantasm 1.4.0. Not possible
 either way: a tongue out (no vanilla .tri has that morph) and finger signs (peace sign, horns, thumbs up: Skyrim has no
 such animations; a pose or gesture pack's animation files can be named with `file:`).
+
+**Eye pictures (1.13.0).** With **NPCs take pictures of what they see** on (the default), now and then while you roam
+(at most one every **At most one every**, 5 minutes by default) a notable NPC of the channel near you (3 to 35 m away,
+not fighting, not talking to you, no menu open) takes a picture of what is in front of their eyes, and keeps it: each
+keeps their newest ones (**Kept per NPC**, 12), the oldest replaced when you are around them again. The picture is drawn
+by the game itself from their eyes: for three frames the camera is put a hand's width in front of their head, looking
+where they look (whom their head tracks, else their heading), with the HUD, the box and your first-person arms hidden,
+and the third frame is kept (16:9 from the middle, at most 1280 px wide). No camera mode changes (no `tfc`). With **Hold
+the screen while the camera is away** on (the default) none of those frames is shown, nor the two after, so the screen
+just holds its last frame for about 80 ms; off, you see a flash of their view. SkyrimNet's vision row (**LLM row for
+your pictures**) then describes it through `snchatbox_describe_eye`, told who took it, where and when, and who was in
+front of them (people in their view and in their line of sight, left to right). Writers of a turn are offered up to three
+of their newest eye pictures besides their meme pictures (`[pic:eye1]` is the latest), and the **message world chat**
+action offers them too, so someone who was with you can post what they saw, from anywhere, later. They are kept as
+`pictures/eye_<name>_<time>.jpg`, listed in `pictures/eyes.json`; **Delete the eye pictures** clears them. If the camera
+does not follow three times in a row (another camera mod holding it), they wait half an hour.
+
+**Undressed pictures (NSFW, 1.13.0).** With **NSFW (adult talk)** and **Undressed pictures (NSFW)** on, up to three of
+each adult NPC's meme pictures (beyond **Pictures each**) are taken with one or two worn pieces off: the body piece
+mostly, sometimes with what is under it (slots 49, 52, 54 and 56) or with the hands or feet, otherwise the hands, feet or
+head. Phantasm draws the real actor, and armour meshes usually carry the body under them, so the pieces are really taken
+off: only while the NPC is out of your sight (in your view and in line of sight again, they go back on at once and that
+picture is dropped), for a few seconds, then put back on with the same enchantment and tempering. Phantasm's view is
+frozen around each change, as it wants for outfit changes. Their equip events in that window are stopped by a sink placed
+first in the game's event source, so SkyrimNet writes no "unequipped" event into anyone's history and outfit mods do not
+react. A journal (`Data/SKSE/Plugins/SNChatbox/redress.json`) puts the pieces back if a load or a crash comes in
+between. Children never, and the pictures are only offered and posted while NSFW is on. Their description says what is
+off ("Serana has Vampire Armor off").
+
+**NPCs recall the world chat in a talk (1.13.0).** With **NPCs recall the world chat in a talk** on (the default), the
+character bio of whoever is speaking in a SkyrimNet talk gets a part, `character_bio/7150_snchatbox_world_recall`, from
+SNChatbox's decorator `snchatbox_world_recall`: what they wrote in World themselves (their last 50 posts are kept with the
+save; **Their own posts**, 20 by default, go in, each with when it was and its chat type), what was written to or about
+them lately, your whispers with them, and the channel's latest lines (**The channel's latest**, 15), which everyone with
+a resonator reads. So whoever asked for help in World knows it when you come to them: in 1.12.0 an NPC who had posted
+"women are being snatched, come to Bee and Barb" did not know it when asked there, as SNChatbox only stored a memory of
+mixed lines that SkyrimNet did not pick. Their own thoughts get a shorter version. Saves from before 1.13.0 start from
+what the log still holds.
 
 **Posts come up in talk.** Now and then (**Posts come up in talk**, 20% by default, at most one in 90 seconds) a post
 by you or by someone beside you is brought up out loud in ordinary SkyrimNet dialogue: the one who posted mentions it
@@ -337,14 +391,18 @@ A score is renown plus standing (the score of the tier one starts at; yours is t
 from posting alone: it comes from reactions, hype and deeds (below), the same for you as for everyone, so you climb no
 faster than the NPCs. Mortals stop at Mythic; the gods keep theirs.
 
-**Reactions.** Like Discord, World posts carry reactions under them, stacked with counts: likes (**resonance**, +1 renown
-to the writer), dislikes (**dissonance**, -1) and hype boosts. Hover a post with the box open and click the face at its
-right to react, or click a reaction under a post to add yours (a second click on your like or dislike takes it back);
-hover a reaction to see who gave it. Yours are outlined in gold. The people of the channel react too: every few minutes
+**Reactions.** Like Discord, World posts carry emoji reactions under them, stacked with counts, and hype boosts. Since
+1.13.0 the reaction is an emoji: 👍 ❤️ 😂 🔥 🫡 👏 count as likes (**resonance**, +1 renown to the writer), 👎 😡 🤡 🧢 as
+dislikes (**dissonance**, -1), and 😮 😢 🤔 as neither (no renown either way). Each person gives one reaction to a post.
+Hover a post with the box open and click the face at its right to react, or click a reaction under a post to give the
+same (a second click on yours takes it back); hover a reaction to see who gave it. Yours are outlined in gold. The people of the channel react too: every few minutes
 (**People react every**, sooner after you post) a short model turn (`snchatbox_world_reactions` on SkyrimNet's Prompts
 page) reads the posts written since its last look (with a few before them, for context only) and a dozen people of the
 channel (those the posts name first, then the writers, your party, others at random, now and then a god) and says who
-likes, loves or dislikes which, each with a short reason from who they are. Most posts get nothing: greetings, small
+likes, loves or dislikes which, each with a short reason from who they are, and with which emoji (😂 for funny, 🔥
+impressive, 🫡 respect, 👏 well done, ❤️ a love, 😡 angry, 🤡 ridiculous, 🧢 a lie, 😮 😢 🤔 for a post that strikes
+them without being good or bad for them). Agreeing with a post is never a reason to dislike it, and a warning about a
+danger is not disliked for the danger. Most posts get nothing: greetings, small
 talk, routine trade and ordinary news stay at zero; a like needs a post to be funny, useful, kind, brave or good for that
 reader's side, and a dislike needs a concrete cause (it insults or threatens them or their people, faith, guild or hold,
 is cruel, lies, undercuts their trade, or is spam), never just dullness. A reader reacts to two posts at most, about one
@@ -548,7 +606,10 @@ switched off.
 | `wcPromptRoster` | 80 | Most people named in one prompt (20 to 400) |
 | `wcAdded`, `wcRemoved` | [] | Names you added or took out |
 | `wcVariant` | "" | Another SkyrimNet LLM row for World chat (empty = its own, `snchatbox_world_chat`) |
-| `wcVisionRow` | "vision" | The SkyrimNet LLM row that describes your pictures (the picture button); it needs a model that sees images |
+| `wcVisionRow` | "vision" | The SkyrimNet LLM row that describes your pictures (the picture button) and the NPCs' eye pictures; it needs a model that sees images |
+| `wcRecall`, `wcRecallOwn`, `wcRecallChannel` | true, 20, 15 | NPCs recall the world chat in a talk: how many of their own last posts (up to 50 kept) and of the channel's latest lines |
+| `wcEyes`, `wcEyesMinutes`, `wcEyesCount`, `wcEyesHold` | true, 5, 12, true | Eye pictures: on, at most one every so many minutes, kept per NPC, the screen held while the camera is at their eyes |
+| `wcNsfwPictures` | true | With `wcNsfw` on: up to three undressed pictures per adult NPC |
 
 The chat, recent events, the NPCs you have met and who has died are kept in your save (SKSE co-save).
 

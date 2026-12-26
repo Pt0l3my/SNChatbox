@@ -69,7 +69,9 @@ namespace
     struct Job
     {
         Meme meme;
-        std::string idle;   // "" = standing (the idle cycle)
+        std::string idle;    // "" = standing (the idle cycle)
+        bool strip = false;  // NSFW (1.13.0): taken with one or two worn pieces off; saved as "<id>_nsfw"
+        bool skip = false;   // could not be taken now (they were in sight): the next one
     };
     struct Session
     {
@@ -87,9 +89,17 @@ namespace
         json bestIdles;                 // the longest idle list answered so far
         Clock::time_point requery{};    // when to ask for the idles again (they fill in as Phantasm reads them)
         int turned = 0, zoomed = 0;     // the camera moves of the current picture, taken back before the next
+        int timeoutsInRow = 0;          // two pictures in a row that time out end the session (1.13.0)
+        // Undressed pictures (1.13.0): 1 the view frozen before the pieces come off, 2 off, 3 the view frozen before
+        // they go back on. The view is frozen around each change, as Phantasm wants for outfit changes.
+        int stripPhase = 0;
+        Clock::time_point stripAt{};
+        bool stripVoid = false;         // put back on before the picture came: it is not kept
+        std::string missing;            // "Vampire Armor and Boots", for the description
     };
     Session g_s;
     Clock::time_point g_nextLook{};
+    std::atomic<unsigned> g_held{ 0 };   // the player is taking a picture (1), an NPC's eye picture is taken (2): wait
     std::atomic<int> g_writing{ 0 };
 
     std::filesystem::path GameFolder()
@@ -181,9 +191,12 @@ namespace
         std::scoped_lock lock(g_mx);
         g_index.clear();
         try {
-            std::ifstream in(IndexPath());
-            if (!in) return;
-            const auto j = json::parse(in);
+            json j;
+            {
+                std::ifstream in(IndexPath());
+                if (!in) return;
+                j = json::parse(in);
+            }   // closed before SaveIndex below (1.12.0 saved over the open file: "rename: Access is denied")
             const bool sweep = !j.value("cameraFixed", false);
             for (const auto& [key, p] : j.value("npcs", json::object()).items()) {
                 Person person{ p.value("name", key), {} };
@@ -192,22 +205,25 @@ namespace
                 }
                 g_index[key] = std::move(person);
             }
-            if (sweep) {   // once (1.12.0): pictures under 20 KB, mostly 1.11.0's off-camera ones, are taken again
+            if (sweep) {   // once, coming from 1.11.0: its whole-figure pictures with a zoom could miss the NPC; taken again
+                // (1.12.0 deleted every picture under 20 KB instead, and good whole-figure ones are often that small.)
+                std::set<std::string> zoomed;
+                for (const auto& m : g_catalog) {
+                    if (m.zoom > 0 && m.framing != "face") zoomed.insert(m.id);
+                }
                 int gone = 0;
                 for (auto& [key, person] : g_index) {
                     std::erase_if(person.pictures, [&](const Entry& e) {
+                        if (!zoomed.contains(e.id)) return false;
                         std::error_code ec;
-                        const auto full = Folder() / std::filesystem::path(e.file);
-                        const auto size = std::filesystem::file_size(full, ec);
-                        if (ec || size >= 20 * 1024) return false;
-                        std::filesystem::remove(full, ec);
+                        std::filesystem::remove(Folder() / std::filesystem::path(e.file), ec);
                         std::filesystem::remove(ThumbOf(e.file), ec);
                         ++gone;
                         return true;
                     });
                 }
                 SaveIndex();
-                logger::info("Pictures: {} picture(s) that missed their NPC (under 20 KB) deleted; they are taken again", gone);
+                logger::info("Pictures: {} zoomed whole-figure picture(s) from 1.11.0 deleted (some missed their NPC); they are taken again", gone);
             }
         } catch (const std::exception& e) {
             logger::warn("Pictures: pictures/index.json could not be read: {}", e.what());
@@ -259,6 +275,224 @@ namespace
     }
 
     // g_mx held: this picture's hints on the view.
+    // ---- Undressed pictures (NSFW, 1.13.0) -----------------------------------------------------------------------
+    // With the NSFW switch and wcNsfwPictures on, some of an adult NPC's pictures are taken with one or two worn pieces
+    // off (the body piece mostly, sometimes with what is under it, or the hands, feet or head). Phantasm draws the real
+    // actor, and armour meshes usually carry the body under them, so the pieces are really taken off: only while the NPC
+    // is out of the player's sight (in sight again, they go back on at once and the picture is dropped), for a few
+    // seconds, and put back with the same enchantment and tempering. The equip events of that NPC in that window are
+    // stopped by a sink placed first, so SkyrimNet writes no "unequipped" event into anyone's history and outfit mods do
+    // not react; a journal (Data/SKSE/Plugins/SNChatbox/redress.json) puts them back after a crash or a load.
+    struct Worn
+    {
+        RE::TESObjectARMO* armor = nullptr;
+        RE::EnchantmentItem* enchantment = nullptr;
+        float health = 1.0f;
+        std::string name;
+    };
+    std::vector<Worn> g_off;   // g_mx held: what is off now, and on whom (g_offActor)
+    RE::FormID g_offActor = 0;
+    std::atomic<RE::FormID> g_swallowActor{ 0 };
+    std::atomic<std::int64_t> g_swallowUntil{ 0 };
+
+    class EquipSwallow final : public RE::BSTEventSink<RE::TESEquipEvent>
+    {
+    public:
+        RE::BSEventNotifyControl ProcessEvent(const RE::TESEquipEvent* a_event, RE::BSTEventSource<RE::TESEquipEvent>*) override
+        {
+            if (a_event && a_event->actor && a_event->actor->GetFormID() == g_swallowActor.load() &&
+                Clock::now().time_since_epoch().count() < g_swallowUntil.load()) {
+                return RE::BSEventNotifyControl::kStop;
+            }
+            return RE::BSEventNotifyControl::kContinue;
+        }
+    };
+    void Swallow(RE::FormID a_actor, std::chrono::seconds a_for)
+    {
+        static EquipSwallow s_sink;
+        static bool s_added = false;
+        if (!s_added) {
+            if (auto* holder = RE::ScriptEventSourceHolder::GetSingleton()) {
+                holder->PrependEventSink<RE::TESEquipEvent>(&s_sink);
+                s_added = true;
+            }
+        }
+        g_swallowActor = a_actor;
+        g_swallowUntil = (Clock::now() + a_for).time_since_epoch().count();
+    }
+    std::filesystem::path JournalPath() { return GameFolder() / L"Data" / L"SKSE" / L"Plugins" / L"SNChatbox" / L"redress.json"; }
+
+    constexpr int kNsfwPictures = 3;   // undressed pictures per NPC, beyond wcPictureCount
+    bool NsfwPictures()
+    {
+        const auto n = Config::Get("wcNsfw"), p = Config::Get("wcNsfwPictures");
+        return n.is_boolean() && n.get<bool>() && (!p.is_boolean() || p.get<bool>());
+    }
+    bool Adult(RE::Actor* a_actor)
+    {
+        if (!a_actor || a_actor->IsChild()) return false;
+        auto* race = a_actor->GetRace();
+        return race && !race->IsChildRace();
+    }
+    // In the player's sight: the head or the middle of the body inside the camera's view, and nothing in between.
+    bool InSight(RE::Actor* a_actor)
+    {
+        auto* cam = RE::Main::WorldRootCamera();
+        auto* player = RE::PlayerCharacter::GetSingleton();
+        if (!cam || !player || !a_actor) return true;
+        auto head = Eyes::Head(a_actor);
+        auto mid = a_actor->GetPosition();
+        mid.z += 60.0f;
+        if (!cam->PointInFrustum(head, 40.0f) && !cam->PointInFrustum(mid, 60.0f)) return false;
+        bool unused = false;
+        return player->HasLineOfSight(a_actor, unused);
+    }
+
+    // g_mx held, game thread: one or two worn pieces off a_actor; false if nothing suits.
+    bool TakeOff(RE::Actor* a_actor)
+    {
+        constexpr std::uint32_t kHead = 1u << 0, kHair = 1u << 1, kBody = 1u << 2, kHands = 1u << 3, kFeet = 1u << 7, kCirclet = 1u << 12;
+        constexpr std::uint32_t kUnder = (1u << 19) | (1u << 22) | (1u << 24) | (1u << 26);   // slots 49, 52, 54, 56
+        struct Piece
+        {
+            RE::TESObjectARMO* armor;
+            RE::ExtraDataList* list;
+            std::uint32_t mask;
+        };
+        std::vector<Piece> worn;
+        auto inv = a_actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); });
+        for (auto& [obj, data] : inv) {
+            auto& entry = data.second;
+            if (!entry || !entry->IsWorn()) continue;
+            auto* armor = obj ? obj->As<RE::TESObjectARMO>() : nullptr;
+            if (!armor) continue;
+            RE::ExtraDataList* list = nullptr;
+            if (entry->extraLists) {
+                for (auto* x : *entry->extraLists) {
+                    if (x && (x->HasType<RE::ExtraWorn>() || x->HasType<RE::ExtraWornLeft>())) { list = x; break; }
+                }
+            }
+            worn.push_back({ armor, list, armor->GetSlotMask().underlying() });
+        }
+        const auto find = [&](std::uint32_t a_mask) -> std::vector<Piece> {
+            std::vector<Piece> out;
+            for (const auto& p : worn) {
+                if (p.mask & a_mask) out.push_back(p);
+            }
+            return out;
+        };
+        static std::mt19937 rng{ std::random_device{}() };
+        const auto roll = std::uniform_int_distribution<int>(0, 99)(rng);
+        std::vector<Piece> off;
+        const auto body = find(kBody);
+        if (!body.empty() && roll < 70) {
+            off.push_back(body.front());
+            if (roll < 30) {
+                for (const auto& p : find(kUnder)) {
+                    if (!(p.mask & kBody)) off.push_back(p);
+                }
+            } else if (roll < 45) {
+                for (const auto& p : find(kFeet | kHands)) {
+                    if (!(p.mask & kBody) && off.size() < 3) off.push_back(p);
+                }
+            }
+        } else {
+            auto others = find(kFeet | kHands | kHead | kCirclet | kHair);
+            std::erase_if(others, [&](const Piece& p) { return (p.mask & kBody) || (p.mask == kHair); });   // a wig is no piece of clothing
+            std::shuffle(others.begin(), others.end(), rng);
+            for (std::size_t i = 0; i < others.size() && i < 2; ++i) off.push_back(others[i]);
+            if (off.empty() && !body.empty()) off.push_back(body.front());
+        }
+        if (off.empty()) return false;
+        Swallow(a_actor->GetFormID(), 30s);
+        auto* mgr = RE::ActorEquipManager::GetSingleton();
+        json journal = { { "actor", a_actor->GetFormID() }, { "armors", json::array() } };
+        g_off.clear();
+        for (const auto& p : off) {
+            Worn w{ p.armor, nullptr, 1.0f, p.armor->GetName() ? Util::GameText(p.armor->GetName()) : std::string("clothes") };
+            if (p.list) {
+                if (const auto* e = p.list->GetByType<RE::ExtraEnchantment>()) w.enchantment = e->enchantment;
+                if (const auto* h = p.list->GetByType<RE::ExtraHealth>()) w.health = h->health;
+            }
+            if (!mgr->UnequipObject(a_actor, p.armor, p.list, 1, nullptr, false, true, false, true)) continue;
+            journal["armors"].push_back(p.armor->GetFormID());
+            g_off.push_back(std::move(w));
+        }
+        if (g_off.empty()) return false;
+        g_offActor = a_actor->GetFormID();
+        try {
+            std::ofstream out(JournalPath(), std::ios::binary | std::ios::trunc);
+            out << journal.dump();
+        } catch (...) {}
+        return true;
+    }
+    // g_mx held, game thread: what TakeOff took off goes back on (the same enchanted or tempered copy where there is one).
+    // a_keepJournal: before a load (the save being loaded may hold them off; the journal puts them back after it).
+    void PutBack(bool a_keepJournal = false)
+    {
+        if (g_off.empty()) return;
+        auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_offActor);
+        if (actor) {
+            Swallow(g_offActor, 3s);
+            auto* mgr = RE::ActorEquipManager::GetSingleton();
+            auto inv = actor->GetInventory([](RE::TESBoundObject& o) { return o.IsArmor(); });
+            for (const auto& w : g_off) {
+                RE::ExtraDataList* list = nullptr;
+                if (const auto it = inv.find(w.armor); it != inv.end() && it->second.second && it->second.second->extraLists) {
+                    for (auto* x : *it->second.second->extraLists) {
+                        if (!x) continue;
+                        const auto* e = x->GetByType<RE::ExtraEnchantment>();
+                        const auto* h = x->GetByType<RE::ExtraHealth>();
+                        if ((e ? e->enchantment : nullptr) == w.enchantment && std::abs((h ? h->health : 1.0f) - w.health) < 0.001f) { list = x; break; }
+                    }
+                }
+                mgr->EquipObject(actor, w.armor, list, 1, nullptr, false, true, false, true);
+            }
+        }
+        g_off.clear();
+        g_offActor = 0;
+        std::error_code ec;
+        if (!a_keepJournal) std::filesystem::remove(JournalPath(), ec);
+    }
+    // Game thread: a journal left by a crash or a load in the middle: the pieces it names go back on.
+    void PutBackFromJournal()
+    {
+        std::error_code ec;
+        if (!std::filesystem::exists(JournalPath(), ec)) return;
+        try {
+            std::ifstream in(JournalPath(), std::ios::binary);
+            const auto j = json::parse(in);
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(j.value("actor", 0u));
+            if (actor) {
+                auto* mgr = RE::ActorEquipManager::GetSingleton();
+                for (const auto& f : j.value("armors", json::array())) {
+                    auto* armor = f.is_number() ? RE::TESForm::LookupByID<RE::TESObjectARMO>(f.get<RE::FormID>()) : nullptr;
+                    if (armor && actor->GetInventoryCounts()[armor] > 0 && !actor->GetWornArmor(armor->GetFormID())) {
+                        mgr->EquipObject(actor, armor, nullptr, 1, nullptr, false, true, false, true);
+                    }
+                }
+                logger::info("Pictures: {}'s pieces put back on from the journal (a load or crash came while they were off)", actor->GetName());
+            }
+        } catch (...) {}
+        std::filesystem::remove(JournalPath(), ec);
+    }
+    // g_mx held: an undressed picture's pieces back on at once (they came into sight, the session ends).
+    void PutBackNow(const char* a_why)
+    {
+        if (g_s.stripPhase == 0 && g_off.empty()) return;
+        if (!g_off.empty()) logger::info("Pictures: {}'s pieces back on ({})", g_s.name, a_why);
+        PutBack();
+        if (g_s.view) {
+            g_api->SetHint(g_s.view, "freeze", "off");
+            g_api->Refresh(g_s.view);
+        }
+        if (g_s.stripPhase == 2 || g_s.stripPhase == 1) {
+            g_s.stripVoid = true;
+            if (!g_s.requested && g_s.next < g_s.jobs.size()) g_s.jobs[g_s.next].skip = true;   // no picture of them dressed under its name
+        }
+        g_s.stripPhase = 0;
+    }
+
     void ApplyJob()
     {
         const auto& job = g_s.jobs[g_s.next];
@@ -273,12 +507,27 @@ namespace
         g_s.due = Clock::now() + (job.idle.empty() ? 2s : 4s);   // the pose and the face settle first
         g_s.deadline = g_s.due + 20s;
         g_s.requested = false;
+        g_s.stripVoid = false;
+        if (job.strip) {   // the view is frozen first; the pieces come off a moment later (Tick)
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_s.fid);
+            if (!NsfwPictures() || !Adult(actor) || InSight(actor) || actor->IsInCombat()) {
+                g_s.jobs[g_s.next].skip = true;
+                g_s.due = Clock::now();
+                return;
+            }
+            g_api->SetHint(g_s.view, "freeze", "on");
+            g_s.stripPhase = 1;
+            g_s.stripAt = Clock::now() + 600ms;
+            g_s.due = Clock::now() + 4s;
+            g_s.deadline = g_s.due + 20s;
+        }
     }
 
     // g_mx held: the expression and the idle are kept per actor for the session, so they are taken back before the
     // view closes (another mod's view of the same NPC would show them otherwise).
     void Wind(const char* a_why)
     {
+        PutBackNow(a_why);
         logger::info("Pictures: {} for {}: {} new picture(s)", a_why, g_s.name.empty() ? std::string("?") : g_s.name, g_s.saved);
         if (g_s.view) {
             ResetCamera();
@@ -369,18 +618,38 @@ namespace
         g_s.requested = false;
         const auto& job = g_s.jobs[g_s.next];
         const std::string reason = a_still->reason ? a_still->reason : "";
-        if (a_still->ok && a_still->rgba && a_still->width && a_still->height) {
+        const bool undressed = job.strip && g_s.stripPhase == 2;
+        if (job.strip && g_s.stripPhase != 0) {   // the view frozen again; the pieces go back on a moment later (Tick)
+            g_api->SetHint(g_s.view, "freeze", "on");
+            g_s.stripPhase = 3;
+            g_s.stripAt = Clock::now() + 600ms;
+        }
+        if (job.strip && (!undressed || g_s.stripVoid)) {
+            logger::info("Pictures: {} '{}' undressed: not kept (they came into sight)", g_s.name, job.meme.id);
+        } else if (a_still->ok && a_still->rgba && a_still->width && a_still->height) {
             const std::size_t bytes = static_cast<std::size_t>(a_still->width) * a_still->height * 4;
             std::vector<std::uint8_t> rgba(a_still->rgba, a_still->rgba + bytes);
-            Save(std::move(rgba), static_cast<int>(a_still->width), static_cast<int>(a_still->height), g_s.key, g_s.name, job.meme.id,
-                Describe(job.meme, g_s.name));
+            auto description = Describe(job.meme, g_s.name);
+            if (undressed) description += "; " + g_s.name + " has " + g_s.missing + " off";
+            Save(std::move(rgba), static_cast<int>(a_still->width), static_cast<int>(a_still->height), g_s.key, g_s.name,
+                undressed ? job.meme.id + "_nsfw" : job.meme.id, description);
             ++g_s.saved;
+            g_s.timeoutsInRow = 0;
         } else {
             logger::info("Pictures: no picture of {} '{}' ({})", g_s.name, job.meme.id, reason);
             if (reason == "not-drawing" || reason == "view-ended") {
                 Abort("the view stopped");
                 return;
             }
+            // Drifa's twelve pictures each timed out in 1.12.0: two minutes of Phantasm work for one picture.
+            if (reason == "timed-out" && ++g_s.timeoutsInRow >= 2) {
+                Abort("two pictures in a row timed out");
+                return;
+            }
+        }
+        if (g_s.stripPhase == 3) {   // the next picture waits until the pieces are back on (Tick)
+            ++g_s.next;
+            return;
         }
         if (++g_s.next < g_s.jobs.size()) ApplyJob();
         else Wind("done");
@@ -398,16 +667,16 @@ namespace
         if (const auto it = g_index.find(g_s.key); it != g_index.end()) {
             for (const auto& e : it->second.pictures) have.insert(e.id);
         }
-        std::vector<Job> can;
+        std::vector<Job> all;   // every picture they can take (its idle found)
         const bool faceHint = g_api->pluginVersion >= 10400;   // Phantasm 1.4.0: the face hint (morphs on top of the mood)
         for (const auto& meme : g_catalog) {
-            if (have.contains(meme.id) || (meme.needsFace && !faceHint)) continue;
+            if (meme.needsFace && !faceHint) continue;
             if (meme.idle.empty()) {
-                can.push_back({ meme, "" });
+                all.push_back({ meme, "" });
                 continue;
             }
             if (Util::Lower(meme.idle.front()).starts_with("file:")) {
-                can.push_back({ meme, meme.idle.front() });
+                all.push_back({ meme, meme.idle.front() });
                 continue;
             }
             std::string found;
@@ -418,12 +687,29 @@ namespace
                 }
                 if (!found.empty()) break;
             }
-            if (!found.empty()) can.push_back({ meme, found });
+            if (!found.empty()) all.push_back({ meme, found });
+        }
+        std::vector<Job> can, canStrip;
+        for (const auto& j : all) {
+            if (!have.contains(j.meme.id)) can.push_back(j);
+            // An undressed one shows the whole figure: no face close-ups, no zoom.
+            if (!have.contains(j.meme.id + "_nsfw") && j.meme.framing != "face" && j.meme.zoom == 0) canStrip.push_back(j);
         }
         static std::mt19937 rng{ std::random_device{}() };
         std::shuffle(can.begin(), can.end(), rng);
-        const int room = Wanted() - static_cast<int>(have.size());
-        if (room <= 0 || can.empty()) {
+        std::shuffle(canStrip.begin(), canStrip.end(), rng);
+        const int haveNsfw = static_cast<int>(std::count_if(have.begin(), have.end(), [](const std::string& id) { return id.ends_with("_nsfw"); }));
+        int room = Wanted() - (static_cast<int>(have.size()) - haveNsfw);   // the undressed ones have room of their own
+        auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_s.fid);
+        const int stripRoom = NsfwPictures() && Adult(actor) ? std::max(0, kNsfwPictures - haveNsfw) : 0;
+        const bool strip = stripRoom > 0 && !canStrip.empty();
+        if (room <= 0 || can.empty()) {   // only undressed ones are left to take
+            if (strip) {
+                room = 0;
+                can.clear();
+            }
+        }
+        if ((room <= 0 || can.empty()) && !strip) {
             g_retryAt[g_s.key] = Clock::now() + 30min;
             Wind(can.empty() ? "nothing left to take" : "full");
             return;
@@ -436,6 +722,14 @@ namespace
         for (int i = 0; i < fromPoses; ++i) pick.push_back(can[static_cast<std::size_t>(i)]);
         for (std::size_t i = static_cast<std::size_t>(poses); i < can.size() && static_cast<int>(pick.size()) < room; ++i) pick.push_back(can[i]);
         for (std::size_t i = static_cast<std::size_t>(fromPoses); i < static_cast<std::size_t>(poses) && static_cast<int>(pick.size()) < room; ++i) pick.push_back(can[i]);
+        if (strip) {   // NSFW: up to kNsfwPictures undressed ones per NPC, in among the others
+            for (int i = 0; i < stripRoom && i < static_cast<int>(canStrip.size()); ++i) {
+                Job j = canStrip[static_cast<std::size_t>(i)];
+                j.strip = true;
+                const auto at = std::uniform_int_distribution<std::size_t>(0, pick.size())(rng);
+                pick.insert(pick.begin() + static_cast<std::ptrdiff_t>(at), j);
+            }
+        }
         g_s.jobs = std::move(pick);
         g_s.next = 0;
         g_s.step = Step::Shooting;
@@ -668,7 +962,12 @@ namespace
             const auto key = Util::Lower(name);
             if (!a_wanted.contains(key)) continue;
             if (const auto it = g_retryAt.find(key); it != g_retryAt.end() && now < it->second) continue;
-            if (const auto it = g_index.find(key); it != g_index.end() && static_cast<int>(it->second.pictures.size()) >= Wanted()) continue;
+            if (const auto it = g_index.find(key); it != g_index.end()) {
+                const int nsfw = static_cast<int>(std::count_if(it->second.pictures.begin(), it->second.pictures.end(),
+                    [](const Entry& e) { return e.id.ends_with("_nsfw"); }));
+                const bool full = static_cast<int>(it->second.pictures.size()) - nsfw >= Wanted();
+                if (full && (nsfw >= kNsfwPictures || !NsfwPictures() || !Adult(actor.get()))) continue;
+            }
             const float d = here.GetDistance(actor->GetPosition());
             if (d > 3500.0f) continue;
             const float score = d - (actor->IsPlayerTeammate() ? 100000.0f : 0.0f);
@@ -714,6 +1013,8 @@ namespace Pictures
     {
         g_worldReady = a_ready;
         std::scoped_lock lock(g_mx);
+        if (!a_ready) PutBack(true);   // a load coming: whatever is off goes back on first (the journal stays for the save being loaded)
+        else PutBackFromJournal();
         g_s = Session{};   // a load ends every view ("game-load")
         g_nextLook = Clock::now() + 60s;
     }
@@ -726,6 +1027,18 @@ namespace Pictures
         if (g_s.step != Step::Idle && !On()) {
             Abort("switched off");
             return;
+        }
+        if (g_s.step == Step::Shooting && (g_s.stripPhase == 1 || g_s.stripPhase == 2)) {   // in sight again, a fight, NSFW off: back on at once
+            auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_s.fid);
+            if (!actor || !NsfwPictures() || actor->IsInCombat() || InSight(actor)) {
+                PutBackNow("they came into sight");
+                g_s.due = std::max(g_s.due, now + 2s);
+            }
+        }
+        if (g_held.load() != 0) {   // the player's picture or an eye picture: nothing new starts, the next still waits
+            if (g_s.step == Step::Shooting && !g_s.requested) g_s.due = std::max(g_s.due, now + 1s);
+            if (g_s.step != Step::Idle) g_s.deadline = std::max(g_s.deadline, now + 20s);
+            if (g_s.step == Step::Idle || g_s.step == Step::Shooting) return;
         }
         if (g_s.step == Step::Querying && g_s.requery != Clock::time_point{} && now >= g_s.requery) {
             g_s.requery = {};
@@ -758,7 +1071,43 @@ namespace Pictures
             }
             return;
         case Step::Shooting:
-            if (!g_s.requested && now >= g_s.due) {
+            if (g_s.stripPhase == 1 && now >= g_s.stripAt) {
+                auto* actor = RE::TESForm::LookupByID<RE::Actor>(g_s.fid);
+                if (actor && TakeOff(actor)) {
+                    g_s.missing.clear();
+                    for (std::size_t i = 0; i < g_off.size(); ++i) g_s.missing += (i == 0 ? "" : i + 1 == g_off.size() ? " and " : ", ") + g_off[i].name;
+                    g_s.stripPhase = 2;
+                    g_s.due = std::max(g_s.due, now + 3s);   // the new look is collected, the pose settles
+                    logger::info("Pictures: {} undressed for a picture ({} off)", g_s.name, g_s.missing);
+                } else {
+                    g_s.stripPhase = 0;
+                    g_s.jobs[g_s.next].skip = true;
+                }
+                g_api->SetHint(g_s.view, "freeze", "off");
+                g_api->Refresh(g_s.view);
+            }
+            if (g_s.stripPhase == 3) {
+                if (now >= g_s.stripAt) {
+                    PutBack();
+                    g_api->SetHint(g_s.view, "freeze", "off");
+                    g_api->Refresh(g_s.view);
+                    g_s.stripPhase = 0;
+                    if (g_s.next < g_s.jobs.size()) {
+                        ApplyJob();
+                        g_s.due = std::max(g_s.due, now + 3s);   // dressed again before the next picture
+                    } else {
+                        Wind("done");
+                        return;
+                    }
+                }
+                break;
+            }
+            if (!g_s.requested && now >= g_s.due && g_s.next < g_s.jobs.size() && g_s.jobs[g_s.next].skip) {
+                if (++g_s.next < g_s.jobs.size()) ApplyJob();
+                else Wind("done");
+                return;
+            }
+            if (!g_s.requested && now >= g_s.due && g_s.stripPhase != 1) {
                 if (g_api->RequestStill(g_client, g_s.fid, 640, 640, PHANTASM_API::Framing::Figure, &OnStill, nullptr, &g_s.request) ==
                     PHANTASM_API::Result::Ok) {
                     g_s.requested = true;
@@ -788,37 +1137,56 @@ namespace Pictures
     }
 
     bool Available() { return g_api != nullptr; }
+    void Hold(unsigned a_who, bool a_held)
+    {
+        if (a_held) g_held.fetch_or(a_who);
+        else g_held.fetch_and(~a_who);
+    }
 
     std::vector<Pic> Of(const std::string& a_name)
     {
-        std::scoped_lock lock(g_mx);
         std::vector<Pic> out;
-        if (const auto it = g_index.find(Util::Lower(a_name)); it != g_index.end()) {
-            for (const auto& e : it->second.pictures) out.push_back({ e.id, e.file, e.description });
+        {
+            std::scoped_lock lock(g_mx);
+            const auto nsfw = Config::Get("wcNsfw");
+            const bool adult = nsfw.is_boolean() && nsfw.get<bool>();   // the undressed ones only while NSFW is on
+            if (const auto it = g_index.find(Util::Lower(a_name)); it != g_index.end()) {
+                for (const auto& e : it->second.pictures) {
+                    if (adult || !e.id.ends_with("_nsfw")) out.push_back({ e.id, e.file, e.description });
+                }
+            }
         }
+        for (auto& p : Eyes::Of(a_name)) out.push_back(std::move(p));   // and what they saw (1.13.0)
         return out;
     }
 
     std::string Describe(const std::string& a_file)
     {
-        std::scoped_lock lock(g_mx);
-        for (const auto& [key, p] : g_index) {
-            for (const auto& e : p.pictures) {
-                if (e.file == a_file) return e.description;
+        {
+            std::scoped_lock lock(g_mx);
+            for (const auto& [key, p] : g_index) {
+                for (const auto& e : p.pictures) {
+                    if (e.file == a_file) return e.description;
+                }
             }
         }
-        return {};
+        return Eyes::Describe(a_file);   // what an NPC saw (1.13.0)
     }
 
     std::vector<std::pair<std::string, std::vector<Pic>>> All()
     {
-        std::scoped_lock lock(g_mx);
         std::vector<std::pair<std::string, std::vector<Pic>>> out;
-        for (const auto& [key, p] : g_index) {
-            if (p.pictures.empty()) continue;
-            std::vector<Pic> pics;
-            for (const auto& e : p.pictures) pics.push_back({ e.id, e.file, e.description });
-            out.emplace_back(p.name, std::move(pics));
+        {
+            std::scoped_lock lock(g_mx);
+            for (const auto& [key, p] : g_index) {
+                if (p.pictures.empty()) continue;
+                std::vector<Pic> pics;
+                for (const auto& e : p.pictures) pics.push_back({ e.id, e.file, e.description });
+                out.emplace_back(p.name, std::move(pics));
+            }
+        }
+        for (auto& [name, pics] : out) {   // and what they saw (1.13.0)
+            for (auto& e : Eyes::Of(name)) pics.push_back(std::move(e));
         }
         std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
         return out;

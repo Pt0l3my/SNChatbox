@@ -62,6 +62,7 @@ namespace
             UIState::OnPreLoad();
             WorldChat::SetWorldReady(false);
             Pictures::SetWorldReady(false);
+            Eyes::SetWorldReady(false);
             Chat::Clear();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
@@ -71,6 +72,7 @@ namespace
             Immersion::SetWorldReady(true);
             WorldChat::SetWorldReady(true);
             Pictures::SetWorldReady(true);
+            Eyes::SetWorldReady(true);
             SkyNet::Prefill();
             break;
         default:

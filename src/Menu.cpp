@@ -656,6 +656,14 @@ namespace
         Toggle(v, "wcEmoji", "Emojis",
             "Ordinary emojis and 32 Skyrim ones (:sweetroll:, :fusrodah:, :arrowknee:, :chicken:, :bucket:, :wabbajack:...), drawn in the box.");
         Toggle(v, "wcHashtags", "Hashtags", "Now and then a hashtag meme made up for the moment: #ulfricsucks, #justiceforlydia, #sweetrollgate.");
+        Toggle(v, "wcRecall", "NPCs recall the world chat in a talk",
+            "When you talk to someone, SkyrimNet is told what they wrote in World themselves (their last posts, up to 50 kept "
+            "with the save), what was written to or about them, your whispers with them, and the channel's latest lines. So "
+            "someone who asked for help in World knows it when you come to them.");
+        BeginDisabled(!v.value("wcRecall", true));
+        Slider(v, "wcRecallOwn", "Their own posts", 0.0f, 50.0f, "%.0f", true, "How many of their own last posts they are reminded of in a talk.");
+        Slider(v, "wcRecallChannel", "The channel's latest", 0.0f, 40.0f, "%.0f lines", true, "How many of World's latest lines they know in a talk.");
+        EndDisabled();
         Toggle(v, "wcNsfw", "NSFW (adult talk)",
             "Off by default. On, World chat is an adults' channel: swearing and crude words, dirty jokes, innuendo and adult "
             "subjects (sex, drink, skooma, gore), each person still in their own way. Children leave the channel while it is "
@@ -675,6 +683,31 @@ namespace
         Slider(v, "wcPictureChance", "Offered in", 0.0f, 100.0f, "%.0f%% of turns", true,
             "How often the writers of a turn are offered their pictures; they post one only if it fits, at most one a turn.");
         if (Button("Take them all again")) Pictures::Forget();
+        BeginDisabled(!v.value("wcNsfw", false));
+        Toggle(v, "wcNsfwPictures", "Undressed pictures (NSFW)",
+            "Only with NSFW on, and adults only: up to three of each NPC's pictures are taken with one or two worn pieces off "
+            "(the body piece mostly, sometimes with what is under it, or the hands, feet or head). The pieces are really taken "
+            "off for a few seconds while the NPC is out of your sight (in sight again, they go back on at once and the picture "
+            "is dropped), then put back. SkyrimNet and outfit mods are not told (their equip events are stopped for that "
+            "moment). Posted only while NSFW is on.");
+        EndDisabled();
+        EndDisabled();
+
+        SeparatorText("Eye pictures");
+        Toggle(v, "wcEyes", "NPCs take pictures of what they see",
+            "Now and then, while you roam, a notable NPC near you takes a picture of what is in front of their eyes: the "
+            "camera is put at their eyes for three frames, the third is kept, and SkyrimNet's vision row says what it shows "
+            "(who is there, where, when). Each NPC keeps their latest ones and posts them in World, from anywhere, as they do "
+            "their meme pictures. Needs the vision row (see LLM row for your pictures).");
+        BeginDisabled(!v.value("wcEyes", true));
+        Slider(v, "wcEyesMinutes", "At most one every", 1.0f, 60.0f, "%.0f min", true, "Real minutes between two eye pictures (while you roam).");
+        Slider(v, "wcEyesCount", "Kept per NPC", 1.0f, 40.0f, "%.0f", true, "Each NPC's newest eye pictures; the oldest go as new ones come.");
+        Toggle(v, "wcEyesHold", "Hold the screen while the camera is away",
+            "On, the screen keeps its last frame for the few frames drawn from the NPC's eyes (a short hitch, about 80 ms). Off, "
+            "you see those frames (a flash of their view). Turn it off if a frame generation mod stutters on it.");
+        if (Button("Delete the eye pictures")) Eyes::Forget();
+        SameLine();
+        TextDisabled("%zu kept", Eyes::Count());
         EndDisabled();
         PictureChecker();
 

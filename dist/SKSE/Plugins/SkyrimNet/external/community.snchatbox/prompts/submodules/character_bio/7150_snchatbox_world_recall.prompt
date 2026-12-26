@@ -1,0 +1,10 @@
+{# SNC:SN-WORLD-RECALL SNChatbox (1.13.0): what this character wrote in the world chat themselves (their last posts,
+   kept in the save), what was written to or about them, whispers with the player and the channel's latest lines, from
+   SNChatbox.dll's decorator snchatbox_world_recall(actorUUID, render_mode). Only for the one speaking ("full") and their
+   thoughts; empty for the player, with World chat off, or with the recall switched off in SNChatbox's menu. #}
+{% if render_mode == "full" or render_mode == "thoughts" %}
+{% set snc_recall = snchatbox_world_recall(actorUUID, render_mode) %}
+{% if snc_recall != "" %}
+{% if render_mode == "full" and default(stable_split, false) %}## {{ decnpc(actorUUID).name }} in the World Chat{% else %}### {{ decnpc(actorUUID).name }} in the World Chat{% endif %}{{ "\n" }}{{ snc_recall }}
+{% endif %}
+{% endif %}

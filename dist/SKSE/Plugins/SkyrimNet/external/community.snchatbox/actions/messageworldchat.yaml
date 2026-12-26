@@ -4,11 +4,12 @@
 version: 2
 name: MessageWorldChat
 label: message world chat
-summary: "Post a message or a picture of yourself in the world chat, or whisper someone anywhere through it, right now."
+summary: "Post a message or a picture (of yourself, or of what you saw) in the world chat, or whisper someone anywhere through it, right now."
 description: >
   Send something through the world chat right now, the resonance network everyone in Skyrim hears through their
-  resonator: post a message in World for everyone, post one of your own meme pictures there (a selfie or reaction
-  picture of your face or pose) with or without words, or whisper a message privately to one person anywhere in Skyrim,
+  resonator: post a message in World for everyone, post one of your own pictures there (a selfie or reaction picture of
+  your face or pose, or a picture you took of something you saw) with or without words, or whisper a message privately to
+  one person anywhere in Skyrim,
   however far away. Use it when {{ player.name }} asks you to message someone, post something or send a picture, or
   when you want to tell someone who is not here. Saying you will send it or agreeing to ("fine, I'll post it",
   "sending it now", "consider it done") is sending it: it goes out at once.
@@ -39,4 +40,4 @@ parameterMapping:
     open: true
     optional: true
     infer: true
-    description: "Which of {{ decnpc(npc.UUID).name }}'s own pictures goes with a post in World, when they post a picture (asked for a picture, a selfie or an image, or one fits what they write): the one whose face and pose match the feeling of the message. None for no picture."
+    description: "Which of {{ decnpc(npc.UUID).name }}'s own pictures goes with a post in World, when they post a picture (asked for a picture, a selfie, a photo or an image, or one fits what they write): a selfie whose face and pose match the feeling of the message, or a picture of what they saw (eye1 is their latest) for a place, a moment or the people there. None for no picture."

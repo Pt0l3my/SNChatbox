@@ -97,18 +97,26 @@ namespace
 
         RE::BSEventNotifyControl ProcessEvent(const RE::MenuOpenCloseEvent* a_event, RE::BSTEventSource<RE::MenuOpenCloseEvent>*) override
         {
-            // Aiming a picture: a menu opening (Esc, Tab, a dialogue) gives it up.
-            if (a_event && a_event->opening && Snap::Aiming()) {
-                static const std::unordered_set<std::string_view> kQuiet = { "HUD Menu", "Fader Menu", "Cursor Menu",
-                    "Kinect Menu", "LoadWaitSpinner", "Mist Menu", "MagelightFocus", "MagelightOverlay" };
-                if (!kQuiet.contains(std::string_view(a_event->menuName.c_str()))) Snap::Cancel(a_event->menuName.c_str());
-            }
+            // Aiming a picture: a menu you open (Esc, Tab, a dialogue, the console) gives it up. Only menus that pause
+            // the game, take the cursor or are modal count: invisible ones (Phantasm's PhantasmActorCarrier, open while
+            // a picture of an NPC is taken; the HUD; faders) open and close all the time, and in 1.12.0 they gave up
+            // nearly every aim 50 ms after it started.
+            if (a_event && a_event->opening && Snap::Aiming() && CancelsAim(a_event->menuName)) Snap::Cancel(a_event->menuName.c_str());
             UIState::SetMenuHidden(Config::HideInMenus() && AnyHidingMenuOpen());
             UpdateOthers();
             return RE::BSEventNotifyControl::kContinue;
         }
 
     private:
+        static bool CancelsAim(const RE::BSFixedString& a_name)
+        {
+            const std::string_view name(a_name.c_str());
+            if (name == "Dialogue Menu" || name == "Console" || name == "Loading Menu" || name == "Journal Menu" || name == "TweenMenu") return true;
+            auto* ui = RE::UI::GetSingleton();
+            const auto menu = ui ? ui->GetMenu(name) : nullptr;
+            return menu && (menu->PausesGame() || menu->UsesCursor() || menu->Modal());
+        }
+
         static bool AnyHidingMenuOpen()
         {
             auto* ui = RE::UI::GetSingleton();
